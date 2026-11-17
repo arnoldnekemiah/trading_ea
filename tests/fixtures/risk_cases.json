@@ -1,0 +1,6971 @@
+{
+ "size": [
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 10000.0,
+   "risk_pct": 0.5,
+   "entry": 2650.0,
+   "sl": 2633.333,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.02,
+   "risk_amount": 50.0,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 6000.0,
+   "risk_pct": 0.5,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.03,
+   "risk_amount": 30.0,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 5999.99,
+   "risk_pct": 0.5,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.02,
+   "risk_amount": 29.99995,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 10000.0,
+   "risk_pct": 0.5,
+   "entry": 1.1,
+   "sl": 1.099,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.5,
+   "risk_amount": 50.0,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 9999.0,
+   "risk_pct": 0.5,
+   "entry": 1.1,
+   "sl": 1.099,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.49,
+   "risk_amount": 49.995,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 100.0,
+   "risk_pct": 0.5,
+   "entry": 1.1,
+   "sl": 1.099,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 0.5,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 100.0,
+   "risk_pct": 0.5,
+   "entry": 1.1,
+   "sl": 1.099,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 5.0,
+   "volume": 0.01,
+   "risk_amount": 1.0,
+   "kind": 1
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 100.0,
+   "risk_pct": 0.5,
+   "entry": 1.1,
+   "sl": 1.09,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 5.0,
+   "volume": 0.0,
+   "risk_amount": 0.5,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 100.0,
+   "risk_pct": 0.5,
+   "entry": 1.1,
+   "sl": 1.09,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 100.0,
+   "volume": 0.01,
+   "risk_amount": 10.0,
+   "kind": 1
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 50000000.0,
+   "risk_pct": 2.0,
+   "entry": 2650.0,
+   "sl": 2649.0,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 200.0,
+   "risk_amount": 1000000.0,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 10000.0,
+   "risk_pct": 1.0,
+   "entry": 150.0,
+   "sl": 149.5,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.3,
+   "risk_amount": 100.0,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 10000.0,
+   "risk_pct": 1.0,
+   "entry": 150.0,
+   "sl": 149.5,
+   "loss_per_lot": 333.33,
+   "min_lot_cap": 0.0,
+   "volume": 0.3,
+   "risk_amount": 100.0,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 10000.0,
+   "risk_pct": 0.5,
+   "entry": 2650.0,
+   "sl": 2650.0,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 0.0,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 318989.64,
+   "risk_pct": 0.5,
+   "entry": 150.653,
+   "sl": 150.084,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 4.3,
+   "risk_amount": 1594.9482,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 513.11,
+   "risk_pct": 0.5,
+   "entry": 1.29278,
+   "sl": 1.2893,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 0.01,
+   "risk_amount": 3.48,
+   "kind": 1
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 632.24,
+   "risk_pct": 0.25,
+   "entry": 3735.282,
+   "sl": 3739.009,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 1.5806,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 1440.98,
+   "risk_pct": 0.5,
+   "entry": 2733.327,
+   "sl": 2707.015,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 2.0,
+   "volume": 0.01,
+   "risk_amount": 26.312,
+   "kind": 1
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 5651.4,
+   "risk_pct": 1.0,
+   "entry": 2885.723,
+   "sl": 2880.212,
+   "loss_per_lot": 1643.93,
+   "min_lot_cap": 0.0,
+   "volume": 0.03,
+   "risk_amount": 56.514,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 13185.18,
+   "risk_pct": 2.0,
+   "entry": 201.352,
+   "sl": 202.072,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 0.5,
+   "risk_amount": 263.7036,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 13448.81,
+   "risk_pct": 0.25,
+   "entry": 1.50011,
+   "sl": 1.49883,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 2.0,
+   "volume": 0.26,
+   "risk_amount": 33.622025,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 1123.71,
+   "risk_pct": 0.5,
+   "entry": 1.3891,
+   "sl": 1.38856,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 0.1,
+   "risk_amount": 5.61855,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 152013.22,
+   "risk_pct": 1.0,
+   "entry": 1.331,
+   "sl": 1.34292,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 1.27,
+   "risk_amount": 1520.1322,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 839.96,
+   "risk_pct": 0.25,
+   "entry": 2561.985,
+   "sl": 2575.499,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 2.0,
+   "volume": 0.01,
+   "risk_amount": 13.514,
+   "kind": 1
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 165382.37,
+   "risk_pct": 0.25,
+   "entry": 3813.4,
+   "sl": 3837.73,
+   "loss_per_lot": 207.87,
+   "min_lot_cap": 10.0,
+   "volume": 1.98,
+   "risk_amount": 413.455925,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 287741.61,
+   "risk_pct": 0.5,
+   "entry": 2623.154,
+   "sl": 2639.054,
+   "loss_per_lot": 158.63,
+   "min_lot_cap": 0.0,
+   "volume": 9.06,
+   "risk_amount": 1438.70805,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 151657.65,
+   "risk_pct": 2.0,
+   "entry": 1.17408,
+   "sl": 1.17137,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 11.19,
+   "risk_amount": 3033.153,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 365032.84,
+   "risk_pct": 1.0,
+   "entry": 1.00426,
+   "sl": 0.99498,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 3.93,
+   "risk_amount": 3650.3284,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 341949.73,
+   "risk_pct": 0.5,
+   "entry": 1.67364,
+   "sl": 1.67131,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 2.0,
+   "volume": 7.33,
+   "risk_amount": 1709.74865,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 8634.32,
+   "risk_pct": 1.0,
+   "entry": 3786.368,
+   "sl": 3756.772,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 2.0,
+   "volume": 0.02,
+   "risk_amount": 86.3432,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 261747.72,
+   "risk_pct": 1.0,
+   "entry": 1.45173,
+   "sl": 1.44312,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 3.04,
+   "risk_amount": 2617.4772,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 7738.76,
+   "risk_pct": 1.0,
+   "entry": 1.59868,
+   "sl": 1.6092,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 2.0,
+   "volume": 0.07,
+   "risk_amount": 77.3876,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 10181.39,
+   "risk_pct": 0.5,
+   "entry": 3964.212,
+   "sl": 3991.87,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 0.01,
+   "risk_amount": 50.90695,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 1116.78,
+   "risk_pct": 2.0,
+   "entry": 1.48845,
+   "sl": 1.49929,
+   "loss_per_lot": 640.2,
+   "min_lot_cap": 2.0,
+   "volume": 0.03,
+   "risk_amount": 22.3356,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 719.04,
+   "risk_pct": 0.5,
+   "entry": 239.522,
+   "sl": 240.048,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 0.1,
+   "risk_amount": 34.19,
+   "kind": 1
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 14679.81,
+   "risk_pct": 2.0,
+   "entry": 2471.38,
+   "sl": 2449.26,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 0.13,
+   "risk_amount": 293.5962,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 737.85,
+   "risk_pct": 1.0,
+   "entry": 1.18897,
+   "sl": 1.18097,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 2.0,
+   "volume": 0.01,
+   "risk_amount": 8.0,
+   "kind": 1
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 157.49,
+   "risk_pct": 1.0,
+   "entry": 1.64243,
+   "sl": 1.6539,
+   "loss_per_lot": 234.9,
+   "min_lot_cap": 2.0,
+   "volume": 0.01,
+   "risk_amount": 2.349,
+   "kind": 1
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 227310.7,
+   "risk_pct": 1.0,
+   "entry": 155.183,
+   "sl": 154.607,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 6.0,
+   "risk_amount": 2273.107,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 127.67,
+   "risk_pct": 0.25,
+   "entry": 177.244,
+   "sl": 176.848,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 0.319175,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 232920.95,
+   "risk_pct": 0.5,
+   "entry": 1.43392,
+   "sl": 1.44675,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 0.9,
+   "risk_amount": 1164.60475,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 9963.06,
+   "risk_pct": 2.0,
+   "entry": 1.7258,
+   "sl": 1.74161,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 0.12,
+   "risk_amount": 199.2612,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 793.1,
+   "risk_pct": 0.5,
+   "entry": 1.0061,
+   "sl": 1.00663,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 0.07,
+   "risk_amount": 3.9655,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 111.85,
+   "risk_pct": 1.0,
+   "entry": 187.238,
+   "sl": 187.736,
+   "loss_per_lot": 1695.63,
+   "min_lot_cap": 2.0,
+   "volume": 0.0,
+   "risk_amount": 1.1185,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 189.06,
+   "risk_pct": 1.0,
+   "entry": 1.31319,
+   "sl": 1.30015,
+   "loss_per_lot": 600.58,
+   "min_lot_cap": 2.0,
+   "volume": 0.0,
+   "risk_amount": 1.8906,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 8610.39,
+   "risk_pct": 0.5,
+   "entry": 155.619,
+   "sl": 156.466,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 0.1,
+   "risk_amount": 55.055,
+   "kind": 1
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 139.45,
+   "risk_pct": 2.0,
+   "entry": 229.989,
+   "sl": 227.939,
+   "loss_per_lot": 1210.04,
+   "min_lot_cap": 10.0,
+   "volume": 0.0,
+   "risk_amount": 2.789,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 9650.85,
+   "risk_pct": 0.25,
+   "entry": 1.29863,
+   "sl": 1.28965,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 0.02,
+   "risk_amount": 24.127125,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 665.45,
+   "risk_pct": 2.0,
+   "entry": 154.363,
+   "sl": 155.578,
+   "loss_per_lot": 1947.2,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 13.309,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 767.2,
+   "risk_pct": 0.25,
+   "entry": 1.39555,
+   "sl": 1.38414,
+   "loss_per_lot": 1593.91,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 1.918,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 137223.23,
+   "risk_pct": 0.25,
+   "entry": 1.51589,
+   "sl": 1.53074,
+   "loss_per_lot": 477.5,
+   "min_lot_cap": 0.0,
+   "volume": 0.71,
+   "risk_amount": 343.058075,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 683.09,
+   "risk_pct": 0.5,
+   "entry": 227.382,
+   "sl": 229.643,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 3.41545,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 116.98,
+   "risk_pct": 0.25,
+   "entry": 145.577,
+   "sl": 146.405,
+   "loss_per_lot": 1497.56,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 0.29245,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 213350.72,
+   "risk_pct": 1.0,
+   "entry": 3035.141,
+   "sl": 3045.313,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 2.0,
+   "volume": 2.09,
+   "risk_amount": 2133.5072,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 763.25,
+   "risk_pct": 0.5,
+   "entry": 3325.534,
+   "sl": 3348.401,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 3.81625,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 631.18,
+   "risk_pct": 0.25,
+   "entry": 3950.626,
+   "sl": 3969.184,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 1.57795,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 889.85,
+   "risk_pct": 2.0,
+   "entry": 3950.376,
+   "sl": 3970.968,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 17.797,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 1444.62,
+   "risk_pct": 2.0,
+   "entry": 123.535,
+   "sl": 122.629,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 28.8924,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 1201.49,
+   "risk_pct": 2.0,
+   "entry": 4182.119,
+   "sl": 4153.885,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 2.0,
+   "volume": 0.0,
+   "risk_amount": 24.0298,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 159106.35,
+   "risk_pct": 1.0,
+   "entry": 1.69888,
+   "sl": 1.71101,
+   "loss_per_lot": 1313.38,
+   "min_lot_cap": 10.0,
+   "volume": 1.21,
+   "risk_amount": 1591.0635,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 895.51,
+   "risk_pct": 0.25,
+   "entry": 1.33539,
+   "sl": 1.32731,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 2.238775,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 5004.4,
+   "risk_pct": 2.0,
+   "entry": 2203.641,
+   "sl": 2223.31,
+   "loss_per_lot": 636.07,
+   "min_lot_cap": 10.0,
+   "volume": 0.15,
+   "risk_amount": 100.088,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 571.19,
+   "risk_pct": 2.0,
+   "entry": 1.2897,
+   "sl": 1.28807,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.07,
+   "risk_amount": 11.4238,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 11719.86,
+   "risk_pct": 0.25,
+   "entry": 150.488,
+   "sl": 150.038,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 2.0,
+   "volume": 0.1,
+   "risk_amount": 29.29965,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 242932.94,
+   "risk_pct": 0.5,
+   "entry": 1.15814,
+   "sl": 1.15713,
+   "loss_per_lot": 279.93,
+   "min_lot_cap": 2.0,
+   "volume": 4.33,
+   "risk_amount": 1214.6647,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 105.15,
+   "risk_pct": 0.25,
+   "entry": 1.27941,
+   "sl": 1.27605,
+   "loss_per_lot": 1170.7,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 0.262875,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 6844.76,
+   "risk_pct": 1.0,
+   "entry": 168.128,
+   "sl": 169.766,
+   "loss_per_lot": 602.13,
+   "min_lot_cap": 10.0,
+   "volume": 0.1,
+   "risk_amount": 68.4476,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 171.88,
+   "risk_pct": 2.0,
+   "entry": 3764.785,
+   "sl": 3757.241,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 3.4376,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 544.95,
+   "risk_pct": 1.0,
+   "entry": 0.93356,
+   "sl": 0.9409,
+   "loss_per_lot": 1882.03,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 5.4495,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 177.42,
+   "risk_pct": 0.25,
+   "entry": 4025.439,
+   "sl": 4045.825,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 0.44355,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 217.52,
+   "risk_pct": 0.5,
+   "entry": 1.61342,
+   "sl": 1.60596,
+   "loss_per_lot": 399.8,
+   "min_lot_cap": 10.0,
+   "volume": 0.01,
+   "risk_amount": 3.998,
+   "kind": 1
+  },
+  {
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 88.02,
+   "risk_pct": 0.5,
+   "entry": 3246.375,
+   "sl": 3250.005,
+   "loss_per_lot": 1216.66,
+   "min_lot_cap": 0.0,
+   "volume": 0.0,
+   "risk_amount": 0.4401,
+   "kind": 2
+  },
+  {
+   "spec": {
+    "name": "USDJPYm",
+    "base": "USDJPY",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.65,
+    "vol_min": 0.1,
+    "vol_max": 50.0,
+    "vol_step": 0.1
+   },
+   "equity": 267855.51,
+   "risk_pct": 2.0,
+   "entry": 122.089,
+   "sl": 122.765,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 0.0,
+   "volume": 12.1,
+   "risk_amount": 5357.1102,
+   "kind": 0
+  },
+  {
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "equity": 95.81,
+   "risk_pct": 2.0,
+   "entry": 1.48597,
+   "sl": 1.47267,
+   "loss_per_lot": 0.0,
+   "min_lot_cap": 10.0,
+   "volume": 0.0,
+   "risk_amount": 1.9162,
+   "kind": 2
+  }
+ ],
+ "bot_result": [
+  {
+   "closed": [],
+   "open": [],
+   "equity": 10000.0,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "closed": [
+    [
+     1794614400,
+     100.0,
+     10000.0
+    ],
+    [
+     1794700800,
+     -150.0,
+     10100.0
+    ],
+    [
+     1794877200,
+     -200.0,
+     50000.0
+    ]
+   ],
+   "open": [
+    [
+     -50.0,
+     50000.0
+    ]
+   ],
+   "equity": 49750.0,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -250.0,
+    400.0,
+    -0.4996,
+    1.9773
+   ]
+  },
+  {
+   "closed": [
+    [
+     1794873660,
+     -120.0,
+     0.0
+    ]
+   ],
+   "open": [
+    [
+     30.0,
+     0.0
+    ]
+   ],
+   "equity": 5000.0,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -90.0,
+    90.0,
+    -1.8144,
+    1.8144
+   ]
+  },
+  {
+   "closed": [
+    [
+     1794096000,
+     500.0,
+     10000.0
+    ],
+    [
+     1794700800,
+     -900.0,
+     10500.0
+    ],
+    [
+     1794880800,
+     -50.0,
+     9600.0
+    ]
+   ],
+   "open": [],
+   "equity": 9550.0,
+   "day": 1794873600,
+   "peak_since": 1794441600,
+   "expected": [
+    -50.0,
+    950.0,
+    -0.5208,
+    9.0476
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793306950,
+     -17.92,
+     10000.0
+    ],
+    [
+     1793466068,
+     28.41,
+     0.0
+    ],
+    [
+     1793628319,
+     -24.87,
+     7010.49
+    ],
+    [
+     1793739697,
+     -87.12,
+     6985.62
+    ],
+    [
+     1793769381,
+     86.88,
+     6898.5
+    ],
+    [
+     1793796633,
+     94.9,
+     3985.38
+    ],
+    [
+     1793856032,
+     -4.55,
+     0.0
+    ],
+    [
+     1793911653,
+     -57.07,
+     4075.73
+    ],
+    [
+     1793923576,
+     44.06,
+     4018.66
+    ],
+    [
+     1794053075,
+     123.89,
+     1062.72
+    ],
+    [
+     1794083047,
+     10.15,
+     1186.61
+    ],
+    [
+     1794136876,
+     3.81,
+     1196.76
+    ],
+    [
+     1794172389,
+     -5.91,
+     0.0
+    ],
+    [
+     1794224939,
+     2.21,
+     1194.66
+    ]
+   ],
+   "open": [],
+   "equity": 1196.87,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    0.0,
+    3.7,
+    0.0,
+    0.3097
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793191434,
+     93.9,
+     0.0
+    ],
+    [
+     1793350993,
+     -30.38,
+     10093.9
+    ],
+    [
+     1793502399,
+     35.52,
+     10063.52
+    ],
+    [
+     1793565071,
+     4.61,
+     10099.04
+    ]
+   ],
+   "open": [
+    [
+     27.49,
+     10103.65
+    ],
+    [
+     -40.09,
+     10103.65
+    ]
+   ],
+   "equity": 10103.65,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -12.6,
+    12.6,
+    -0.1247,
+    0.1247
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793299328,
+     -22.36,
+     10000.0
+    ],
+    [
+     1793304742,
+     35.81,
+     9977.64
+    ],
+    [
+     1793305503,
+     -33.01,
+     10013.45
+    ]
+   ],
+   "open": [],
+   "equity": 9980.44,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    0.0,
+    33.01,
+    0.0,
+    0.3297
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793173219,
+     21.85,
+     10000.0
+    ],
+    [
+     1793320733,
+     29.9,
+     7021.85
+    ],
+    [
+     1793338707,
+     -60.82,
+     7051.75
+    ],
+    [
+     1793444401,
+     -144.59,
+     6990.93
+    ],
+    [
+     1793521100,
+     -4.3,
+     6846.34
+    ],
+    [
+     1793589572,
+     144.69,
+     6842.04
+    ],
+    [
+     1793633219,
+     31.08,
+     6986.73
+    ],
+    [
+     1793636931,
+     67.59,
+     7017.81
+    ],
+    [
+     1793641409,
+     24.83,
+     7085.4
+    ]
+   ],
+   "open": [
+    [
+     -32.03,
+     7110.23
+    ]
+   ],
+   "equity": 7110.23,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -32.03,
+    32.03,
+    -0.4505,
+    0.4505
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793177114,
+     10.79,
+     0.0
+    ],
+    [
+     1793325019,
+     10.24,
+     10010.79
+    ],
+    [
+     1793397487,
+     -53.73,
+     10021.03
+    ],
+    [
+     1793527700,
+     -74.12,
+     9967.3
+    ],
+    [
+     1793693367,
+     115.54,
+     9893.18
+    ],
+    [
+     1793752269,
+     30.58,
+     10008.72
+    ],
+    [
+     1793895870,
+     -26.28,
+     10039.3
+    ],
+    [
+     1794022839,
+     -34.06,
+     0.0
+    ],
+    [
+     1794175749,
+     -20.81,
+     9978.96
+    ]
+   ],
+   "open": [
+    [
+     -49.11,
+     9958.15
+    ],
+    [
+     -7.3,
+     0.0
+    ]
+   ],
+   "equity": 9958.15,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -56.41,
+    137.56,
+    -0.5665,
+    1.3721
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793224926,
+     44.32,
+     10000.0
+    ],
+    [
+     1793344416,
+     21.82,
+     0.0
+    ],
+    [
+     1793358896,
+     -1.32,
+     7066.14
+    ],
+    [
+     1793456811,
+     -8.17,
+     7064.82
+    ],
+    [
+     1793621247,
+     -39.77,
+     7056.65
+    ],
+    [
+     1793729263,
+     6.15,
+     12016.88
+    ],
+    [
+     1793738804,
+     -24.53,
+     0.0
+    ],
+    [
+     1793862675,
+     -18.84,
+     16998.5
+    ],
+    [
+     1793883018,
+     -47.71,
+     0.0
+    ],
+    [
+     1794038347,
+     95.64,
+     16931.95
+    ],
+    [
+     1794164313,
+     19.13,
+     17027.59
+    ],
+    [
+     1794198833,
+     -19.68,
+     17046.72
+    ],
+    [
+     1794228427,
+     27.35,
+     17027.04
+    ],
+    [
+     1794235175,
+     12.69,
+     22054.39
+    ],
+    [
+     1794332634,
+     22.38,
+     0.0
+    ],
+    [
+     1794384970,
+     -12.53,
+     0.0
+    ],
+    [
+     1794545675,
+     32.74,
+     22076.93
+    ]
+   ],
+   "open": [
+    [
+     2.6,
+     19109.67
+    ],
+    [
+     -22.29,
+     0.0
+    ],
+    [
+     -17.35,
+     19109.67
+    ]
+   ],
+   "equity": 19109.67,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -37.04,
+    37.04,
+    -0.1938,
+    0.3534
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793238852,
+     34.22,
+     10000.0
+    ],
+    [
+     1793318811,
+     -120.91,
+     10034.22
+    ],
+    [
+     1793434576,
+     6.45,
+     6913.31
+    ],
+    [
+     1793539795,
+     86.67,
+     6919.76
+    ],
+    [
+     1793661439,
+     -128.44,
+     4006.43
+    ]
+   ],
+   "open": [
+    [
+     18.94,
+     3877.99
+    ],
+    [
+     -11.11,
+     3877.99
+    ]
+   ],
+   "equity": 3877.99,
+   "day": 1794873600,
+   "peak_since": 1793836800,
+   "expected": [
+    7.83,
+    0.0,
+    0.2019,
+    0.0
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793182295,
+     37.69,
+     10000.0
+    ],
+    [
+     1793341899,
+     -110.58,
+     7037.69
+    ],
+    [
+     1793484565,
+     -78.44,
+     6927.11
+    ],
+    [
+     1793608529,
+     18.72,
+     3848.67
+    ],
+    [
+     1793740816,
+     100.74,
+     0.0
+    ],
+    [
+     1793816037,
+     40.34,
+     3968.13
+    ],
+    [
+     1793899120,
+     -15.11,
+     0.0
+    ],
+    [
+     1793942527,
+     -19.85,
+     3993.36
+    ],
+    [
+     1794046794,
+     -62.18,
+     3973.51
+    ],
+    [
+     1794082742,
+     -51.34,
+     3911.33
+    ],
+    [
+     1794184278,
+     1.91,
+     3859.99
+    ]
+   ],
+   "open": [
+    [
+     -4.98,
+     3861.9
+    ]
+   ],
+   "equity": 3861.9,
+   "day": 1794873600,
+   "peak_since": 1794182400,
+   "expected": [
+    -4.98,
+    4.98,
+    -0.129,
+    0.129
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793258168,
+     1.44,
+     10000.0
+    ],
+    [
+     1793330282,
+     -10.77,
+     10001.44
+    ],
+    [
+     1793377828,
+     75.64,
+     9990.67
+    ],
+    [
+     1793469562,
+     4.22,
+     10066.31
+    ],
+    [
+     1793621829,
+     -14.37,
+     10070.53
+    ],
+    [
+     1793647744,
+     -47.44,
+     10056.16
+    ],
+    [
+     1793759172,
+     20.79,
+     10008.72
+    ],
+    [
+     1793908828,
+     -97.89,
+     10029.51
+    ],
+    [
+     1794002448,
+     58.99,
+     9931.62
+    ],
+    [
+     1794124578,
+     -84.24,
+     6990.61
+    ],
+    [
+     1794279170,
+     42.04,
+     0.0
+    ],
+    [
+     1794344550,
+     22.27,
+     11948.41
+    ],
+    [
+     1794486660,
+     -152.29,
+     11970.68
+    ],
+    [
+     1794532690,
+     98.78,
+     11818.39
+    ],
+    [
+     1794622104,
+     21.73,
+     11917.17
+    ],
+    [
+     1794700730,
+     -13.95,
+     11938.9
+    ]
+   ],
+   "open": [
+    [
+     9.73,
+     11924.95
+    ],
+    [
+     23.81,
+     0.0
+    ],
+    [
+     6.42,
+     11924.95
+    ]
+   ],
+   "equity": 11924.95,
+   "day": 1794873600,
+   "peak_since": 1793923200,
+   "expected": [
+    39.96,
+    25.7,
+    0.3351,
+    0.7198
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793298462,
+     -69.17,
+     10000.0
+    ],
+    [
+     1793398479,
+     73.41,
+     0.0
+    ],
+    [
+     1793435820,
+     -10.24,
+     10004.24
+    ],
+    [
+     1793603149,
+     72.09,
+     9994.0
+    ],
+    [
+     1793734380,
+     -40.53,
+     10066.09
+    ],
+    [
+     1793825906,
+     -0.87,
+     10025.56
+    ],
+    [
+     1793841881,
+     -35.46,
+     10024.69
+    ],
+    [
+     1793846436,
+     -48.34,
+     9989.23
+    ],
+    [
+     1793913809,
+     -10.9,
+     9940.89
+    ],
+    [
+     1793985674,
+     44.84,
+     9929.99
+    ],
+    [
+     1794070979,
+     -28.03,
+     9974.83
+    ],
+    [
+     1794126600,
+     -7.97,
+     0.0
+    ],
+    [
+     1794194926,
+     55.7,
+     9938.83
+    ],
+    [
+     1794215313,
+     -74.61,
+     0.0
+    ],
+    [
+     1794327649,
+     24.59,
+     9919.92
+    ],
+    [
+     1794438828,
+     -2.42,
+     9944.51
+    ]
+   ],
+   "open": [
+    [
+     -8.1,
+     9942.09
+    ],
+    [
+     -47.48,
+     0.0
+    ]
+   ],
+   "equity": 9942.09,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -55.58,
+    179.58,
+    -0.559,
+    1.7879
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793266085,
+     -11.19,
+     10000.0
+    ],
+    [
+     1793293907,
+     67.16,
+     0.0
+    ],
+    [
+     1793352908,
+     -43.81,
+     10055.97
+    ],
+    [
+     1793460416,
+     34.78,
+     10012.16
+    ],
+    [
+     1793477764,
+     -59.21,
+     10046.94
+    ],
+    [
+     1793483377,
+     -81.14,
+     9987.73
+    ],
+    [
+     1793535133,
+     153.37,
+     6906.59
+    ],
+    [
+     1793543510,
+     -19.86,
+     7059.96
+    ]
+   ],
+   "open": [],
+   "equity": 7040.1,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    0.0,
+    19.86,
+    0.0,
+    0.2813
+   ]
+  },
+  {
+   "closed": [],
+   "open": [
+    [
+     -17.28,
+     10000.0
+    ]
+   ],
+   "equity": 10000.0,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -17.28,
+    17.28,
+    -0.1728,
+    0.1728
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793165578,
+     15.16,
+     10000.0
+    ],
+    [
+     1793203928,
+     44.99,
+     10015.16
+    ],
+    [
+     1793279031,
+     -43.34,
+     10060.15
+    ],
+    [
+     1793412226,
+     -27.11,
+     10016.81
+    ],
+    [
+     1793534304,
+     -36.02,
+     0.0
+    ]
+   ],
+   "open": [
+    [
+     7.09,
+     9953.68
+    ],
+    [
+     -14.9,
+     9953.68
+    ],
+    [
+     -37.13,
+     0.0
+    ]
+   ],
+   "equity": 9953.68,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -44.94,
+    151.41,
+    -0.4515,
+    1.5063
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793185463,
+     96.28,
+     10000.0
+    ],
+    [
+     1793294321,
+     -133.6,
+     10096.28
+    ],
+    [
+     1793409729,
+     -26.62,
+     6962.68
+    ],
+    [
+     1793556290,
+     8.37,
+     3936.06
+    ],
+    [
+     1793672769,
+     11.13,
+     3944.43
+    ],
+    [
+     1793771018,
+     -11.74,
+     3955.56
+    ],
+    [
+     1793855130,
+     38.33,
+     3943.82
+    ],
+    [
+     1793930054,
+     133.47,
+     982.15
+    ],
+    [
+     1794090209,
+     -77.38,
+     1115.62
+    ],
+    [
+     1794170911,
+     -51.18,
+     1038.24
+    ],
+    [
+     1794182527,
+     39.19,
+     987.06
+    ],
+    [
+     1794214286,
+     -16.88,
+     1026.25
+    ],
+    [
+     1794290163,
+     -5.94,
+     0.0
+    ],
+    [
+     1794304780,
+     -29.71,
+     1003.43
+    ],
+    [
+     1794330638,
+     17.03,
+     973.72
+    ],
+    [
+     1794372864,
+     4.72,
+     990.75
+    ],
+    [
+     1794424831,
+     62.89,
+     995.47
+    ],
+    [
+     1794532390,
+     91.71,
+     1058.36
+    ],
+    [
+     1794556104,
+     -13.7,
+     1150.07
+    ]
+   ],
+   "open": [
+    [
+     0.59,
+     1136.37
+    ]
+   ],
+   "equity": 1136.37,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    0.59,
+    13.11,
+    0.0519,
+    1.1399
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793303530,
+     -76.86,
+     10000.0
+    ],
+    [
+     1793407525,
+     -100.56,
+     9923.14
+    ],
+    [
+     1793470056,
+     -26.41,
+     9822.58
+    ]
+   ],
+   "open": [],
+   "equity": 9796.17,
+   "day": 1794873600,
+   "peak_since": 1794787200,
+   "expected": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793294092,
+     -50.98,
+     10000.0
+    ],
+    [
+     1793465941,
+     17.86,
+     9949.02
+    ],
+    [
+     1793533807,
+     -16.76,
+     9966.88
+    ],
+    [
+     1793588556,
+     -45.19,
+     9950.12
+    ],
+    [
+     1793621244,
+     81.43,
+     9904.93
+    ],
+    [
+     1793781588,
+     17.79,
+     0.0
+    ],
+    [
+     1793815858,
+     -78.4,
+     15004.15
+    ],
+    [
+     1793835895,
+     51.55,
+     14925.75
+    ],
+    [
+     1794005981,
+     -28.21,
+     14977.3
+    ],
+    [
+     1794155302,
+     3.76,
+     19949.09
+    ],
+    [
+     1794186799,
+     109.88,
+     19952.85
+    ]
+   ],
+   "open": [
+    [
+     0.63,
+     20062.73
+    ],
+    [
+     -4.01,
+     20062.73
+    ]
+   ],
+   "equity": 20062.73,
+   "day": 1794873600,
+   "peak_since": 1794528000,
+   "expected": [
+    -3.38,
+    3.38,
+    -0.0168,
+    0.0168
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793196388,
+     40.42,
+     0.0
+    ],
+    [
+     1793198604,
+     3.13,
+     10040.42
+    ]
+   ],
+   "open": [
+    [
+     -8.09,
+     10043.55
+    ]
+   ],
+   "equity": 10043.55,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -8.09,
+    8.09,
+    -0.0805,
+    0.0805
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793288854,
+     73.23,
+     10000.0
+    ],
+    [
+     1793423856,
+     38.19,
+     10073.23
+    ],
+    [
+     1793508094,
+     115.01,
+     15111.42
+    ],
+    [
+     1793580611,
+     31.22,
+     15226.43
+    ],
+    [
+     1793648661,
+     15.74,
+     12257.65
+    ],
+    [
+     1793735396,
+     18.59,
+     12273.39
+    ],
+    [
+     1793884678,
+     6.07,
+     0.0
+    ],
+    [
+     1793904306,
+     18.66,
+     9298.05
+    ],
+    [
+     1794076839,
+     -4.95,
+     9316.71
+    ]
+   ],
+   "open": [
+    [
+     -60.72,
+     9311.76
+    ],
+    [
+     7.23,
+     9311.76
+    ],
+    [
+     44.5,
+     0.0
+    ]
+   ],
+   "equity": 9311.76,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -8.99,
+    13.94,
+    -0.0965,
+    0.1496
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793263629,
+     20.87,
+     10000.0
+    ],
+    [
+     1793386089,
+     29.74,
+     10020.87
+    ],
+    [
+     1793422141,
+     57.62,
+     10050.61
+    ],
+    [
+     1793490385,
+     27.95,
+     10108.23
+    ]
+   ],
+   "open": [
+    [
+     16.17,
+     10136.18
+    ],
+    [
+     68.28,
+     10136.18
+    ],
+    [
+     -104.86,
+     10136.18
+    ]
+   ],
+   "equity": 10136.18,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -20.41,
+    20.41,
+    -0.2014,
+    0.2014
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793164499,
+     126.41,
+     10000.0
+    ],
+    [
+     1793252189,
+     -8.0,
+     0.0
+    ],
+    [
+     1793361493,
+     -74.18,
+     10118.41
+    ],
+    [
+     1793520342,
+     -45.3,
+     10044.23
+    ],
+    [
+     1793636920,
+     -80.51,
+     9998.93
+    ],
+    [
+     1793706812,
+     -8.37,
+     9918.42
+    ]
+   ],
+   "open": [],
+   "equity": 9910.05,
+   "day": 1794873600,
+   "peak_since": 1794700800,
+   "expected": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793160819,
+     8.71,
+     10000.0
+    ],
+    [
+     1793319693,
+     68.56,
+     10008.71
+    ],
+    [
+     1793361588,
+     39.54,
+     7077.27
+    ],
+    [
+     1793474547,
+     -34.88,
+     4116.81
+    ],
+    [
+     1793564580,
+     35.11,
+     1081.93
+    ],
+    [
+     1793647532,
+     16.6,
+     1117.04
+    ],
+    [
+     1793750144,
+     33.27,
+     1133.64
+    ],
+    [
+     1793877314,
+     -75.85,
+     -1833.09
+    ],
+    [
+     1793978850,
+     -128.54,
+     -1908.94
+    ],
+    [
+     1794075603,
+     26.25,
+     -2037.48
+    ]
+   ],
+   "open": [
+    [
+     -13.73,
+     -2011.23
+    ],
+    [
+     -23.38,
+     -2011.23
+    ]
+   ],
+   "equity": 100.0,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -37.11,
+    215.25,
+    -37.11,
+    100.0
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793300546,
+     -11.33,
+     10000.0
+    ],
+    [
+     1793316740,
+     23.43,
+     9988.67
+    ],
+    [
+     1793343907,
+     14.53,
+     10012.1
+    ],
+    [
+     1793380700,
+     87.98,
+     10026.63
+    ],
+    [
+     1793471549,
+     -30.65,
+     10114.61
+    ],
+    [
+     1793504192,
+     -122.3,
+     0.0
+    ],
+    [
+     1793559725,
+     4.98,
+     9961.66
+    ],
+    [
+     1793732311,
+     34.67,
+     0.0
+    ],
+    [
+     1793833610,
+     -25.4,
+     0.0
+    ],
+    [
+     1793897254,
+     69.74,
+     9975.91
+    ],
+    [
+     1793971387,
+     -80.89,
+     10045.65
+    ],
+    [
+     1794051969,
+     110.78,
+     6964.76
+    ],
+    [
+     1794078926,
+     63.74,
+     7075.54
+    ]
+   ],
+   "open": [],
+   "equity": 7139.28,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793317168,
+     -36.68,
+     10000.0
+    ],
+    [
+     1793418230,
+     -46.48,
+     9963.32
+    ],
+    [
+     1793566297,
+     0.95,
+     0.0
+    ],
+    [
+     1793731308,
+     14.13,
+     9917.79
+    ],
+    [
+     1793894334,
+     100.93,
+     9931.92
+    ],
+    [
+     1793925585,
+     35.23,
+     0.0
+    ],
+    [
+     1793968653,
+     74.02,
+     10068.08
+    ],
+    [
+     1794123091,
+     -26.0,
+     10142.1
+    ],
+    [
+     1794265424,
+     100.37,
+     10116.1
+    ],
+    [
+     1794316152,
+     -3.98,
+     10216.47
+    ],
+    [
+     1794323649,
+     112.34,
+     10212.49
+    ],
+    [
+     1794330601,
+     -61.88,
+     10324.83
+    ],
+    [
+     1794354669,
+     32.97,
+     15262.95
+    ],
+    [
+     1794373930,
+     -39.15,
+     15295.92
+    ]
+   ],
+   "open": [
+    [
+     2.46,
+     20256.77
+    ],
+    [
+     -20.2,
+     20256.77
+    ],
+    [
+     31.35,
+     20256.77
+    ]
+   ],
+   "equity": 20256.77,
+   "day": 1794873600,
+   "peak_since": 1793664000,
+   "expected": [
+    13.61,
+    54.45,
+    0.0672,
+    0.5728
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793232303,
+     79.24,
+     0.0
+    ]
+   ],
+   "open": [],
+   "equity": 10079.24,
+   "day": 1794873600,
+   "peak_since": 1794355200,
+   "expected": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793233396,
+     -12.7,
+     10000.0
+    ],
+    [
+     1793257788,
+     -54.88,
+     9987.3
+    ],
+    [
+     1793352711,
+     33.63,
+     9932.42
+    ],
+    [
+     1793393882,
+     -36.89,
+     9966.05
+    ],
+    [
+     1793547215,
+     33.53,
+     0.0
+    ],
+    [
+     1793589077,
+     134.32,
+     9962.69
+    ],
+    [
+     1793597528,
+     -69.07,
+     7097.01
+    ],
+    [
+     1793624783,
+     40.78,
+     7027.94
+    ],
+    [
+     1793745434,
+     -3.92,
+     7068.72
+    ]
+   ],
+   "open": [
+    [
+     3.57,
+     0.0
+    ]
+   ],
+   "equity": 7064.8,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    3.57,
+    28.64,
+    0.0505,
+    0.4036
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793162775,
+     -79.56,
+     10000.0
+    ]
+   ],
+   "open": [
+    [
+     1.86,
+     9920.44
+    ],
+    [
+     -18.79,
+     9920.44
+    ]
+   ],
+   "equity": 9920.44,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    -16.93,
+    96.49,
+    -0.1707,
+    0.9649
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793291885,
+     -56.81,
+     10000.0
+    ],
+    [
+     1793430645,
+     -62.09,
+     9943.19
+    ],
+    [
+     1793538931,
+     5.27,
+     0.0
+    ],
+    [
+     1793709310,
+     61.56,
+     0.0
+    ],
+    [
+     1793830888,
+     90.93,
+     9947.93
+    ],
+    [
+     1793902636,
+     78.08,
+     10038.86
+    ],
+    [
+     1793942885,
+     -4.5,
+     10116.94
+    ],
+    [
+     1794051661,
+     -72.66,
+     10112.44
+    ],
+    [
+     1794101833,
+     -34.43,
+     15039.78
+    ],
+    [
+     1794111054,
+     -25.88,
+     15005.35
+    ],
+    [
+     1794274991,
+     -79.39,
+     14979.47
+    ],
+    [
+     1794446537,
+     -37.21,
+     14900.08
+    ],
+    [
+     1794471053,
+     34.86,
+     14862.87
+    ],
+    [
+     1794520837,
+     7.11,
+     14897.73
+    ],
+    [
+     1794554054,
+     63.26,
+     14904.84
+    ],
+    [
+     1794668262,
+     37.32,
+     14968.1
+    ],
+    [
+     1794761447,
+     -58.04,
+     15005.42
+    ],
+    [
+     1794905461,
+     -11.07,
+     14947.38
+    ],
+    [
+     1794944233,
+     -34.5,
+     14936.31
+    ],
+    [
+     1795095171,
+     4.66,
+     14901.81
+    ],
+    [
+     1795247906,
+     -32.19,
+     11906.47
+    ],
+    [
+     1795341214,
+     82.82,
+     11874.28
+    ],
+    [
+     1795343431,
+     13.06,
+     11957.1
+    ],
+    [
+     1795458343,
+     10.99,
+     11970.16
+    ]
+   ],
+   "open": [
+    [
+     108.58,
+     0.0
+    ]
+   ],
+   "equity": 11981.15,
+   "day": 1794873600,
+   "peak_since": 1793923200,
+   "expected": [
+    142.35,
+    27.21,
+    1.2613,
+    0.1284
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793303416,
+     -51.94,
+     10000.0
+    ],
+    [
+     1793322589,
+     -28.01,
+     9948.06
+    ],
+    [
+     1793411614,
+     42.77,
+     9920.05
+    ],
+    [
+     1793573272,
+     -43.22,
+     9962.82
+    ],
+    [
+     1793691523,
+     -60.84,
+     0.0
+    ],
+    [
+     1793826569,
+     -121.13,
+     9858.76
+    ],
+    [
+     1793999225,
+     25.02,
+     6737.63
+    ],
+    [
+     1794165120,
+     39.04,
+     6762.65
+    ],
+    [
+     1794260993,
+     57.97,
+     6801.69
+    ],
+    [
+     1794341313,
+     13.53,
+     6859.66
+    ],
+    [
+     1794353715,
+     -53.21,
+     6873.19
+    ],
+    [
+     1794495837,
+     -96.58,
+     6819.98
+    ],
+    [
+     1794609553,
+     75.31,
+     6723.4
+    ],
+    [
+     1794682650,
+     -42.39,
+     6798.71
+    ],
+    [
+     1794800850,
+     48.82,
+     6756.32
+    ],
+    [
+     1794855968,
+     23.18,
+     6805.14
+    ],
+    [
+     1795003916,
+     -66.02,
+     6828.32
+    ],
+    [
+     1795118630,
+     -6.86,
+     6762.3
+    ],
+    [
+     1795278627,
+     70.97,
+     6755.44
+    ]
+   ],
+   "open": [],
+   "equity": 6826.41,
+   "day": 1794873600,
+   "peak_since": 1794268800,
+   "expected": [
+    -1.91,
+    46.78,
+    -0.028,
+    0.6806
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793155530,
+     26.47,
+     10000.0
+    ],
+    [
+     1793318084,
+     5.46,
+     10026.47
+    ],
+    [
+     1793369013,
+     -24.61,
+     10031.93
+    ],
+    [
+     1793537315,
+     60.6,
+     10007.32
+    ]
+   ],
+   "open": [],
+   "equity": 10067.92,
+   "day": 1794873600,
+   "peak_since": 0,
+   "expected": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "closed": [
+    [
+     1793311559,
+     28.95,
+     10000.0
+    ],
+    [
+     1793375236,
+     -58.14,
+     10028.95
+    ],
+    [
+     1793402518,
+     74.19,
+     9970.81
+    ],
+    [
+     1793479152,
+     49.62,
+     10045.0
+    ],
+    [
+     1793521722,
+     -50.21,
+     10094.62
+    ],
+    [
+     1793601316,
+     -68.36,
+     10044.41
+    ],
+    [
+     1793757782,
+     65.21,
+     9976.05
+    ]
+   ],
+   "open": [
+    [
+     -9.47,
+     10041.26
+    ]
+   ],
+   "equity": 10041.26,
+   "day": 1794873600,
+   "peak_since": 1794787200,
+   "expected": [
+    -9.47,
+    9.47,
+    -0.0943,
+    0.0943
+   ]
+  }
+ ],
+ "check": [
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": -1,
+   "entry": 2650.0,
+   "sl": 2660.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2650.0,
+   "ask": 2650.15,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 1.1,
+   "sl": 1.099,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 1.0999,
+   "ask": 1.1,
+   "now": 1794909600,
+   "max_spread": 15.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.5,
+    "risk_pct": 0.5,
+    "reference_reason": "0.5 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 1234.5,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.04,
+    "risk_pct": 0.5,
+    "reference_reason": "0.04 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "daily",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": -2.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "force_off",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "daily loss 2.00% >= limit 2.0%"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": -1.99,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "drawdown",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 10.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "force_off",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "drawdown 10.00% >= limit 10.0%"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 9.99,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "weekly",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": -5.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 5.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "force_off",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "weekly loss 5.00% >= limit 5.0%"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": -5.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "open_total",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 4,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "open trades 4 >= max 4"
+   }
+  },
+  {
+   "intent": "open_symbol",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 1,
+    "open_on_symbol": 1,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "open trades on XAUUSD >= max 1"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 1,
+    "open_on_symbol": 1,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 2,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "trades_today",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 1,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "already traded XAUUSD today"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 1,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 2,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "window",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794909540,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "window already closed"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 0,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "no_cap",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 0.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "risk config incomplete: symbols.XAUUSD.max_spread_points"
+   }
+  },
+  {
+   "intent": "spread",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.699,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "spread 301 pts > max 300"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.7,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "weekend",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794603600,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794600000,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "forex weekend rule"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794603540,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794599940,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "weekend",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794661200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794657600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "forex weekend rule"
+   }
+  },
+  {
+   "intent": "weekend",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794783540,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794779940,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "forex weekend rule"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794783600,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794780000,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "news",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [
+    [
+     1794911400,
+     "USD"
+    ]
+   ],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "news blackout: USD event at 2026-11-17 10:30 UTC"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [
+    [
+     1794911460,
+     "USD"
+    ]
+   ],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "news",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [
+    [
+     1794907800,
+     "USD"
+    ]
+   ],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "news blackout: USD event at 2026-11-17 09:30 UTC"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [
+    [
+     1794907740,
+     "USD"
+    ]
+   ],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [
+    [
+     1794909600,
+     "EUR"
+    ]
+   ],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": false,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [
+    [
+     1794909600,
+     "USD"
+    ]
+   ],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "news",
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 1.1,
+   "sl": 1.099,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 1.0999,
+   "ask": 1.1,
+   "now": 1794909600,
+   "max_spread": 15.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [
+    [
+     1794910200,
+     "EUR"
+    ]
+   ],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "news blackout: EUR event at 2026-11-17 10:10 UTC"
+   }
+  },
+  {
+   "intent": "exposure",
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": -1,
+   "entry": 1.1,
+   "sl": 1.101,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 1.1,
+   "ask": 1.1001,
+   "now": 1794909600,
+   "max_spread": 15.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 1,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": [
+     [
+      "GBPUSD",
+      -1
+     ]
+    ]
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 1,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "long USD already held by GBPUSD (max 1 per currency direction)"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "EURUSDm",
+    "base": "EURUSD",
+    "digits": 5,
+    "point": 1e-05,
+    "tick_size": 1e-05,
+    "tick_value": 1.0,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 1.1,
+   "sl": 1.099,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 1.0999,
+   "ask": 1.1,
+   "now": 1794909600,
+   "max_spread": 15.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 1,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": [
+     [
+      "GBPUSD",
+      -1
+     ]
+    ]
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 1,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.5,
+    "risk_pct": 0.5,
+    "reference_reason": "0.5 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "exposure",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 2,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": [
+     [
+      "USDJPY",
+      -1
+     ],
+     [
+      "EURUSD",
+      1
+     ]
+    ]
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 2,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "short USD already held by USDJPY, EURUSD (max 2 per currency direction)"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 6.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 20.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [
+     [
+      5,
+      0.5
+     ],
+     [
+      10,
+      0.25
+     ]
+    ],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.02,
+    "risk_pct": 0.25,
+    "reference_reason": "0.02 lots risking 25.00 (0.25%)"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 12.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 20.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [
+     [
+      5,
+      0.5
+     ],
+     [
+      10,
+      0.25
+     ]
+    ],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.01,
+    "risk_pct": 0.125,
+    "reference_reason": "0.01 lots risking 12.50 (0.125%)"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 1.6,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 1.5,
+    "high_vol_multiplier": 0.5
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.02,
+    "risk_pct": 0.25,
+    "reference_reason": "0.02 lots risking 25.00 (0.25%)"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 1.4,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 1.5,
+    "high_vol_multiplier": 0.5
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  },
+  {
+   "intent": "size",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 150.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.5,
+    "reference_reason": "size 0.0008 lots is below the minimum 0.01"
+   }
+  },
+  {
+   "intent": "min_lot",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 150.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 10.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.01,
+    "risk_pct": 6.666667,
+    "reference_reason": "0.01 lots risking 10.00 (minimum lot: 6.7% of equity at risk (cap 10%))"
+   }
+  },
+  {
+   "intent": "size",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 150.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 0,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.0,
+    "open": []
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 5.0,
+    "max_open_risk_pct": 0.0,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.5,
+    "reference_reason": "size 0.0008 lots is below the minimum 0.01 and the minimum lot would risk 6.7% (cap 5%)"
+   }
+  },
+  {
+   "intent": "open_risk",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 1,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 1.2,
+    "open": [
+     [
+      "EURUSD",
+      1
+     ]
+    ]
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 1.5,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "block",
+    "volume": 0.0,
+    "risk_pct": 0.0,
+    "reference_reason": "open risk would be 1.70% of equity > max 1.5% (1.20% already open)"
+   }
+  },
+  {
+   "intent": "allow",
+   "spec": {
+    "name": "XAUUSDm",
+    "base": "XAUUSD",
+    "digits": 3,
+    "point": 0.001,
+    "tick_size": 0.001,
+    "tick_value": 0.1,
+    "vol_min": 0.01,
+    "vol_max": 200.0,
+    "vol_step": 0.01
+   },
+   "side": 1,
+   "entry": 2650.0,
+   "sl": 2640.0,
+   "expires": 1794913200,
+   "atr_ratio": 0.0,
+   "bid": 2649.85,
+   "ask": 2650.0,
+   "now": 1794909600,
+   "max_spread": 300.0,
+   "equity": 10000.0,
+   "loss_per_lot": 0.0,
+   "state": {
+    "day_pct": 0.0,
+    "drawdown_pct": 0.0,
+    "week_pct": 0.0,
+    "open_total": 1,
+    "open_on_symbol": 0,
+    "trades_today": 0,
+    "open_risk_pct": 0.9,
+    "open": [
+     [
+      "EURUSD",
+      1
+     ]
+    ]
+   },
+   "cfg": {
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2.0,
+    "max_drawdown_pct": 10.0,
+    "max_weekly_loss_pct": 0.0,
+    "max_open_total": 4,
+    "max_open_per_symbol": 1,
+    "max_trades_per_symbol_per_day": 1,
+    "min_lot_max_risk_pct": 0.0,
+    "max_open_risk_pct": 1.5,
+    "max_same_currency_direction": 0,
+    "news_enabled": true,
+    "dd_steps": [],
+    "high_vol_atr_ratio": 0.0,
+    "high_vol_multiplier": 1.0
+   },
+   "news": [],
+   "expected": {
+    "verdict": "allow",
+    "volume": 0.05,
+    "risk_pct": 0.5,
+    "reference_reason": "0.05 lots risking 50.00 (0.5%)"
+   }
+  }
+ ],
+ "effective": [
+  {
+   "base": 0.5,
+   "drawdown_pct": 4.44,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ]
+   ],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 0.75,
+   "expected": 0.5
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 2.3,
+   "atr_ratio": 1.934,
+   "dd_steps": [],
+   "high_vol_atr_ratio": 1.5,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.25
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 7.62,
+   "atr_ratio": 2.236,
+   "dd_steps": [
+    [
+     3,
+     0.75
+    ],
+    [
+     6,
+     0.5
+    ],
+    [
+     9,
+     0.9
+    ]
+   ],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 1.0,
+   "expected": 0.25
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 9.1,
+   "atr_ratio": 1.682,
+   "dd_steps": [],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 1.0,
+   "expected": 0.5
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 8.57,
+   "atr_ratio": 2.342,
+   "dd_steps": [],
+   "high_vol_atr_ratio": 1.5,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.5
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 0.43,
+   "atr_ratio": 1.49,
+   "dd_steps": [
+    [
+     3,
+     0.75
+    ],
+    [
+     6,
+     0.5
+    ],
+    [
+     9,
+     0.9
+    ]
+   ],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.5
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 6.09,
+   "atr_ratio": 1.272,
+   "dd_steps": [
+    [
+     3,
+     0.75
+    ],
+    [
+     6,
+     0.5
+    ],
+    [
+     9,
+     0.9
+    ]
+   ],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.5
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 8.18,
+   "atr_ratio": 2.358,
+   "dd_steps": [
+    [
+     3,
+     0.75
+    ],
+    [
+     6,
+     0.5
+    ],
+    [
+     9,
+     0.9
+    ]
+   ],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 1.0,
+   "expected": 0.5
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 8.57,
+   "atr_ratio": 0.922,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ]
+   ],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.25
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 10.25,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 1.0,
+   "expected": 0.25
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 0.24,
+   "atr_ratio": 1.354,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.5
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 4.53,
+   "atr_ratio": 1.673,
+   "dd_steps": [],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 0.75,
+   "expected": 0.5
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 0.92,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ]
+   ],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.5
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 1.87,
+   "atr_ratio": 0.585,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ]
+   ],
+   "high_vol_atr_ratio": 1.5,
+   "high_vol_multiplier": 0.5,
+   "expected": 1.0
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 4.52,
+   "atr_ratio": 2.24,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "high_vol_atr_ratio": 1.5,
+   "high_vol_multiplier": 1.0,
+   "expected": 1.0
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 5.17,
+   "atr_ratio": 0.0,
+   "dd_steps": [],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 0.75,
+   "expected": 1.0
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 6.58,
+   "atr_ratio": 0.523,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "high_vol_atr_ratio": 1.5,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.5
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 0.72,
+   "atr_ratio": 1.755,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.5
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 8.86,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.5
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 3.58,
+   "atr_ratio": 0.0,
+   "dd_steps": [],
+   "high_vol_atr_ratio": 1.5,
+   "high_vol_multiplier": 0.5,
+   "expected": 1.0
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 10.13,
+   "atr_ratio": 1.028,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.25
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 3.72,
+   "atr_ratio": 0.945,
+   "dd_steps": [],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 0.75,
+   "expected": 0.5
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 7.79,
+   "atr_ratio": 0.694,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ]
+   ],
+   "high_vol_atr_ratio": 1.5,
+   "high_vol_multiplier": 1.0,
+   "expected": 0.5
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 9.72,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 1.0,
+   "expected": 0.5
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 10.62,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 0.75,
+   "expected": 0.125
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 3.78,
+   "atr_ratio": 0.0,
+   "dd_steps": [],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 0.75,
+   "expected": 0.5
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 9.68,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "high_vol_atr_ratio": 1.5,
+   "high_vol_multiplier": 0.75,
+   "expected": 0.25
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 5.58,
+   "atr_ratio": 1.768,
+   "dd_steps": [
+    [
+     3,
+     0.75
+    ],
+    [
+     6,
+     0.5
+    ],
+    [
+     9,
+     0.9
+    ]
+   ],
+   "high_vol_atr_ratio": 1.5,
+   "high_vol_multiplier": 0.75,
+   "expected": 0.5625
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 11.05,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     3,
+     0.75
+    ],
+    [
+     6,
+     0.5
+    ],
+    [
+     9,
+     0.9
+    ]
+   ],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.25
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 6.71,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     3,
+     0.75
+    ],
+    [
+     6,
+     0.5
+    ],
+    [
+     9,
+     0.9
+    ]
+   ],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 0.75,
+   "expected": 0.5
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 6.53,
+   "atr_ratio": 0.0,
+   "dd_steps": [],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 0.5,
+   "expected": 1.0
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 0.42,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 1.0,
+   "expected": 0.5
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 5.77,
+   "atr_ratio": 0.742,
+   "dd_steps": [
+    [
+     3,
+     0.75
+    ],
+    [
+     6,
+     0.5
+    ],
+    [
+     9,
+     0.9
+    ]
+   ],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 1.0,
+   "expected": 0.375
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 0.64,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ]
+   ],
+   "high_vol_atr_ratio": 2.0,
+   "high_vol_multiplier": 1.0,
+   "expected": 1.0
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 9.74,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.5
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 2.06,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ]
+   ],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 0.75,
+   "expected": 0.5
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 0.6,
+   "atr_ratio": 1.043,
+   "dd_steps": [],
+   "high_vol_atr_ratio": 1.5,
+   "high_vol_multiplier": 0.75,
+   "expected": 1.0
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 9.32,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     3,
+     0.75
+    ],
+    [
+     6,
+     0.5
+    ],
+    [
+     9,
+     0.9
+    ]
+   ],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 0.5,
+   "expected": 0.5
+  },
+  {
+   "base": 0.5,
+   "drawdown_pct": 0.82,
+   "atr_ratio": 0.0,
+   "dd_steps": [
+    [
+     5,
+     0.5
+    ]
+   ],
+   "high_vol_atr_ratio": 0.0,
+   "high_vol_multiplier": 1.0,
+   "expected": 0.5
+  },
+  {
+   "base": 1.0,
+   "drawdown_pct": 0.86,
+   "atr_ratio": 1.272,
+   "dd_steps": [
+    [
+     3,
+     0.75
+    ],
+    [
+     6,
+     0.5
+    ],
+    [
+     9,
+     0.9
+    ]
+   ],
+   "high_vol_atr_ratio": 1.5,
+   "high_vol_multiplier": 1.0,
+   "expected": 1.0
+  }
+ ],
+ "check_keywords": {
+  "allow": "",
+  "min_lot": "minimum lot",
+  "daily": "daily loss",
+  "drawdown": "drawdown",
+  "weekly": "weekly loss",
+  "open_total": "open trades",
+  "open_symbol": "open trades on",
+  "trades_today": "already traded",
+  "window": "window already closed",
+  "no_cap": "max spread for",
+  "spread": "spread",
+  "weekend": "weekend",
+  "news": "news blackout",
+  "exposure": "already held",
+  "size": "below the minimum",
+  "open_risk": "open risk"
+ }
+}

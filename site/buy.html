@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<!--
+  PRODUCT NAME: the master copy is the PRODUCT_NAME constant in site.js.
+  On this page the name is written in ONE place only: the header brand link
+  (marked "PRODUCT NAME FALLBACK" below).
+  Placeholders the owner must fill carry a data-todo attribute.
+  There is NO payment integration on this page. Pricing, refund policy, terms of
+  sale, sales channel and contact details are all placeholders.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trial and purchase</title>
+  <meta name="description" content="How the trial works, what a licence includes, and how to buy. Demo accounts run without a key; a real account without a licence runs in Watch mode only.">
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <!-- PRODUCT NAME FALLBACK: the one place on this page. Master copy: site.js -->
+      <a class="brand" href="index.html" data-product-name>Neketrader EA</a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="index.html">Product</a></li>
+          <li><a href="install.html">Install guide</a></li>
+          <li><a href="risk.html">Risk disclosure</a></li>
+          <li><a href="buy.html" aria-current="page">Buy</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+
+      <section class="page-intro" aria-labelledby="page-title">
+        <p class="eyebrow">Trial and purchase</p>
+        <h1 id="page-title">Try it first. Buy only if it is useful to you.</h1>
+        <p class="lede">
+          You can run the EA on a demo account without paying and without a licence key. A licence is only needed
+          to place real orders on a real account.
+        </p>
+
+        <div class="notice warn" role="note" aria-labelledby="before-title">
+          <p class="notice-title" id="before-title">Before you pay for anything</p>
+          <ul>
+            <li>
+              No engine has passed our <a href="index.html#gate">validation gate</a>. Every preset ships switched
+              off and labelled "experimental".
+            </li>
+            <li>
+              A licence buys the software, updates and support. It does not buy a result, and nothing here is a
+              promise of profit.
+            </li>
+            <li>Read the <a href="risk.html">risk disclosure</a> in full.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section aria-labelledby="trial">
+        <h2 id="trial">The trial</h2>
+        <ul class="plain-list">
+          <li>
+            <strong>On a demo account: no key needed.</strong>
+            The EA runs with every mode available, using the demo money your broker gives you. This is the place
+            to learn what it does.
+          </li>
+          <li>
+            <strong>On a real account without a licence: Watch only.</strong>
+            The EA tracks paper trades and writes them to its journal, but sends no orders. You can see what it
+            would have done on your own broker and account type, with no money at risk.
+          </li>
+        </ul>
+        <p>
+          To start, follow the <a href="install.html">install guide</a>. Paper results and demo results are not a
+          forecast of what a real account will do.
+        </p>
+      </section>
+
+      <section aria-labelledby="pricing">
+        <h2 id="pricing">Pricing</h2>
+        <div class="placeholder-block" data-todo="pricing">
+          <p class="placeholder-label">Pricing to be decided</p>
+          <p>
+            No price has been set yet. The model we expect to use is a subscription, so that support and updates
+            are paid for as long as you use the EA. One-off purchase and monthly rental are the alternatives
+            still being considered.
+          </p>
+          <p>[Placeholder: price, billing period, currency, and what happens at renewal]</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="includes">
+        <h2 id="includes">What a licence includes</h2>
+        <dl class="defs">
+          <dt>Use on your real account</dt>
+          <dd>
+            All four modes on a real account. A licence key is tied to a set number of MT5 account numbers
+            (logins):
+            <span class="placeholder" data-todo="licence-account-count">[Placeholder: number of account logins
+            per licence, and how to move a licence to a new account]</span>
+          </dd>
+          <dt>Updates</dt>
+          <dd>
+            New versions while your licence is valid. Each release has a written list of changes, the version is
+            shown on the panel, and a new version picks up the saved state of the one before it.
+          </dd>
+          <dt>Support</dt>
+          <dd>
+            Help with installing and using the EA, with a stated response time:
+            <span class="placeholder" data-todo="support-response-time">[Placeholder: support channel, hours and
+            response time]</span>
+          </dd>
+          <dt>Presets</dt>
+          <dd>
+            The preset files for supported brokers and account types. The first is Exness Standard. Others are
+            added only after their own test runs.
+          </dd>
+        </dl>
+
+        <h3>What a licence does not include</h3>
+        <ul>
+          <li>Any promise, forecast or assurance about trading results.</li>
+          <li>Investment advice, or anyone managing your account for you.</li>
+          <li>A broker account, a VPS or hosting. You arrange and pay for those yourself.</li>
+        </ul>
+
+        <h3>How the licence check works</h3>
+        <ul>
+          <li>
+            For licences bought directly from us, the EA checks the key with our licence server over a secure
+            connection. It sends the key, your account number, your broker's server name and the EA's version.
+            It sends no password and no trading data.
+          </li>
+          <li>
+            If the licence server cannot be reached, the EA keeps working on the last answer for up to 72 hours.
+          </li>
+          <li>
+            If a licence expires or is cancelled, the EA never closes or abandons open trades. It stops taking
+            new trades and keeps managing the ones that are open.
+          </li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="how-to-buy">
+        <h2 id="how-to-buy">How to buy</h2>
+        <div class="placeholder-block" data-todo="payment-and-contact">
+          <p class="placeholder-label">Placeholder: contact and payment</p>
+          <p>
+            There is no online payment on this page yet.
+          </p>
+          <p>
+            [Placeholder: where the EA is sold (directly from us, the MQL5 Market, or both), how to pay, how the
+            licence key and files are delivered, and a contact address for sales questions]
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="refunds">
+        <h2 id="refunds">Refund policy</h2>
+        <div class="placeholder-block" data-todo="refund-policy">
+          <p class="placeholder-label">Placeholder: refund policy</p>
+          <p>
+            [Placeholder: the refund policy, to be written with the owner's lawyer: whether refunds are offered,
+            within how many days, on what conditions, and how to ask for one]
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="terms">
+        <h2 id="terms">Terms of sale</h2>
+        <div class="placeholder-block" data-todo="terms-of-sale">
+          <p class="placeholder-label">Placeholder: terms of sale</p>
+          <p>
+            [Placeholder: link to the terms of sale, to be written with the owner's lawyer]
+          </p>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="risk-line">
+        <strong>Risk warning:</strong> trading leveraged products can lose all the money you deposit, and this
+        software does not change that. <a href="risk.html">Read the risk disclosure</a>.
+      </p>
+      <nav aria-label="Footer">
+        <ul class="footer-nav">
+          <li><a href="index.html">Product</a></li>
+          <li><a href="install.html">Install guide</a></li>
+          <li><a href="risk.html">Risk disclosure</a></li>
+          <li><a href="buy.html">Buy</a></li>
+        </ul>
+      </nav>
+      <p class="small">
+        <span class="placeholder" data-todo="vendor-details">[Placeholder: vendor legal name, country and contact
+        address]</span>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

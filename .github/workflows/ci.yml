@@ -1,0 +1,51 @@
+# CI (PRD section 5): the Python tests and the parity checks on recorded data, and the licence server's tests.
+# It needs neither MetaTrader nor the old Python bot: expected values are recorded in tests/fixtures.
+# Compiling the EA needs MetaEditor (a Windows runner with MetaTrader 5 installed): the manual job below.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - name: MQL5 case files are up to date with the fixtures
+        run: |
+          python -m tools.fixtures mql5
+          git diff --exit-code -- mql5/Scripts/Neke/cases
+      - name: the shipped preset is up to date with the EA's inputs
+        run: |
+          python -m tools.presets
+          git diff --exit-code -- mql5/Presets
+      - run: pytest -q
+
+  licence-server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: licence-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest -q
+
+  compile:
+    # Run by hand on a self-hosted Windows runner that has MetaTrader 5 installed (PRD section 5).
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, windows, metatrader5]
+    steps:
+      - uses: actions/checkout@v4
+      - run: powershell -File scripts/compile.ps1

@@ -1,0 +1,65 @@
+# Licence server: Caddy (HTTPS) -> api (FastAPI) -> postgres. Sized for one 2 GB Linux server.
+# Values come from .env (copy .env.example). Only Caddy is reachable from outside.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: licence
+      POSTGRES_DB: licence
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U licence -d licence"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://licence:${POSTGRES_PASSWORD}@postgres:5432/licence
+      LICENCE_PRIVATE_KEY_FILE: /run/licence-keys/private.pem
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-30}
+      # The api port is not published, so the only peer is Caddy: trust its X-Forwarded-For
+      # to get the caller's real address for the rate limit and the checks log.
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - ./secrets:/run/licence-keys:ro
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      LICENCE_DOMAIN: ${LICENCE_DOMAIN:?set LICENCE_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

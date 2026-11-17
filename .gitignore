@@ -1,0 +1,21 @@
+# build outputs and local lab
+build/
+*.ex5
+*.log
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+# secrets: never commit licence-server secrets or keys
+.env
+*.pem
+licence-server/secrets/
+# MT5 runtime output copied back for analysis
+out/
+.DS_Store
+
+# generated test fixtures for MetaTrader (python -m tools.fixtures mql5)
+mql5/Files/NekeTest/

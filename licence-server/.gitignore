@@ -1,0 +1,15 @@
+# Secrets: never commit
+.env
+secrets/
+*.pem
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# Local database dumps
+*.sql
+*.sql.gz

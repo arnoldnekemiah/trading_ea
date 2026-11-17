@@ -1,0 +1,246 @@
+"""The binding rules of PRD section 4 and CLAUDE.md, checked on the MQL5 sources themselves, and the defaults of
+the EA's inputs against the PRD's presets and risk defaults."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from tools.parity.presets import PRESETS
+from tools.presets import ENUMS, default_inputs
+
+ROOT = Path(__file__).resolve().parents[1]
+MQL = ROOT / "mql5"
+SOURCES = sorted(p for p in MQL.rglob("*") if p.suffix in (".mq5", ".mqh") and "cases" not in p.parts)
+
+
+def code(path: Path) -> str:
+    """The file without its comments."""
+    text = re.sub(r"/\*.*?\*/", "", path.read_text(), flags=re.S)
+    return "\n".join(line.split("//")[0] for line in text.splitlines())
+
+
+def users_of(pattern: str) -> set[str]:
+    return {p.relative_to(MQL).as_posix() for p in SOURCES if re.search(pattern, code(p))}
+
+
+def test_no_dll_is_imported():
+    assert users_of(r"#import") == set()
+
+
+def test_orders_are_sent_in_one_file_only():
+    """Every order carries SL and TP because one file builds every request."""
+    assert users_of(r"\bOrderSend(Async)?\s*\(") == {"Include/Neke/Orders.mqh"}
+    assert users_of(r"\.(PositionOpen|Buy|Sell|BuyLimit|SellLimit|BuyStop|SellStop|OrderOpen)\s*\(") == set()
+    orders = code(MQL / "Include" / "Neke" / "Orders.mqh")
+    open_request = orders[orders.index("req.action = TRADE_ACTION_DEAL") : orders.index("bool check_ok")]
+    assert "req.sl = sl;" in open_request and "req.tp = tp;" in open_request
+
+
+def test_the_size_comes_from_the_risk_module_only():
+    assert users_of(r"\bNkSizePosition\s*\(") <= {"Include/Neke/Risk.mqh", "Scripts/Neke/tests/TestRisk.mqh"}
+    assert users_of(r"\bNkCheckEntry\s*\(") <= {
+        "Include/Neke/Risk.mqh",
+        "Include/Neke/Entry.mqh",
+        "Scripts/Neke/tests/TestRisk.mqh",
+    }
+
+
+def test_every_entry_goes_through_entry_decide():
+    """Orders are opened by CNkTrader::Execute only, and Execute is reached only with the result of
+    Entry::Decide."""
+    assert users_of(r"m_orders\.Open\s*\(") == {"Include/Neke/Trader.mqh"}
+    trader = code(MQL / "Include" / "Neke" / "Trader.mqh")
+    assert trader.count("m_orders.Open(") == 1
+    calls = [m.start() for m in re.finditer(r"(?<!bool              )\bExecute\(e\);", trader)]
+    assert len(calls) == 2
+    for at in calls:
+        before = trader[:at]
+        assert before.rindex("Entry::Decide(m_ctx, signal, e);") > before.rindex("void              ")
+    assert trader.count("OpenPaper(e);") == 1 and users_of(r"Entry::Decide\s*\(") == {"Include/Neke/Trader.mqh"}
+
+
+def test_indicators_are_our_own():
+    assert users_of(r"\b(iATR|iMA|iRSI|iBands|iCustom|IndicatorCreate)\s*\(") == set()
+
+
+def test_the_network_is_used_for_the_licence_check_only():
+    assert users_of(r"\bWebRequest\s*\(") == {"Include/Neke/Licence.mqh"}
+    assert users_of(r"\b(SocketCreate|SocketConnect|SendMail|SendFTP)\s*\(") == set()
+    licence = (MQL / "Include" / "Neke" / "Licence.mqh").read_text()
+    assert licence.index("#ifdef NEKE_MARKET_BUILD") < licence.index("WebRequest(") < licence.rindex("#endif\n     }")
+
+
+def test_only_positions_with_the_eas_magic_numbers_are_touched():
+    trader = code(MQL / "Include" / "Neke" / "Trader.mqh")
+    adopt_loop = trader[
+        trader.index("void              Reconcile") : trader.index("//--- trades of ours whose position is gone")
+        if "//--- trades of ours" in trader
+        else None
+    ]
+    assert "IsOurMagic(PositionGetInteger(POSITION_MAGIC))" in adopt_loop
+    assert users_of(r"\b(PositionClose|PositionClosePartial|PositionModify|OrderDelete)\s*\(") == set()
+
+
+def test_time_goes_through_the_clock():
+    """Engines and risk never read the terminal's clocks themselves."""
+    allowed = {
+        "Include/Neke/Clock.mqh",
+        "Include/Neke/Notify.mqh",
+        "Include/Neke/Licence.mqh",
+        "Include/Neke/Orders.mqh",
+        "Experts/Neke/NeketraderEA.mq5",
+        "Scripts/Neke/ExportBars.mq5",
+    }
+    assert users_of(r"\b(TimeCurrent|TimeTradeServer|TimeGMT|TimeLocal)\s*\(") <= allowed
+    # the quote clock, used only to judge when a bar is closed
+    assert users_of(r"\bTimeCurrent\s*\(") == {"Include/Neke/Clock.mqh"}
+
+
+def test_first_attach_starts_in_off():
+    ea = code(MQL / "Experts" / "Neke" / "NeketraderEA.mq5")
+    assert "g_ctx.mode = NK_MODE_OFF;" in ea[ea.index("if(loaded != NK_STATE_LOADED)") : ea.index("g_licence.Init(")]
+    assert "mode = NK_MODE_OFF;" in code(MQL / "Include" / "Neke" / "Context.mqh")
+
+
+def as_number(value) -> float:
+    if isinstance(value, str) and value in ("true", "false"):
+        return 1.0 if value == "true" else 0.0
+    return float(value)
+
+
+def test_the_risk_defaults_are_the_prds():
+    d = default_inputs()
+    assert (
+        as_number(d["InpRiskPerTradePct"]),
+        as_number(d["InpMaxDailyLossPct"]),
+        as_number(d["InpMaxDrawdownPct"]),
+    ) == (0.5, 2.0, 10.0)
+    assert (
+        int(d["InpMaxOpenTradesTotal"]),
+        int(d["InpMaxOpenTradesPerSymbol"]),
+        int(d["InpMaxTradesPerSymbolPerDay"]),
+    ) == (4, 1, 1)
+    assert as_number(d["InpMaxEntryDriftR"]) == 0.3 and as_number(d["InpMinLotMaxRiskPct"]) == 0.0
+    assert int(d["InpApprovalTimeoutSeconds"]) == 300 and int(d["InpSpreadBreachSeconds"]) == 120
+    assert (int(d["InpNewsMinutesBefore"]), int(d["InpNewsMinutesAfter"])) == (30, 30)
+    assert d["InpResumeModeAfterRestart"] == "true" and d["InpMaxSpreadPoints"] == ""  # no default spread cap
+    assert d["InpTradingDay"] == ENUMS["NK_DAY_UTC"]
+
+
+def test_every_engine_ships_switched_off_with_its_optional_exits_off():
+    d = default_inputs()
+    for prefix in ("E1L", "E1U", "E2"):
+        assert d[f"{prefix}_Enable"] == "false"
+        for name in ("BreakevenAtR", "TrailAtrMult", "TrailAfterR", "PartialTpR", "MinStepR"):
+            assert as_number(d[f"{prefix}_{name}"]) == 0.0
+        assert int(d[f"{prefix}_StaleAfterBars"]) == 0
+    assert (int(d["E1L_Magic"]), int(d["E1U_Magic"]), int(d["E2_Magic"])) == (270101, 270102, 270103)
+
+
+def test_the_engine_inputs_default_to_the_presets_the_parity_tests_run():
+    """tools/parity/presets.py (what the Python parity tests use) and EngineInputs.mqh (what the EA and
+    Test_Parity.mq5 use) must describe the same three presets."""
+    d = default_inputs()
+    tz = {None: ENUMS["NK_TZ_UTC"], "Europe/London": ENUMS["NK_TZ_LONDON"]}
+    stop = {"range_mid": 0, "range_opposite": 1, "atr": 2}
+    tf = {"M5": ENUMS["PERIOD_M5"], "M15": ENUMS["PERIOD_M15"]}
+    for prefix, name in (("E1L", "range_breakout_london"), ("E1U", "range_breakout_us")):
+        _, timeframe, p = PRESETS[name]
+        assert d[f"{prefix}_Timeframe"] == tf[timeframe] and d[f"{prefix}_Tz"] == tz[p["tz"]]
+        assert (
+            d[f"{prefix}_RangeStart"],
+            d[f"{prefix}_RangeEnd"],
+            d[f"{prefix}_EntryEnd"],
+            d[f"{prefix}_ExitTime"],
+        ) == (p["range_start_utc"], p["range_end_utc"], p["entry_end_utc"], p["exit_utc"])
+        assert (
+            int(d[f"{prefix}_AtrPeriod"]) == p["atr_period"] and as_number(d[f"{prefix}_BufferAtr"]) == p["buffer_atr"]
+        )
+        assert as_number(d[f"{prefix}_MinRangeAtr"]) == (p["min_range_atr"] or 0.0)
+        assert as_number(d[f"{prefix}_MaxRangeAtr"]) == (p["max_range_atr"] or 0.0)
+        assert d[f"{prefix}_Stop"] == stop[p["sl"]] and as_number(d[f"{prefix}_SlAtrMult"]) == p["sl_atr_mult"]
+        assert as_number(d[f"{prefix}_RR"]) == p["rr"] and d[f"{prefix}_TargetPrevDay"] == "false"
+        assert d[f"{prefix}_TrendFilter"] == (1 if p["trend_filter"] == "ema" else 0)
+        assert int(d[f"{prefix}_EmaPeriod"]) == p["ema_period"] and d[f"{prefix}_HtfTrend"] == 0
+        assert d[f"{prefix}_VolBand"] == "false"
+        assert as_number(d[f"{prefix}_MaxSpreadStopFrac"]) == (p["max_spread_stop_frac"] or 0.0)
+        assert int(d[f"{prefix}_MaxHoldMinutes"]) == (p["max_hold_minutes"] or 0)
+    _, timeframe, p = PRESETS["order_block"]
+    assert d["E2_Timeframe"] == tf[timeframe] and int(d["E2_AtrPeriod"]) == p["atr_period"]
+    assert as_number(d["E2_DisplacementAtr"]) == p["displacement_atr"] and int(d["E2_SwingLen"]) == p["swing_len"]
+    assert d["E2_RequireBos"] == "true" and int(d["E2_MaxZoneAgeBars"]) == p["max_zone_age_bars"]
+    assert d["E2_Confirm"] == 0 and d["E2_TrendFilter"] == 0 and d["E2_HtfTrend"] == 0 and d["E2_VolBand"] == "false"
+    assert (d["E2_SessionStart"], d["E2_SessionEnd"], d["E2_SessionTz"]) == (
+        p["session"]["start_utc"],
+        p["session"]["end_utc"],
+        0,
+    )
+    e = p["exit"]
+    assert as_number(d["E2_SlBufferAtr"]) == e["sl_buffer_atr"] and as_number(d["E2_MinStopAtr"]) == e["min_stop_atr"]
+    assert as_number(d["E2_MaxStopAtr"]) == 0.0 and as_number(d["E2_RR"]) == e["rr"]
+    assert int(d["E2_MaxHoldMinutes"]) == e["max_hold_minutes"] and d["E2_ExitBeforeRollover"] == "true"
+    assert d["E2_RolloverUtc"] == e["rollover_utc"] and d["E2_TargetStructure"] == "false"
+
+
+def test_no_text_of_the_product_promises_profit():
+    """PRD principle 9. Checked on what the customer reads: the EA's texts, the docs and the website."""
+    banned = re.compile(r"guarantee|risk[- ]free|sure profit|can't lose|cannot lose|get rich", re.I)
+    readable = [p for p in SOURCES] + sorted((ROOT / "docs").glob("*.md")) + sorted((ROOT / "site").glob("*.html"))
+    for path in readable:
+        if path.name == "PRD.md":
+            continue
+        hits = [m.group(0) for m in banned.finditer(path.read_text())]
+        assert not hits, f"{path.relative_to(ROOT)}: {hits}"
+
+
+# ----------------------------------------------------------------------------- findings of the run-time review
+
+
+def test_one_failed_request_never_holds_back_another():
+    """A failed stop move or a failed restore of SL / TP must not delay a time exit: each purpose has its own
+    waiting time, the time exit runs first, and a stop that is already crossed closes the position."""
+    types = code(MQL / "Include" / "Neke" / "Types.mqh")
+    assert all(name in types for name in ("close_at", "modify_at", "protect_at", "gone_since"))
+    trader = code(MQL / "Include" / "Neke" / "Trader.mqh")
+    assert "retry_at" not in trader and "retry_n" not in trader
+    manage = trader[trader.index("void              ManageLive") : trader.index("void              CloseAll")]
+    assert manage.index('TryClose(i, "time", now);') < manage.index("Protect(i, now);")
+    protect = trader[trader.index("void              Protect") : trader.index("void              OpenPaper")]
+    assert 'TryClose(index, "sl", now);' in protect and "bool crossed" in protect
+
+
+def test_a_trade_is_never_written_off_without_its_deals():
+    trader = code(MQL / "Include" / "Neke" / "Trader.mqh")
+    close_out = trader[trader.index("bool              CloseOut") : trader.index("void              Reconcile")]
+    no_deals = close_out[close_out.index("if(!(out_volume > 0))") : close_out.index("double close_price")]
+    assert "return(false);" in no_deals and "RemoveTrade" not in no_deals and "AddClosed" not in no_deals
+    assert "HistorySelectByPosition(position_id)" in close_out
+    ea = code(MQL / "Experts" / "Neke" / "NeketraderEA.mq5")
+    timer = ea[ea.index("void OnTimer()") : ea.index("void OnTick()")]
+    assert timer.index("if(!Connected())") < timer.index("g_trader.Reconcile(now);")
+
+
+def test_the_ea_waits_for_the_trade_server_and_a_reattach_starts_in_off():
+    ea = code(MQL / "Experts" / "Neke" / "NeketraderEA.mq5")
+    init = ea[ea.index("int OnInit()") : ea.index("void OnDeinit")]
+    assert "if(Connected())" in init and "g_waiting = true;" in init and "g_ctx.Reset();" in init
+    deinit = ea[ea.index("void OnDeinit") : ea.index("void OnTimer()")]
+    assert "reason == REASON_REMOVE" in deinit and "g_ctx.mode = NK_MODE_OFF;" in deinit
+    start = ea[ea.index("int Start(void)") : ea.index("bool Connected(void)")]
+    assert "NkSetStateAside" in start and "NK_STATE_UNUSABLE" in start
+
+
+def test_a_bar_is_closed_by_the_quote_clock_and_every_pair_has_a_panel_row():
+    bars = code(MQL / "Include" / "Neke" / "Bars.mqh")
+    assert "clock.NowServer()" not in bars and bars.count("clock.QuoteServer()") == 2
+    types = code(MQL / "Include" / "Neke" / "Types.mqh")
+    panel = code(MQL / "Include" / "Neke" / "Panel.mqh")
+    assert re.search(r"#define NK_MAX_PAIRS\s+8", types) and re.search(r"#define NK_PANEL_PAIRS\s+NK_MAX_PAIRS", panel)
+    assert "virtual void      OnClickButtonClose" in panel  # the dialog's X must not remove the EA
+
+
+def test_a_timeout_after_a_send_is_an_unknown_result_and_is_not_retried():
+    orders = code(MQL / "Include" / "Neke" / "Orders.mqh")
+    send = orders[orders.index("bool sent = m_trade.OrderSend(req, res);") : orders.index("if(NkRetcodeSuccess(rc))")]
+    assert "rc == TRADE_RETCODE_TIMEOUT || rc == TRADE_RETCODE_CONNECTION" in send and "out.unknown = true;" in send

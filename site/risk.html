@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<!--
+  PRODUCT NAME: the master copy is the PRODUCT_NAME constant in site.js.
+  On this page the name is written in ONE place only: the header brand link
+  (marked "PRODUCT NAME FALLBACK" below).
+  Placeholders the owner must fill carry a data-todo attribute.
+  THIS PAGE IS A DRAFT. It must be reviewed by the owner's lawyer before launch.
+  The regulatory sentence is marked "TODO (owner's lawyer)" below.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Risk disclosure</title>
+  <meta name="description" content="Risk disclosure for the Expert Advisor: trading leveraged products can lose all the money you deposit, backtests do not predict future results, and you alone decide and are responsible.">
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <!-- PRODUCT NAME FALLBACK: the one place on this page. Master copy: site.js -->
+      <a class="brand" href="index.html" data-product-name>Neketrader EA</a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="index.html">Product</a></li>
+          <li><a href="install.html">Install guide</a></li>
+          <li><a href="risk.html" aria-current="page">Risk disclosure</a></li>
+          <li><a href="buy.html">Buy</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+
+      <section class="page-intro" aria-labelledby="page-title">
+        <p class="eyebrow">Please read this first</p>
+        <h1 id="page-title">Risk disclosure</h1>
+        <p class="lede">
+          This page explains, in plain words, what can go wrong when you trade with this software. Read all of it
+          before you use the EA on a real account.
+        </p>
+
+        <div class="notice warn" role="note" aria-labelledby="short-title">
+          <p class="notice-title" id="short-title">The short version</p>
+          <ul>
+            <li>Trading leveraged products can lose all the money you deposit.</li>
+            <li>Past results and backtested results do not predict future results.</li>
+            <li>Software can fail, and so can your computer, your connection and your broker's systems.</li>
+            <li>You alone decide whether and how to trade, and you alone are responsible for the outcome.</li>
+            <li>Nothing here is investment advice.</li>
+          </ul>
+        </div>
+
+        <p class="small">
+          <span class="placeholder" data-todo="risk-review-date">[Placeholder: version and date of this
+          disclosure, after review by the owner's lawyer. Current status: draft]</span>
+        </p>
+      </section>
+
+      <section aria-labelledby="lose">
+        <h2 id="lose">1. You can lose all the money you deposit</h2>
+        <p>
+          Forex, gold and other products traded through MetaTrader are leveraged. Leverage means a small move in
+          price causes a large change in your account, in either direction. Losses can come quickly.
+        </p>
+        <p>
+          You can lose all the money you have deposited with your broker. Depending on your broker's terms, it
+          may be possible to lose more than you deposited. Ask your broker what happens if your balance goes
+          below zero.
+        </p>
+        <p>Only trade with money you can afford to lose. Do not trade with borrowed money or money you need.</p>
+      </section>
+
+      <section aria-labelledby="past">
+        <h2 id="past">2. Past and backtested results do not predict future results</h2>
+        <p>
+          The <a href="index.html#evidence">results we publish</a> are backtests: the rules were run over old
+          price data to see what would have happened. A backtest is a simulation. It is not a record of real
+          trades and it does not tell you what will happen next.
+        </p>
+        <ul>
+          <li>Markets change. Rules that fitted the past can stop fitting.</li>
+          <li>
+            Real orders are filled at real prices, which can be worse than the prices a test assumed.
+          </li>
+          <li>A good-looking result over a small number of trades can simply be luck.</li>
+          <li>Paper trades in Watch mode are also simulated, and a real account can do worse.</li>
+        </ul>
+        <p>
+          As of today, no engine has passed our own <a href="index.html#gate">validation gate</a>. Every preset
+          ships switched off and labelled "experimental". If you switch one on, you are running rules that have
+          not met our own bar. A preset that passes the gate in future can still lose money.
+        </p>
+        <p>We make no promise and no forecast of profit, and no one selling this software may make one.</p>
+      </section>
+
+      <section aria-labelledby="limits">
+        <h2 id="limits">3. What the safety features can and cannot do</h2>
+        <p>
+          The EA places every order with a stop loss and a take profit held by the broker, sizes each trade from
+          your equity, and switches itself off at loss limits you set. These features limit losses. They do not
+          prevent them.
+        </p>
+        <ul>
+          <li>
+            <strong>A stop loss can be filled at a worse price than its level.</strong> When the market moves
+            fast or jumps over your level (for example around news, or when it reopens after a weekend), the
+            loss on that trade can be larger than the amount the EA planned to risk.
+          </li>
+          <li>
+            <strong>Loss limits act after the loss.</strong> A daily or drawdown limit stops new trades once the
+            limit is reached. A single bad fill can take the account past the limit before the EA stops.
+          </li>
+          <li>
+            <strong>Loss limits count only the EA's own trades.</strong> Trades you place yourself, or that
+            another program places, are not counted and not protected by them.
+          </li>
+          <li>
+            <strong>The news pause depends on the calendar inside MT5.</strong> If the calendar cannot be read,
+            the panel shows a warning and the EA keeps trading without the pause.
+          </li>
+          <li>
+            <strong>Changing the settings changes the risk.</strong> Raising the risk per trade or the loss
+            limits, or switching on several engines at once, increases how much you can lose and how fast.
+          </li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="technical">
+        <h2 id="technical">4. Technical risks</h2>
+        <dl class="defs">
+          <dt>Software faults</dt>
+          <dd>
+            The EA is software and may contain errors, despite testing. It may miss a trade, take a trade it
+            should not have taken, size a trade wrongly, or fail to close a trade on time. MetaTrader itself and
+            your operating system can also fail or update at a bad moment.
+          </dd>
+          <dt>Connection loss and a computer that is off</dt>
+          <dd>
+            The EA runs only while MetaTrader 5 is open, connected and the computer is awake. If the terminal is
+            closed, the laptop sleeps or the connection drops, new trades are missed and timed exits and
+            stop-loss adjustments happen late or not at all. Open trades keep the stop loss and take profit held
+            by the broker. See <a href="install.html#running">Keeping it running</a>.
+          </dd>
+          <dt>Slippage</dt>
+          <dd>
+            The price you get can differ from the price requested, on entry and on exit. Slippage is usually
+            small and sometimes large.
+          </dd>
+          <dt>Spread widening</dt>
+          <dd>
+            The gap between the buying and selling price can widen sharply, especially around news, at the daily
+            rollover and when the market opens. A wide spread can trigger a stop loss and makes every trade cost
+            more. The EA refuses new trades when the spread is above its limit, but it cannot stop the spread
+            widening on a trade that is already open.
+          </dd>
+          <dt>Broker differences</dt>
+          <dd>
+            Brokers differ in symbol names, spreads, commissions, overnight charges, server time, minimum trade
+            size, minimum stop distance and the way orders are filled. A preset made and tested on one broker's
+            data can behave differently, or badly, on another. The first presets are made for Exness Standard
+            accounts only. Your broker can also reject orders, change its conditions or suspend trading.
+          </dd>
+          <dt>Small accounts</dt>
+          <dd>
+            On a small account, the smallest trade size your broker allows may risk more than the percentage you
+            chose. By default the EA refuses such trades. If you allow them, each trade risks more than your
+            chosen percentage, and the panel shows how much.
+          </dd>
+          <dt>Third-party services</dt>
+          <dd>
+            A VPS, MetaQuotes' hosting, your internet provider and your broker are run by other companies. We do
+            not control them, and any of them can fail while a trade is open.
+          </dd>
+        </dl>
+      </section>
+
+      <section aria-labelledby="you">
+        <h2 id="you">5. You decide, and you are responsible</h2>
+        <p>
+          The EA is a tool that you install on your own terminal and control yourself. You choose the mode, the
+          risk per trade, the loss limits, which engines are on, and when the EA runs. You can switch it off at
+          any time.
+        </p>
+        <p>
+          Every trade the EA places is placed on your account, on your instruction, through settings you chose.
+          The gains and the losses are yours. You are responsible for checking what the EA is doing and for
+          deciding whether to keep using it.
+        </p>
+      </section>
+
+      <section aria-labelledby="advice">
+        <h2 id="advice">6. This is not investment advice</h2>
+        <p>
+          Nothing on this website, in the EA, in its presets or in our support messages is investment advice or a
+          recommendation to buy or sell anything. We do not know your finances, your goals or your circumstances.
+          A preset is a group of settings, not a recommendation that those settings suit you.
+        </p>
+        <p>
+          If you are unsure whether trading is right for you, speak to an independent, qualified financial
+          adviser before you start.
+        </p>
+      </section>
+
+      <section aria-labelledby="hold">
+        <h2 id="hold">7. What we hold and what we do not</h2>
+        <ul>
+          <li>
+            <strong>We hold no client money.</strong> Your money stays in your account at your broker. We never
+            receive deposits and cannot make withdrawals.
+          </li>
+          <li>
+            <strong>We hold no passwords.</strong> The EA runs inside your own MetaTrader 5, under the login you
+            entered there. We do not ask for your trading password and have no access to your account.
+          </li>
+          <li>
+            <strong>We do not manage your account.</strong> We cannot place, change or close trades for you.
+          </li>
+          <li>
+            <strong>The only data the EA sends</strong> is the licence check, for licences bought directly from
+            us: your licence key, your account number, your broker's server name and the EA's version.
+          </li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="regulatory">
+        <h2 id="regulatory">8. Regulatory status</h2>
+        <!-- TODO (owner's lawyer): replace this block with the confirmed regulatory statement. Do not publish as is. -->
+        <div class="placeholder-block" data-todo="regulatory-status">
+          <p class="placeholder-label">TODO for the owner's lawyer</p>
+          <p>
+            The regulatory status of selling this software is to be confirmed with legal advice, starting with
+            Uganda's Capital Markets Authority, and then for the countries where customers are. Until that advice
+            has been received and this section rewritten, this page makes no statement about whether the vendor
+            or the product is licensed, registered or exempt anywhere.
+          </p>
+        </div>
+        <p>
+          You are responsible for making sure that using trading software of this kind, and trading these
+          products, is allowed where you live.
+        </p>
+      </section>
+
+      <section aria-labelledby="questions">
+        <h2 id="questions">9. Questions</h2>
+        <p>
+          If anything on this page is unclear, ask before you trade.
+          <span class="placeholder" data-todo="support-contact">[Placeholder: contact address for questions]</span>
+        </p>
+        <p>
+          See also: <a href="index.html#evidence">the evidence and the validation gate</a>,
+          <a href="install.html">the install guide</a> and <a href="buy.html">the trial and licence terms</a>.
+        </p>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="risk-line">
+        <strong>Risk warning:</strong> trading leveraged products can lose all the money you deposit, and this
+        software does not change that. <a href="risk.html">Read the risk disclosure</a>.
+      </p>
+      <nav aria-label="Footer">
+        <ul class="footer-nav">
+          <li><a href="index.html">Product</a></li>
+          <li><a href="install.html">Install guide</a></li>
+          <li><a href="risk.html">Risk disclosure</a></li>
+          <li><a href="buy.html">Buy</a></li>
+        </ul>
+      </nav>
+      <p class="small">
+        <span class="placeholder" data-todo="vendor-details">[Placeholder: vendor legal name, country and contact
+        address]</span>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

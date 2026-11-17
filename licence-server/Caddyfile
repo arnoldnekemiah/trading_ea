@@ -1,0 +1,18 @@
+# The domain comes from the LICENCE_DOMAIN environment variable (set in .env, passed in by docker-compose.yml).
+# Caddy gets and renews the HTTPS certificate by itself; ports 80 and 443 must be reachable.
+
+{$LICENCE_DOMAIN} {
+	encode gzip
+
+	request_body {
+		max_size 16KB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	reverse_proxy api:8000
+}

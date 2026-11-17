@@ -1,0 +1,23 @@
+[project]
+name = "neketrader-ea-tools"
+version = "0.9.0"
+description = "Tooling for the Neketrader EA: parity harness, Strategy Tester automation, report parsing. Never runs in production."
+requires-python = ">=3.11"
+dependencies = ["pandas>=2.2", "numpy", "pyarrow", "pydantic>=2", "pydantic-settings", "pyyaml", "loguru", "cryptography"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["reference: needs the old Python bot (NEKE_REFERENCE_REPO)", "slow: runs the full recorded history"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["build", "licence-server", "site", "out"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "PLC"]
+ignore = ["PLC0415"]

@@ -1,0 +1,187 @@
+//+------------------------------------------------------------------+
+//| TestParity.mqh: the engines against the reference, bar by bar,   |
+//| on recorded Exness gold bars (PRD 9.1, Phases 2 and 6).          |
+//| Reads MQL5/Files/NekeTest/parity/ (written by                    |
+//| `python -m tools.fixtures mql5`; copy or link mql5/Files/NekeTest|
+//| into the terminal's MQL5/Files): the bars and what the reference |
+//| decided on each of them with the presets of PRD 7.2.             |
+//| Pass: identical signal / no-signal on every bar, entry, SL and   |
+//| TP within one point, the same time exit, the same kind of reason.|
+//| The engines are built from the default inputs (the presets).     |
+//+------------------------------------------------------------------+
+#ifndef NEKE_TEST_PARITY_MQH
+#define NEKE_TEST_PARITY_MQH
+
+#include <Neke\EngineInputs.mqh>
+#include <Neke\Dump.mqh>
+#include "TestKit.mqh"
+
+#define NK_PARITY_DIR "NekeTest\\parity\\"
+
+//--- the kind of a reason: the text before " (" or ":"; a signal's reason is "signal"
+string NkReasonKind(const string reason)
+  {
+   string s = reason;
+   int at = StringFind(s, " (");
+   if(at >= 0)
+      s = StringSubstr(s, 0, at);
+   at = StringFind(s, ":");
+   if(at >= 0)
+      s = StringSubstr(s, 0, at);
+   if(StringFind(s, "breakout ") == 0 || StringFind(s, "order block ") == 0)
+      return("signal");
+   StringTrimLeft(s);
+   StringTrimRight(s);
+   return(s);
+  }
+
+int NkOpenFixture(const string name, int &flags)
+  {
+   flags = 0;
+   int h = FileOpen(NK_PARITY_DIR + name, FILE_READ | FILE_TXT | FILE_ANSI | FILE_SHARE_READ);
+   if(h == INVALID_HANDLE)
+     {
+      flags = FILE_COMMON;
+      h = FileOpen(NK_PARITY_DIR + name, FILE_READ | FILE_TXT | FILE_ANSI | FILE_SHARE_READ | FILE_COMMON);
+     }
+   return(h);
+  }
+
+void NkParityOne(CNkTestKit &t, CNkEngine *engine, const string tf_name)
+  {
+   string bars_file = "XAUUSD-" + tf_name + "-bars.csv";
+   string expected_file = engine.name + "-XAUUSD-expected.csv";
+   int flags = 0;
+   int probe = NkOpenFixture(bars_file, flags);
+   if(probe == INVALID_HANDLE)
+     {
+      t.Check(false, engine.name + ": fixture files", "MQL5\\Files\\" + NK_PARITY_DIR + bars_file + " not found: run "
+              "`python -m tools.fixtures mql5` and copy mql5/Files/NekeTest into the terminal's MQL5/Files");
+      return;
+     }
+   FileClose(probe);
+   CBarCtx x;
+   if(!NkLoadBarsCsv(NK_PARITY_DIR + bars_file, flags, PeriodSeconds(engine.tf), x))
+     {
+      t.Check(false, engine.name + ": bars", "could not read " + bars_file);
+      return;
+     }
+   NkSpec spec;
+   spec.name = "XAUUSD";
+   spec.base = "XAUUSD";
+   spec.digits = 3;
+   spec.point = 0.001;
+   spec.tick_size = 0.001;
+   spec.tick_value = 0.1;
+   spec.vol_min = 0.01;
+   spec.vol_max = 200.0;
+   spec.vol_step = 0.01;
+   spec.ok = true;
+   engine.Prepare(x);
+   int h = NkOpenFixture(expected_file, flags);
+   if(h == INVALID_HANDLE)
+     {
+      t.Check(false, engine.name + ": expected decisions", expected_file + " not found");
+      return;
+     }
+   int rows = 0, signals = 0, signal_diffs = 0, price_diffs = 0, reason_diffs = 0, missing = 0;
+   datetime first = 0, last = 0;
+   NkDecision d;
+   NkTick tick;
+   while(!FileIsEnding(h))
+     {
+      string line = FileReadString(h);
+      if(StringLen(line) < 3)
+         continue;
+      //--- time_utc,signal,side,entry,sl,tp,expires_utc,reason (the reason may hold commas, in quotes)
+      string cols[8];
+      int start = 0;
+      for(int k = 0; k < 7; k++)
+        {
+         int comma = StringFind(line, ",", start);
+         if(comma < 0)
+           {
+            start = -1;
+            break;
+           }
+         cols[k] = StringSubstr(line, start, comma - start);
+         start = comma + 1;
+        }
+      if(start < 0)
+         continue;
+      cols[7] = StringSubstr(line, start);
+      StringReplace(cols[7], "\"", "");
+      datetime when = (datetime)StringToInteger(cols[0]);
+      if(when <= 0)
+         continue;                                 // the header
+      rows++;
+      if(first == 0)
+         first = when;
+      last = when;
+      int i = x.LowerBound(when);
+      if(i >= x.n || x.t[i] != when)
+        {
+         missing++;
+         continue;
+        }
+      NkBarTick(x, i, spec, tick);
+      engine.Evaluate(x, i, tick, spec, d);
+      bool want_signal = (cols[1] == "1");
+      if(want_signal)
+         signals++;
+      string at = engine.name + " at " + cols[0];
+      if(want_signal != d.has_signal)
+        {
+         signal_diffs++;
+         t.Check(false, at + ": signal", "reference '" + cols[7] + "', EA '" + d.reason + "'");
+         continue;
+        }
+      if(want_signal)
+        {
+         bool same = (NkSideName(d.signal.side) == cols[2]
+                      && MathAbs(d.signal.entry - StringToDouble(cols[3])) <= spec.point * 1.000001
+                      && MathAbs(d.signal.sl - StringToDouble(cols[4])) <= spec.point * 1.000001
+                      && MathAbs(d.signal.tp - StringToDouble(cols[5])) <= spec.point * 1.000001
+                      && (long)d.signal.expires == StringToInteger(cols[6]));
+         if(!same)
+           {
+            price_diffs++;
+            t.Check(false, at + ": levels", StringFormat("reference %s %s %s %s exit %s, EA %s %s %s %s exit %I64d", cols[2],
+                    cols[3], cols[4], cols[5], cols[6], NkSideName(d.signal.side), DoubleToString(d.signal.entry, 3),
+                    DoubleToString(d.signal.sl, 3), DoubleToString(d.signal.tp, 3), (long)d.signal.expires));
+           }
+        }
+      else
+         if(NkReasonKind(cols[7]) != NkReasonKind(d.reason))
+           {
+            reason_diffs++;
+            t.Check(false, at + ": reason", "reference '" + cols[7] + "', EA '" + d.reason + "'");
+           }
+     }
+   FileClose(h);
+   double months = (double)(last - first) / 86400.0 / 30.4;
+   string summary = StringFormat("%d bars over %.1f months, %d signals, differences: signal %d, levels %d, reason %d, "
+                                 "missing bars %d", rows, months, signals, signal_diffs, price_diffs, reason_diffs, missing);
+   Print("Neke tests: parity ", engine.name, ": ", summary);
+   t.Check(rows > 20000 && months >= 12.0, engine.name + ": at least 12 months of bars", summary);
+   t.Check(signals > 10, engine.name + ": the period holds signals", summary);
+   t.Check(signal_diffs == 0 && price_diffs == 0 && reason_diffs == 0 && missing == 0,
+           engine.name + ": identical decisions on every bar", summary);
+  }
+
+void NkTestParity(CNkTestKit &t)
+  {
+   t.Begin("parity");
+   CNkRangeBreakout *london = NkMakeE1L();
+   CNkRangeBreakout *us = NkMakeE1U();
+   CNkOrderBlock *ob = NkMakeE2();
+   NkParityOne(t, london, NkTfName(london.tf));
+   NkParityOne(t, us, NkTfName(us.tf));
+   NkParityOne(t, ob, NkTfName(ob.tf));
+   delete london;
+   delete us;
+   delete ob;
+   t.End();
+  }
+
+#endif // NEKE_TEST_PARITY_MQH

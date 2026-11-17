@@ -1,0 +1,42 @@
+# Rules for Claude Code in this repo
+
+Spec and workplan: `docs/PRD.md` (EA-FR-x / EA-NFR-x ids). Reference implementation: the old Python bot,
+added as a second directory; Appendix A of the PRD maps rules to files.
+
+## Safety (non-negotiable)
+- Claude never attaches the EA to a chart, switches a mode, or runs anything that places, modifies or closes an
+  order on a broker account, demo or real. The owner does that. Strategy Tester runs and scripts that only read
+  bars are fine.
+- Every order carries SL and TP. Size comes only from `Risk.mqh`.
+- Every entry goes through `Entry::Decide`. Do not add a second copy of that decision.
+- The EA touches only positions with its own magic numbers.
+- Loss limits count only the EA's own trades, each in % of the equity it was sized on.
+- First attach starts in Off. Optional exits default to off. No preset ships switched on unless it passed the
+  gate in PRD 9.3.
+- No DLLs. No network calls except the licence check.
+- Never commit licence-server secrets.
+
+## Architecture rules
+- Decisions read closed bars only. A change to an engine is not done until its parity test passes.
+- Indicators come from `Include/Neke/Indicators.mqh`, not from `iATR` / `iMA`.
+- All times go through `Clock.mqh`; rules are written in UTC or on a named local clock.
+- A port follows the reference rule for rule. A deliberate difference is written into the PRD first.
+
+## Workflow
+- One PRD phase per session; finish with its acceptance checks and say what was verified and what was not.
+- Run `pytest` and `ruff check .` before declaring a task done; compile the EA with zero warnings.
+- Cite EA-FR numbers in commit messages. Commit only when the owner asks.
+
+## Commands and conventions of this build (added 2026-11-17 with version 0.9.0)
+- Compile: `scripts/compile.sh` (MetaEditor through the Wine of `MetaTrader 5.app`; builds in `build/MQL5/`, writes
+  nothing into the MetaTrader installation, works while MetaTrader is open). Output: `build/ex5/`.
+- Tests: `.venv/bin/pytest` and `.venv/bin/ruff check .`; the licence server has its own (`licence-server/README.md`).
+- MQL5 cannot be run from here: scripts and the Strategy Tester need a logged-in terminal. Never copy the owner's
+  saved accounts into another terminal to get one. The owner runs `Test_All` (see `docs/verification.md`).
+- The mirror rule: `tools/mirror/` and `tools/licence/rsa_ref.py` repeat the pure MQL5 code statement for
+  statement (clock, indicators, engines, risk, manage, licence signature). A change to one of those `.mqh` files
+  is made in its mirror in the same commit; the mirror's tests against the reference must pass.
+- Fixtures: `python -m tools.fixtures reference` (needs the old bot) recomputes expected values;
+  `python -m tools.fixtures mql5` regenerates `mql5/Scripts/Neke/cases/*.mqh` from them. Never edit a case file.
+- Presets: `python -m tools.presets` writes `mql5/Presets/Neke/*.set` from the EA's own input defaults.
+- What was verified and what was not: `docs/verification.md`. Build decisions: PRD section 16.

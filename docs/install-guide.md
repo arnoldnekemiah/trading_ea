@@ -1,0 +1,177 @@
+# Neketrader EA: install guide
+
+For MetaTrader 5 on Windows and on a Mac. You do not need to be a programmer. Allow about 15 minutes.
+
+"Neketrader EA" is a working name. Screenshots are still to be added (marked *[screenshot]*).
+
+> **Before you start.** Trading can lose all the money in your account. The EA does not promise a profit.
+> Today none of its trading engines has passed our own validation tests: they are labelled **experimental** and
+> are switched off until you switch one on. Read `risk-disclosure.md` first, and start on a demo account.
+
+## What you need
+
+- MetaTrader 5 for Windows or for Mac, logged in to your broker account.
+- A **hedging** account (most MT5 accounts, including Exness, are). The EA refuses to start on a netting account.
+- The files you received: `NeketraderEA.ex5` and a preset for your broker, for example `exness-standard.set`.
+- For a real account: your licence key and the licence server address. A demo account needs neither.
+
+The EA runs only while MetaTrader 5 is open on a computer. The MetaTrader phone app cannot run it.
+
+## 1. Copy the EA into MetaTrader
+
+1. In MetaTrader 5 choose **File -> Open Data Folder**. A folder window opens. *[screenshot]*
+2. Open `MQL5`, then `Experts`. Copy `NeketraderEA.ex5` into it.
+3. Go back to `MQL5`, open `Presets` (create it if it is missing) and copy the `.set` file into it.
+4. In MetaTrader, find the **Navigator** panel (View -> Navigator), right-click **Expert Advisors** and choose
+   **Refresh**. "NeketraderEA" appears in the list. *[screenshot]*
+
+On a Mac the steps are the same: File -> Open Data Folder opens the folder in Finder.
+
+## 2. Allow automated trading
+
+1. **Tools -> Options -> Expert Advisors**: tick **Allow algorithmic trading**. Leave "Allow DLL imports"
+   unticked: the EA uses no DLL.
+2. Real accounts only: in the same window tick **Allow WebRequest for listed URL** and add the licence server
+   address you were given. The EA contacts this one address to check your licence and nothing else.
+3. In the toolbar, the **Algo Trading** button must be green. It is the master switch: when it is off, no EA can
+   trade. *[screenshot]*
+
+## 3. Attach the EA to one chart
+
+1. Open any one chart (the symbol and timeframe do not matter: one EA trades all its symbols from one chart).
+2. Drag **NeketraderEA** from the Navigator onto the chart. A window with settings opens.
+3. On the **Common** tab tick **Allow Algo Trading**.
+4. On the **Inputs** tab click **Load** and choose your preset (`exness-standard.set`). The preset sets your
+   broker's symbol names and the largest spread the EA accepts.
+5. Real accounts: type your licence key into **LicenceKey** and the address into **LicenceServerUrl**.
+6. Click **OK**. A panel appears on the chart. *[screenshot]*
+
+Attach it to **one chart only**. A second copy on the same account refuses to start.
+
+If MetaTrader has not reached your broker yet (right after a restart), the chart shows "waiting for the connection
+to the trade server". The EA starts by itself once MetaTrader is connected.
+
+## 4. The panel
+
+| Part | What it shows |
+|---|---|
+| **Off / Watch / Approve / Auto** | The mode. The EA starts in **Off** |
+| Mode line | The mode, and when the EA switched itself off, why |
+| Equity line | Equity, the EA's own result today and its drawdown, each against your limit |
+| One line per engine and symbol | An ON/OFF switch, the last decision with its reason, trades today |
+| Open trades | Each open EA trade with its stop, target and result so far in R |
+| Yes / No | A signal waiting for your answer in Approve mode, with a countdown |
+| Red lines | Warnings: a paused spread, no news data, a licence problem |
+| **Close all**, **Report** | Close every position the EA opened; write a summary of results |
+
+R is a trade's result divided by the amount it risked. +2R means it made twice what it risked.
+
+### The four modes
+
+| Mode | What the EA does with a signal |
+|---|---|
+| **Off** | Nothing. It only writes the signal to its journal |
+| **Watch** | Follows a paper trade: no order is sent, no money is at risk |
+| **Approve** | Asks you Yes or No on the panel and on your phone. No answer within 5 minutes means No |
+| **Auto** | Sends the order by itself |
+
+- Switching to **Auto** asks for a second click. Switching to Off or Watch never asks.
+- In every mode the EA keeps looking after positions it already opened.
+- If a loss limit is reached, or the terminal stops allowing trading, the EA switches itself to **Off**, says why
+  on the panel and sends a notification. It stays Off until you switch it back.
+- The **X** in the panel's corner does not remove the EA. Use the fold button beside it to hide the panel.
+- The panel needs a chart tall enough to show it. If part of it is cut off, make the chart window taller.
+
+## 5. First use, step by step
+
+1. Leave the mode on **Off** and check the red lines: there should be none.
+2. Open the EA's inputs (right-click the chart -> Expert List -> Properties) and set **Enable** to `true` for
+   one engine. Every engine is experimental; none has passed our validation tests yet.
+3. Click **Watch**. Let it run for some days. Read the engine's line on the panel: it tells you what the engine
+   saw on each closed candle and why it did or did not act.
+4. Click **Report** to see the paper results.
+5. Only if you accept the risk: switch to **Approve** on a demo account first.
+
+## 6. Your risk settings
+
+Open the inputs, group **Risk**. The defaults are deliberately careful.
+
+| Input | Default | Meaning |
+|---|---|---|
+| RiskPerTradePct | 0.5 | Each trade risks this % of your equity if its stop is hit |
+| MaxDailyLossPct | 2.0 | The EA's own loss in a day that switches it Off |
+| MaxDrawdownPct | 10.0 | The EA's own fall from its best result that switches it Off |
+| MaxOpenTradesTotal | 4 | Open EA trades at once |
+| MaxOpenTradesPerSymbol | 1 | Open EA trades on one symbol |
+| MaxTradesPerSymbolPerDay | 1 | New trades on one symbol in a day |
+| MaxSpreadPoints | from the preset | The widest spread the EA accepts. With no value for a symbol, the EA does not trade it |
+
+The loss limits count only the EA's own trades. Your manual trades, deposits and withdrawals never trip them, and
+the EA never touches a trade you opened by hand.
+
+On a small account the smallest lot the broker allows may risk more than RiskPerTradePct. The EA then refuses the
+trade and says so. You can allow it with **MinLotMaxRiskPct** (for example `2` accepts the smallest lot when it
+risks at most 2% of equity); the panel and the journal then show the % really at risk.
+
+## 7. Notifications on your phone
+
+1. Install the MetaTrader 5 app on your phone. In the app: Settings -> Messages shows your **MetaQuotes ID**.
+2. On the computer: **Tools -> Options -> Notifications**, tick **Enable Push Notifications** and enter the ID.
+3. The EA sends: a signal waiting for your answer, a trade opened, a trade closed with its result, a mode change
+   with its reason, a limit reached, a licence about to expire.
+
+You answer an Approve request on the panel, on the computer. The phone app only shows the message.
+
+## 8. When the computer or MetaTrader is closed
+
+- Every open position has its stop loss and take profit **at the broker**. They stay in force while your computer
+  is off, asleep or offline.
+- While MetaTrader is closed the EA sees nothing: it opens no trades, and its time exits and stop moves wait until
+  MetaTrader runs again. A trade that should have been closed at a set time is closed when you reopen it.
+- After a restart of MetaTrader the EA returns to the mode you last chose (input **ResumeModeAfterRestart**, on by
+  default) and picks its open trades up again. Trades closed in the meantime are written to the journal.
+- If you **remove** the EA from the chart and attach it again later, it starts in **Off**, as it did the first time.
+- Keep your computer's clock set automatically (internet time). The EA's timed exits follow it.
+- For round-the-clock running use a Windows VPS, or MetaQuotes' built-in hosting (right-click your account in the
+  Navigator -> Register a Virtual Server). Hosting has no screen: use Auto or Watch there, not Approve.
+
+## 9. Where the EA writes
+
+In the data folder (File -> Open Data Folder), under `MQL5/Files/Neke/<your account number>/`:
+
+| File | Content |
+|---|---|
+| `decisions.csv` | Every candle each engine looked at, and its reason |
+| `orders.csv` | Every order attempt with the broker's answer |
+| `trades.csv` | One line per closed trade, real or paper |
+| `report-<date>.html` | What the **Report** button wrote |
+
+They open in Excel or any spreadsheet. Times are UTC.
+
+## 10. Updating and removing
+
+- **Update:** close MetaTrader, replace `NeketraderEA.ex5` with the new file, start MetaTrader. The new version
+  reads the old one's saved state. The version is shown in the panel's title.
+- **Remove:** right-click the chart -> Expert List -> Remove. Open positions stay open with their stop and target;
+  close them yourself if you want them closed. While the EA is removed nothing closes them at their set time.
+- **Switching an engine off in the inputs while it has an open trade:** the trade keeps its stop, target and time
+  exit, and the panel says so. Its break-even, trailing and stale rules stop.
+
+## If something is wrong
+
+| What you see | What to do |
+|---|---|
+| "did not start: this is a netting account" | The EA needs a hedging account. Ask your broker for one |
+| "symbol XAUUSD ... was not found at this broker" | Set **SymbolMap** to your broker's name, e.g. `XAUUSD=GOLD` |
+| "another Neketrader EA is already running on this account" | Remove the EA from the other chart |
+| "XAUUSD has no spread cap" | Load the preset, or set **MaxSpreadPoints**, e.g. `XAUUSD=300` |
+| "Algo Trading is switched off in the terminal" | Click the Algo Trading button in the toolbar |
+| "Licence: ... Watch mode only" | Check the key and the address, and that the address is in the allowed list (step 2) |
+| "news calendar unavailable" | MetaTrader has no calendar data yet. The EA keeps working without the news pause |
+| No panel | Input **ShowPanel** must be `true`; remove the EA and attach it again |
+| "NOT CONNECTED to the trade server" | MetaTrader lost its connection. The EA waits and decides nothing; open positions keep their stop and target at the broker |
+| "saved state not used ..." | The EA could not read what it saved before and started clean in Off. Send us the message; the old file was kept |
+| "... no longer open, but its closing deal is not in the account history yet" | Look at the History tab. The EA keeps looking and counts the trade as open until the deal appears |
+
+The **Experts** tab at the bottom of MetaTrader (View -> Toolbox) shows every message of the EA with its reason.
+Send that text when you ask for support.

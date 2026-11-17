@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<!--
+  PRODUCT NAME: the master copy is the PRODUCT_NAME constant in site.js.
+  On this page the name is written in ONE place only: the header brand link
+  (marked "PRODUCT NAME FALLBACK" below).
+  EA FILE NAME: the master copy is EA_FILE_NAME in site.js. On this page it is
+  written in ONE place only (marked "EA FILE NAME FALLBACK" below).
+  Placeholders the owner must fill carry a data-todo attribute.
+  Screenshot boxes are <figure class="shot" data-todo="screenshot">.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Install guide for Windows and Mac</title>
+  <meta name="description" content="Step-by-step install guide for the Expert Advisor on MetaTrader 5 for Windows and Mac: copy the file, attach it to a chart, load the preset, choose a mode, and keep it running.">
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <!-- PRODUCT NAME FALLBACK: the one place on this page. Master copy: site.js -->
+      <a class="brand" href="index.html" data-product-name>Neketrader EA</a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="index.html">Product</a></li>
+          <li><a href="install.html" aria-current="page">Install guide</a></li>
+          <li><a href="risk.html">Risk disclosure</a></li>
+          <li><a href="buy.html">Buy</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+
+      <section class="page-intro" aria-labelledby="page-title">
+        <p class="eyebrow">Install guide</p>
+        <h1 id="page-title">Install the EA on Windows or Mac</h1>
+        <p class="lede">
+          You do not need to be a programmer. The steps are the same on Windows and on a Mac, because MetaTrader 5
+          (MT5) has the same menus on both. Allow about fifteen minutes.
+        </p>
+        <div class="notice warn" role="note">
+          <p>
+            <strong>Start on a demo account.</strong> The EA starts in Off and places no trades until you choose a
+            mode. Read the <a href="risk.html">risk disclosure</a> before you use it on a real account.
+          </p>
+        </div>
+      </section>
+
+      <nav class="toc" aria-labelledby="toc-title">
+        <h2 id="toc-title">On this page</h2>
+        <ul>
+          <li><a href="#before">Before you start</a></li>
+          <li><a href="#steps">Install, step by step</a></li>
+          <li><a href="#modes">Choose a mode</a></li>
+          <li><a href="#running">Keeping it running</a></li>
+          <li><a href="#phone">Your phone</a></li>
+          <li><a href="#trouble">If the EA refuses to start</a></li>
+          <li><a href="#stop">Stopping or removing the EA</a></li>
+        </ul>
+      </nav>
+
+      <section aria-labelledby="before">
+        <h2 id="before">Before you start</h2>
+        <p>You need:</p>
+        <ul>
+          <li>
+            <strong>MetaTrader 5 for desktop</strong>, on Windows or Mac, installed from your broker's website and
+            logged in to your account. The phone app is not enough.
+          </li>
+          <li>
+            <strong>A hedging account.</strong> MT5 accounts are either "hedging" or "netting". The EA works on
+            hedging accounts only and refuses to start on a netting account. The title bar of the MT5 window
+            usually shows which one you have, next to the account number. If you are not sure, ask your broker.
+          </li>
+          <li>
+            <strong>The EA file</strong> you received. It is called
+            <!-- EA FILE NAME FALLBACK: the one place on this page. Master copy: site.js -->
+            <code data-ea-file>NeketraderEA.ex5</code>. This guide calls it "the EA file".
+          </li>
+          <li>
+            <strong>The preset file</strong> for your broker and account type. A preset is a ready-made group of
+            settings saved in a file ending in <code>.set</code>. The first preset is for Exness Standard
+            accounts.
+          </li>
+          <li>
+            <strong>A licence key</strong>, only if you bought directly from us and want to use a real account.
+            Demo accounts need no key.
+          </li>
+        </ul>
+        <div class="notice" role="note">
+          <p>
+            <strong>Presets ship switched off.</strong> No engine has passed our
+            <a href="index.html#gate">validation gate</a>, so every preset is labelled "experimental" and its
+            engines are off until you switch them on yourself.
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="steps">
+        <h2 id="steps">Install, step by step</h2>
+
+        <ol class="steps">
+          <li>
+            <h3>Open the MT5 data folder</h3>
+            <p>
+              In MT5, open the <strong>File</strong> menu and choose <strong>Open Data Folder</strong>. A folder
+              window opens (File Explorer on Windows, Finder on a Mac). This is where MT5 keeps its own files.
+            </p>
+            <figure class="shot" data-todo="screenshot">
+              <div class="shot-box" role="img" aria-label="Placeholder for a screenshot">
+                screenshot: the File menu in MT5 with "Open Data Folder" highlighted (Windows and Mac)
+              </div>
+            </figure>
+          </li>
+
+          <li>
+            <h3>Copy the EA file into the Experts folder</h3>
+            <p>
+              In the folder that opened, open <code>MQL5</code>, then <code>Experts</code>. Copy the EA file into
+              it. The file should now be at <code>MQL5/Experts/</code>.
+            </p>
+            <p>
+              While you are here, go back to <code>MQL5</code>, open <code>Presets</code>, and copy the preset
+              <code>.set</code> file into it. You will load it in step 6.
+            </p>
+            <figure class="shot" data-todo="screenshot">
+              <div class="shot-box" role="img" aria-label="Placeholder for a screenshot">
+                screenshot: the MQL5/Experts folder with the EA file inside
+              </div>
+            </figure>
+          </li>
+
+          <li>
+            <h3>Make MT5 notice the new file</h3>
+            <p>
+              Either close MT5 and open it again, or refresh the list: in the <strong>Navigator</strong> panel on
+              the left (open it from the <strong>View</strong> menu if you cannot see it), right-click
+              <strong>Expert Advisors</strong> and choose <strong>Refresh</strong>. The EA now appears in that
+              list, with the same name as the file.
+            </p>
+            <figure class="shot" data-todo="screenshot">
+              <div class="shot-box" role="img" aria-label="Placeholder for a screenshot">
+                screenshot: the Navigator panel with the EA listed under Expert Advisors
+              </div>
+            </figure>
+          </li>
+
+          <li>
+            <h3>Drag the EA onto any one chart</h3>
+            <p>
+              Open any chart, then drag the EA from the Navigator onto it. One chart is enough: the EA trades all
+              the symbols in its preset from that single chart, whatever symbol or timeframe the chart shows. Do
+              not attach it to a second chart on the same account; the second copy will refuse to start.
+            </p>
+            <p>A settings window opens. Keep it open for the next two steps.</p>
+          </li>
+
+          <li>
+            <h3>Allow Algo Trading</h3>
+            <p>Algo Trading must be allowed in two places:</p>
+            <ul>
+              <li>
+                in the settings window, on the <strong>Common</strong> tab, tick
+                <strong>Allow Algo Trading</strong>;
+              </li>
+              <li>
+                on the MT5 toolbar, click the <strong>Algo Trading</strong> button so that it shows as switched
+                on.
+              </li>
+            </ul>
+            <p>
+              The toolbar button is the master switch for every EA in the terminal. If you ever want everything
+              to stop placing orders at once, click it off.
+            </p>
+            <figure class="shot" data-todo="screenshot">
+              <div class="shot-box" role="img" aria-label="Placeholder for a screenshot">
+                screenshot: the Common tab with "Allow Algo Trading" ticked, and the toolbar button switched on
+              </div>
+            </figure>
+          </li>
+
+          <li>
+            <h3>Load the preset for your broker and account type</h3>
+            <p>
+              In the settings window, open the <strong>Inputs</strong> tab, click <strong>Load</strong>, and
+              choose the preset file you copied in step 2 (first available: Exness Standard). The preset fills
+              in your broker's symbol names, the spread limits, and the engine settings.
+            </p>
+            <p>
+              Leave the risk settings at their defaults to begin with: 0.5% of the account risked per trade, a
+              daily loss limit of 2% and a drawdown limit of 10%. Then click <strong>OK</strong>.
+            </p>
+            <div class="notice" role="note">
+              <p>
+                Use only the preset made for your broker and account type. Spreads, symbol names and trading
+                rules differ between brokers, and a preset tuned for one can misbehave on another. The EA
+                refuses to trade a symbol that has no spread limit set.
+              </p>
+            </div>
+            <figure class="shot" data-todo="screenshot">
+              <div class="shot-box" role="img" aria-label="Placeholder for a screenshot">
+                screenshot: the Inputs tab with the Load button and the preset file selected
+              </div>
+            </figure>
+          </li>
+
+          <li>
+            <h3>Allow the licence check (licences bought directly from us only)</h3>
+            <p>
+              Skip this step on a demo account, or if you bought through the MQL5 Market.
+            </p>
+            <p>
+              MT5 blocks every EA from contacting the internet unless you allow the address. Do this once: open
+              <strong>Tools</strong>, then <strong>Options</strong>, then the <strong>Expert Advisors</strong>
+              tab. Tick <strong>Allow WebRequest for listed URL</strong>, add the address below, and click
+              <strong>OK</strong>.
+            </p>
+            <p>
+              <span class="placeholder" data-todo="licence-server-url">[Placeholder: licence server URL, for
+              example https://licence.example.com]</span>
+            </p>
+            <p>
+              The licence check sends your licence key, your account number, your broker's server name and the
+              EA's version. It sends no password and no trading data.
+            </p>
+            <figure class="shot" data-todo="screenshot">
+              <div class="shot-box" role="img" aria-label="Placeholder for a screenshot">
+                screenshot: Tools, Options, Expert Advisors tab with "Allow WebRequest for listed URL" ticked and
+                the address added
+              </div>
+            </figure>
+          </li>
+
+          <li>
+            <h3>Enter your licence key</h3>
+            <p>
+              Skip this step on a demo account: demo accounts run without a key.
+            </p>
+            <p>
+              On a real account, open the EA's settings again (right-click the chart, choose
+              <strong>Expert List</strong>, select the EA and click <strong>Properties</strong>), go to the
+              <strong>Inputs</strong> tab and type or paste your key into the licence key field.
+            </p>
+            <p>
+              Without a valid licence on a real account, the EA still runs but stays in Watch: it tracks paper
+              trades and sends no orders.
+            </p>
+            <figure class="shot" data-todo="screenshot">
+              <div class="shot-box" role="img" aria-label="Placeholder for a screenshot">
+                screenshot: the Inputs tab with the licence key field
+              </div>
+            </figure>
+          </li>
+
+          <li>
+            <h3>Check that it started, in Off</h3>
+            <p>
+              A panel appears on the chart. It shows the mode (Off), your equity, today's result and drawdown
+              against your limits, and a line for each engine with its switch and its latest decision.
+            </p>
+            <p>
+              Off means no new trades. Nothing happens to your account until you choose another mode.
+            </p>
+            <figure class="shot" data-todo="screenshot">
+              <div class="shot-box" role="img" aria-label="Placeholder for a screenshot">
+                screenshot: the EA panel on a chart, showing mode Off and the engine switches
+              </div>
+            </figure>
+          </li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="modes">
+        <h2 id="modes">Choose a mode</h2>
+        <p>
+          The mode buttons are at the top of the panel. <strong>Try Watch first</strong>, on a demo account, for
+          long enough to see several decisions and understand why each one was made.
+        </p>
+        <p>
+          Each engine also has its own on/off switch on the panel. Because all presets are experimental, the
+          engine switches start off: in Watch mode you need to switch on the engine you want to observe.
+        </p>
+
+        <div class="table-wrap" role="region" aria-labelledby="modes-caption" tabindex="0">
+          <table class="modes-table">
+            <caption id="modes-caption">What each mode does</caption>
+            <thead>
+              <tr>
+                <th scope="col">Mode</th>
+                <th scope="col">New trades</th>
+                <th scope="col">What happens to a signal</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Off</th>
+                <td>No</td>
+                <td>It is logged only. This is where the EA starts.</td>
+              </tr>
+              <tr>
+                <th scope="row">Watch</th>
+                <td>Paper only</td>
+                <td>
+                  A virtual trade is tracked with the same rules as a real one and written to the journal. No
+                  order is sent and no money is at risk.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Approve</th>
+                <td>After your Yes</td>
+                <td>
+                  The panel asks Yes or No, with a time limit (5 minutes by default). If the price has moved too
+                  far by the time you say Yes, the trade is refused.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Auto</th>
+                <td>Yes</td>
+                <td>The order is sent without asking. Switching to Auto needs a second click to confirm.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Good to know</h3>
+        <ul>
+          <li>
+            In every mode, including Off, the EA keeps managing trades it already opened: it closes them at their
+            set time and applies any stop-loss rules you switched on.
+          </li>
+          <li>
+            If a loss limit is reached, the EA switches itself to Off and the panel says why. It does not switch
+            back on by itself.
+          </li>
+          <li>
+            Results in Watch mode are paper results. Real orders can be filled at different prices, so a real
+            account can do worse than the paper record.
+          </li>
+          <li>
+            After MT5 restarts, the EA returns to the last mode you chose. You can change this in the inputs so
+            that it always starts in Off.
+          </li>
+          <li>
+            The EA only touches trades it opened. Trades you place by hand are left alone.
+          </li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="running">
+        <h2 id="running">Keeping it running</h2>
+        <p>
+          The EA only works while MT5 is open, connected, and the computer is awake.
+        </p>
+        <div class="notice warn" role="note">
+          <p class="notice-title">If you close the laptop lid, or close MT5</p>
+          <ul>
+            <li>New trades are missed. The EA is not running, so it sees no signals.</li>
+            <li>
+              Timed exits happen late. A trade that should have been closed at a set time is closed only when MT5
+              is open again.
+            </li>
+            <li>Any stop-loss rules you switched on (break-even, trailing) pause until MT5 is open again.</li>
+            <li>
+              Open trades keep their stop loss and take profit. Both are held by the broker, not by your
+              computer.
+            </li>
+          </ul>
+        </div>
+        <p>
+          When MT5 opens again the EA picks up where it left off: it finds its open trades, records any that
+          closed while it was away, and carries on.
+        </p>
+
+        <h3>Running 24 hours a day</h3>
+        <p>
+          For running around the clock we recommend one of these, instead of leaving a laptop on:
+        </p>
+        <ul>
+          <li>
+            <strong>A VPS</strong> (a rented Windows computer in a data centre that stays on). You install MT5 on
+            it, follow this guide there, and connect to it from your own computer when you want to look.
+          </li>
+          <li>
+            <strong>MetaQuotes' built-in hosting</strong>, which you rent from inside MT5: in the Navigator,
+            right-click your account and choose <strong>Register a Virtual Server</strong>. It runs your EA
+            without a screen, so you cannot click the panel there. Approve mode needs a screen you can reach, so
+            use a VPS for it.
+          </li>
+        </ul>
+        <p>
+          Both cost money and are sold by other companies. If you stay on your own computer, switch off sleep
+          while MT5 is running and expect Windows updates and restarts to interrupt it now and then.
+        </p>
+        <figure class="shot" data-todo="screenshot">
+          <div class="shot-box" role="img" aria-label="Placeholder for a screenshot">
+            screenshot: "Register a Virtual Server" in the Navigator's account menu
+          </div>
+        </figure>
+      </section>
+
+      <section aria-labelledby="phone">
+        <h2 id="phone">Your phone</h2>
+        <p>
+          <strong>The MT5 phone app cannot run EAs.</strong> The EA has to run in the desktop program on a
+          Windows or Mac computer, or on a VPS.
+        </p>
+        <p>
+          The phone app is still useful: you can see your account and your open trades, and it can receive
+          notifications from the EA (a signal waiting for approval, a trade opened or closed, a mode change, a
+          limit reached). To set that up, find your <strong>MetaQuotes ID</strong> in the phone app's settings,
+          then in desktop MT5 open <strong>Tools</strong>, <strong>Options</strong>,
+          <strong>Notifications</strong>, tick <strong>Enable Push Notifications</strong> and enter the ID.
+        </p>
+        <p>
+          A notification only tells you something happened. To answer Yes or No in Approve mode you use the panel
+          on the computer where the EA runs.
+        </p>
+        <figure class="shot" data-todo="screenshot">
+          <div class="shot-box" role="img" aria-label="Placeholder for a screenshot">
+            screenshot: Tools, Options, Notifications with the MetaQuotes ID field
+          </div>
+        </figure>
+      </section>
+
+      <section aria-labelledby="trouble">
+        <h2 id="trouble">If the EA refuses to start</h2>
+        <p>
+          The EA checks a few things when it starts. If one fails it does not trade, and it says why on the chart
+          and in the <strong>Experts</strong> tab at the bottom of MT5.
+        </p>
+        <dl class="defs">
+          <dt>The account is a netting account</dt>
+          <dd>The EA works on hedging accounts only. Ask your broker for an MT5 hedging account.</dd>
+          <dt>Trading is disabled</dt>
+          <dd>
+            Check the Algo Trading button on the toolbar and the "Allow Algo Trading" tick on the Common tab
+            (step 5). If both are on, your broker may have disabled trading on the account; ask them.
+          </dd>
+          <dt>A symbol cannot be found</dt>
+          <dd>
+            Your broker uses a different name for that market, or does not offer it. Check that you loaded the
+            preset made for your broker and account type (step 6).
+          </dd>
+          <dt>The licence is not valid</dt>
+          <dd>
+            Check the key for typing mistakes and that the licence server address is allowed (step 7). On a real
+            account without a valid licence the EA stays in Watch.
+          </dd>
+          <dt>A second copy is refused</dt>
+          <dd>The EA is already attached to another chart on this account. One chart is enough.</dd>
+        </dl>
+        <p>
+          Still stuck?
+          <span class="placeholder" data-todo="support-contact">[Placeholder: support contact and stated response
+          time]</span>
+        </p>
+      </section>
+
+      <section aria-labelledby="stop">
+        <h2 id="stop">Stopping or removing the EA</h2>
+        <ul>
+          <li>
+            <strong>To stop new trades,</strong> switch the mode to Off on the panel. Trades that are already
+            open stay open and the EA keeps managing them.
+          </li>
+          <li>
+            <strong>To close everything the EA opened,</strong> use the close-all button on the panel. It asks
+            for a second click to confirm.
+          </li>
+          <li>
+            <strong>To remove the EA,</strong> right-click the chart, choose <strong>Expert List</strong>, select
+            it and click <strong>Remove</strong>. Any trade still open keeps its broker-side stop loss and take
+            profit, but nothing will close it at its set time. Close open trades yourself first if you do not
+            want that.
+          </li>
+          <li>
+            <strong>If your licence runs out,</strong> the EA never closes or abandons open trades. It stops
+            taking new ones and keeps managing what is open.
+          </li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="risk-line">
+        <strong>Risk warning:</strong> trading leveraged products can lose all the money you deposit, and this
+        software does not change that. <a href="risk.html">Read the risk disclosure</a>.
+      </p>
+      <nav aria-label="Footer">
+        <ul class="footer-nav">
+          <li><a href="index.html">Product</a></li>
+          <li><a href="install.html">Install guide</a></li>
+          <li><a href="risk.html">Risk disclosure</a></li>
+          <li><a href="buy.html">Buy</a></li>
+        </ul>
+      </nav>
+      <p class="small">
+        <span class="placeholder" data-todo="vendor-details">[Placeholder: vendor legal name, country and contact
+        address]</span>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

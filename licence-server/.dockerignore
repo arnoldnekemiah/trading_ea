@@ -1,0 +1,18 @@
+# Keep secrets and local clutter out of the image.
+.env
+.env.*
+secrets/
+*.pem
+*.sql
+*.sql.gz
+.git
+.gitignore
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+tests/
+README.md
+docker-compose.yml
+Caddyfile

@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<!--
+  PRODUCT NAME: the master copy is the PRODUCT_NAME constant in site.js.
+  On this page the name is written in ONE place only: the header brand link
+  (marked "PRODUCT NAME FALLBACK" below). Everything else says "the EA" or is
+  filled in by site.js through the data-product-name attribute.
+  Placeholders the owner must fill carry a data-todo attribute.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A rule-based Expert Advisor for MetaTrader 5</title>
+  <meta name="description" content="An Expert Advisor that runs on your own MetaTrader 5 on Windows or Mac. Fixed rules, a broker-side stop loss and take profit on every order, loss limits you set, and test results published as they are.">
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <!-- PRODUCT NAME FALLBACK: the one place on this page. Master copy: site.js -->
+      <a class="brand" href="index.html" data-product-name>Neketrader EA</a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="index.html" aria-current="page">Product</a></li>
+          <li><a href="install.html">Install guide</a></li>
+          <li><a href="risk.html">Risk disclosure</a></li>
+          <li><a href="buy.html">Buy</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+
+      <section class="page-intro" aria-labelledby="page-title">
+        <p class="eyebrow">Expert Advisor for MetaTrader 5</p>
+        <h1 id="page-title">A rule-based trading tool that runs on your own MetaTrader 5</h1>
+        <p class="lede">
+          <span data-product-name>This product</span> is an Expert Advisor (EA): a program that runs inside
+          MetaTrader 5 on your own Windows or Mac computer. It looks for trade setups using fixed rules, sizes each
+          trade from your account's equity, places every order with a stop loss and a take profit, and switches
+          itself off when a loss limit you set is reached.
+        </p>
+
+        <div class="notice warn" role="note" aria-labelledby="status-title">
+          <p class="notice-title" id="status-title">Where things stand today</p>
+          <p>
+            None of the trading engines has passed our own validation gate. Every preset ships switched off and
+            labelled "experimental". The test results are published below exactly as they are. Nothing on this
+            site is a promise or a forecast of profit, and you can lose money using this software.
+          </p>
+        </div>
+
+        <div class="actions">
+          <a class="button primary" href="#evidence">See the evidence</a>
+          <a class="button" href="risk.html">Read the risk disclosure</a>
+        </div>
+      </section>
+
+      <nav class="toc" aria-labelledby="toc-title">
+        <h2 id="toc-title">On this page</h2>
+        <ul>
+          <li><a href="#what">What it is</a></li>
+          <li><a href="#who">Who it is for</a></li>
+          <li><a href="#how">How it works</a></li>
+          <li><a href="#modes">The four modes</a></li>
+          <li><a href="#not">What it does not do</a></li>
+          <li><a href="#evidence">Evidence</a></li>
+        </ul>
+      </nav>
+
+      <section aria-labelledby="what">
+        <h2 id="what">What it is</h2>
+        <ul class="plain-list">
+          <li>
+            <strong>It runs on your own terminal.</strong>
+            One file that you add to MetaTrader 5 (MT5) on Windows or Mac and attach to one chart. Your account
+            stays at your broker, under your login.
+          </li>
+          <li>
+            <strong>It follows fixed rules.</strong>
+            Each trading engine is a written set of rules that looks only at price bars that have already closed.
+            There is no artificial intelligence and no guessing. Every decision, trade or no trade, comes with a
+            reason you can read.
+          </li>
+          <li>
+            <strong>It sizes each trade from your equity.</strong>
+            You choose the percentage of the account to risk on one trade (the default is 0.5%). The EA works out
+            the trade size from that percentage and the distance to the stop loss, and always rounds the size
+            down, never up.
+          </li>
+          <li>
+            <strong>Every order has a stop loss and a take profit held by the broker.</strong>
+            They are sent in the same request as the order. If your computer is off or the connection drops, the
+            broker still holds both levels.
+          </li>
+          <li>
+            <strong>It has loss limits.</strong>
+            A daily loss limit (default 2%) and a drawdown limit (default 10%), with an optional weekly limit.
+            When one is reached the EA switches to Off, tells you why, and waits. Only you can switch it back on.
+          </li>
+          <li>
+            <strong>You choose how much it is allowed to do.</strong>
+            Four modes: Off, Watch, Approve and Auto. It starts in Off.
+          </li>
+          <li>
+            <strong>No martingale, no grid, no averaging down.</strong>
+            It never increases size to recover a loss and never trades without a stop loss.
+          </li>
+          <li>
+            <strong>We never hold your password or your money.</strong>
+            The EA runs under the login you already use in your own terminal. We have no access to your account.
+          </li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="who">
+        <h2 id="who">Who it is for</h2>
+        <div class="two-col">
+          <div>
+            <h3>It may suit you if</h3>
+            <ul>
+              <li>you have, or will open, an MT5 account at Exness or another broker;</li>
+              <li>you use the MT5 desktop program on Windows or Mac;</li>
+              <li>you are not a programmer and do not want to become one;</li>
+              <li>you want to choose a risk level, switch the tool on, and see what it does and why;</li>
+              <li>you are willing to try it on a demo account, in Watch mode, before anything else;</li>
+              <li>you accept that trading can lose money, including with this tool.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>It is not for you if</h3>
+            <ul>
+              <li>you are looking for a promised income or a tool without losing trades;</li>
+              <li>you would trade money you cannot afford to lose;</li>
+              <li>you only have a phone (the MT5 phone app cannot run an EA);</li>
+              <li>you use MetaTrader 4, or an MT5 "netting" account;</li>
+              <li>you want someone else to make the decisions or manage your account for you.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="how">
+        <h2 id="how">How it works</h2>
+        <ol class="steps compact">
+          <li>
+            <h3>It waits for a bar to close</h3>
+            <p>
+              The EA checks the market once a second, but an engine only makes a decision when a new price bar has
+              finished. It never uses information from a bar that is still forming.
+            </p>
+          </li>
+          <li>
+            <h3>An engine checks its rules</h3>
+            <p>
+              Version 1 has two engines. <strong>Range breakout</strong> looks for price closing outside the range
+              formed during a set time window (for example before the London open, or just after the US open).
+              <strong>Order block</strong> looks for price returning to a zone left behind by a strong move. The
+              first presets are for gold (XAUUSD) on Exness Standard accounts.
+            </p>
+          </li>
+          <li>
+            <h3>It tells you the reason</h3>
+            <p>
+              Whether the answer is a signal or not, the EA writes down why in plain words, for example
+              "no breakout" or "spread 31% of the stop (max 25%)". The latest reason is shown on the panel on your
+              chart and saved in a journal file.
+            </p>
+          </li>
+          <li>
+            <h3>The signal goes through the risk checks</h3>
+            <p>
+              Before any order: the loss limits, the maximum number of open trades (4 by default, 1 per symbol),
+              the number of trades per symbol per day (1 by default), a cap on the spread, no new trades over the
+              weekend, and no new trades around high-importance news for the currencies involved.
+            </p>
+          </li>
+          <li>
+            <h3>It works out the size</h3>
+            <p>
+              The size is calculated so that being stopped out costs about the percentage you chose. If even the
+              smallest size your broker allows would risk more than that, the trade is refused unless you have
+              explicitly allowed it. A stop loss can be filled at a worse price than its level, so the real loss
+              on a trade can be larger than planned.
+            </p>
+          </li>
+          <li>
+            <h3>The mode decides what happens next</h3>
+            <p>
+              Depending on the mode, the signal is only logged (Off), tracked as a paper trade (Watch), shown to
+              you for a Yes or No (Approve), or sent as an order (Auto).
+            </p>
+          </li>
+          <li>
+            <h3>It manages the open trade</h3>
+            <p>
+              Each trade has a time by which it is closed if neither the stop loss nor the take profit has been
+              reached. Optional rules can move the stop loss in the trade's favour; they are all off by default.
+              The EA only ever touches trades it opened itself. Your manual trades are left alone, and they do not
+              count toward the EA's loss limits.
+            </p>
+          </li>
+          <li>
+            <h3>It keeps a record</h3>
+            <p>
+              Every decision, every order attempt and every closed trade is written to files on your computer that
+              open in a spreadsheet. A button on the panel writes a summary report for a period you choose.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="modes">
+        <h2 id="modes">The four modes</h2>
+        <p>
+          The EA starts in Off the first time you attach it. Switching to Auto asks you to confirm with a second
+          click. Switching to Off or Watch never asks.
+        </p>
+        <div class="table-wrap" role="region" aria-labelledby="modes-caption" tabindex="0">
+          <table class="modes-table">
+            <caption id="modes-caption">What each mode does</caption>
+            <thead>
+              <tr>
+                <th scope="col">Mode</th>
+                <th scope="col">New trades</th>
+                <th scope="col">What happens to a signal</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Off</th>
+                <td>No</td>
+                <td>It is logged only.</td>
+              </tr>
+              <tr>
+                <th scope="row">Watch</th>
+                <td>Paper only</td>
+                <td>A virtual trade is tracked and written to the journal. No order is sent.</td>
+              </tr>
+              <tr>
+                <th scope="row">Approve</th>
+                <td>After your Yes</td>
+                <td>
+                  The panel asks Yes or No, with a time limit (5 minutes by default). If you have set up MT5
+                  notifications, your phone tells you a signal is waiting. No answer means no trade.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Auto</th>
+                <td>Yes</td>
+                <td>The order is sent.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          In every mode, including Off, the EA keeps managing trades it has already opened: it still closes them
+          at their set time and still applies any stop-loss rules you switched on.
+        </p>
+        <p>
+          The <a href="install.html#modes">install guide</a> explains how to change mode and suggests starting
+          with Watch.
+        </p>
+      </section>
+
+      <section aria-labelledby="not">
+        <h2 id="not">What it does not do</h2>
+        <ul>
+          <li>It does not promise, predict or imply any profit. No engine has passed our validation gate.</li>
+          <li>It does not remove the risk of trading. A stop loss limits a loss; it does not prevent one.</li>
+          <li>It does not use martingale, grids or averaging down, and it does not trade without a stop loss.</li>
+          <li>It does not use artificial intelligence or machine learning to pick trades.</li>
+          <li>It does not touch trades you place yourself, or trades placed by another program.</li>
+          <li>It does not hold your money or your password. We cannot see or reach your account.</li>
+          <li>
+            It does not send your trading data anywhere. The only thing it sends is a licence check, for licences
+            bought directly from us (your licence key, account number, broker server name and the EA's version).
+          </li>
+          <li>
+            It does not run while MT5 is closed or the computer is asleep. Open trades keep their broker-side stop
+            loss and take profit, but new trades are missed and timed exits happen late. See the
+            <a href="install.html#running">install guide</a>.
+          </li>
+          <li>It does not run on a phone, on MetaTrader 4, or on MT5 netting accounts.</li>
+          <li>It does not include presets for crypto, shares or indices.</li>
+          <li>It does not give investment advice. You decide whether, when and how much to trade.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="evidence">
+        <h2 id="evidence">Evidence</h2>
+        <p>
+          We test each engine before deciding whether it can ship switched on. Here is the result, stated plainly:
+          <strong>today no engine passes the gate, and all presets ship switched off and labelled
+          experimental.</strong>
+        </p>
+
+        <h3 id="results">Test results so far</h3>
+        <p>
+          These are backtests on historical prices, run in our research lab. They are not results from real
+          accounts. In the lab, no strategy is rated "holds up", which is the lab's passing verdict. Of the six
+          results below, one is rated "weak evidence", two "not better than chance" and three "failed".
+        </p>
+        <p>
+          Data period: 2023-01 to 2026-10. Broker data: Exness.
+        </p>
+
+        <div class="table-wrap" role="region" aria-labelledby="results-caption" tabindex="0">
+          <table class="results-table">
+            <caption id="results-caption">
+              Lab results by engine
+              <span class="small">Data 2023-01 to 2026-10, Exness</span>
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Engine and pair</th>
+                <th scope="col">Walk-forward</th>
+                <th scope="col">Holdout year</th>
+                <th scope="col">Lab verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">US-open range breakout, XAUUSD M5</th>
+                <td class="num">435 trades, +19.4R</td>
+                <td class="num">306 trades, +2.3R</td>
+                <td><span class="verdict">weak evidence</span></td>
+              </tr>
+              <tr>
+                <th scope="row">London-open range breakout, XAUUSD M15</th>
+                <td class="num">109 trades, +5.8R</td>
+                <td class="num">12 trades, +5.9R</td>
+                <td><span class="verdict">not better than chance</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Order block, XAUUSD M15</th>
+                <td class="num">56 trades, +1.2R</td>
+                <td class="num">21 trades, +10.7R</td>
+                <td><span class="verdict">not better than chance</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Supply/demand, XAUUSD M15</th>
+                <td class="num">28 trades, -7.5R</td>
+                <td class="num">19 trades, +1.8R</td>
+                <td><span class="verdict">failed</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Trend pullback, XAUUSD H1</th>
+                <td class="num">261 trades, -19.2R</td>
+                <td class="num">168 trades, +31.2R</td>
+                <td><span class="verdict">failed</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Band fade (scalp), XAUUSD M5</th>
+                <td class="num">438 trades, -119.3R</td>
+                <td class="num">163 trades, +3.5R</td>
+                <td><span class="verdict">failed</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="scroll-hint small">Scroll the table sideways to see the holdout year and the lab verdict.</p>
+
+        <h3>How to read this table</h3>
+        <dl class="defs">
+          <dt>R</dt>
+          <dd>
+            The result of a trade as a multiple of the amount risked on it. +2R means a trade made twice what it
+            risked; -1R means it lost what it risked. The figures in the table are totals over all the trades in
+            that test.
+          </dd>
+          <dt>Walk-forward</dt>
+          <dd>
+            Settings are chosen on one period and tested on the next, and this is repeated, so the result comes
+            from data the settings were not chosen on.
+          </dd>
+          <dt>Holdout year</dt>
+          <dd>The last year of data, set aside and looked at once at the end.</dd>
+          <dt>Lab verdict</dt>
+          <dd>
+            The lab's own reading of the numbers. A positive total does not mean an engine works: with few trades
+            or uneven results, a positive total can be luck. That is what "not better than chance" and
+            "weak evidence" mean.
+          </dd>
+        </dl>
+        <p>
+          Version 1 of the EA includes the range breakout and order block engines. Supply/demand and trend
+          pullback will only be built if they pass the gate. The band fade failed every lab test and is not
+          planned.
+        </p>
+        <p>
+          Past and backtested results do not predict future results. Do not buy or use this software on the
+          strength of these numbers.
+        </p>
+        <p>
+          <span class="placeholder" data-todo="test-report-link">[Placeholder: link to the full dated test report
+          and its method]</span>
+        </p>
+
+        <h3 id="gate">The gate a preset must pass</h3>
+        <p>
+          A preset is a ready-made group of settings for one engine, one market and one broker account type. A
+          preset ships switched on only if it meets every line of this table.
+        </p>
+
+        <div class="table-wrap" role="region" aria-labelledby="gate-caption" tabindex="0">
+          <table class="gate-table">
+            <caption id="gate-caption">The gate for a preset to ship switched on</caption>
+            <thead>
+              <tr>
+                <th scope="col">Check</th>
+                <th scope="col">Bar</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Walk-forward profit factor, after costs</th>
+                <td class="num">&gt;= 1.3</td>
+              </tr>
+              <tr>
+                <th scope="row">Walk-forward trades</th>
+                <td class="num">&gt;= 100</td>
+              </tr>
+              <tr>
+                <th scope="row">t-statistic of the average R</th>
+                <td class="num">&gt;= 1.64</td>
+              </tr>
+              <tr>
+                <th scope="row">Still profitable with the spread 1.5 times wider</th>
+                <td>yes</td>
+              </tr>
+              <tr>
+                <th scope="row">Maximum drawdown at 0.5% risk</th>
+                <td class="num">&lt;= 15%</td>
+              </tr>
+              <tr>
+                <th scope="row">Holdout year</th>
+                <td>profitable</td>
+              </tr>
+              <tr>
+                <th scope="row">Demo forward test</th>
+                <td>&gt;= 8 weeks, results inside the backtest's range</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <dl class="defs">
+          <dt>Profit factor</dt>
+          <dd>The total of the winning trades divided by the total of the losing trades, in a test.</dd>
+          <dt>t-statistic</dt>
+          <dd>A standard measure of whether an average result can be told apart from chance.</dd>
+          <dt>Demo forward test</dt>
+          <dd>Running the preset on a demo account in real time, after the backtests, to see whether it behaves as tested.</dd>
+        </dl>
+
+        <div class="notice" role="note">
+          <p class="notice-title">What this means for you today</p>
+          <p>
+            None of the engines in the results table passes this gate. A preset that misses the gate may still
+            ship, but switched off, labelled "experimental", and with its numbers shown. If you switch an
+            experimental preset on, you are choosing to run rules that have not met our own bar.
+          </p>
+          <p>
+            The gate describes tests on past data and a short demo period. A preset that passes it in future can
+            still lose money.
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="next">
+        <h2 id="next">Next steps</h2>
+        <ul>
+          <li><a href="risk.html">Read the risk disclosure</a> before anything else.</li>
+          <li><a href="install.html">Follow the install guide</a> on a demo account and start in Watch mode.</li>
+          <li><a href="buy.html">See how the trial and licences work</a>.</li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="risk-line">
+        <strong>Risk warning:</strong> trading leveraged products can lose all the money you deposit, and this
+        software does not change that. <a href="risk.html">Read the risk disclosure</a>.
+      </p>
+      <nav aria-label="Footer">
+        <ul class="footer-nav">
+          <li><a href="index.html">Product</a></li>
+          <li><a href="install.html">Install guide</a></li>
+          <li><a href="risk.html">Risk disclosure</a></li>
+          <li><a href="buy.html">Buy</a></li>
+        </ul>
+      </nav>
+      <p class="small">
+        <span class="placeholder" data-todo="vendor-details">[Placeholder: vendor legal name, country and contact
+        address]</span>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

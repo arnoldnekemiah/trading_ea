@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Licences</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f7f5; --panel: #ffffff; --text: #1c1d1f; --muted: #6a6d73; --line: #e2e2de;
+    --accent: #1f5fbf; --ok: #1a7f4b; --warn: #a15c00; --bad: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141516; --panel: #1d1f21; --text: #ececec; --muted: #9a9da3; --line: #303336;
+      --accent: #7fb0ff; --ok: #5fcf95; --warn: #e3a857; --bad: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px 48px; background: var(--bg); color: var(--text);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-top: 16px; }
+  .scroll { overflow-x: auto; }
+  .nowrap { white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; min-width: 900px; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+  .state { font-weight: 600; }
+  .state.active, .state.ok { color: var(--ok); }
+  .state.expired, .state.login_limit { color: var(--warn); }
+  .state.revoked, .state.unknown_key { color: var(--bad); }
+  form { margin: 0; }
+  form.inline { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .issue { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+  input { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line);
+          border-radius: 6px; padding: 6px 8px; }
+  input[name="note"] { width: min(320px, 80vw); }
+  input[name="max_logins"] { width: 90px; }
+  button { font: inherit; cursor: pointer; border-radius: 6px; padding: 6px 12px; white-space: nowrap;
+           border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); font-weight: 600; }
+  button.danger { color: var(--bad); }
+  button.link { border: 0; padding: 0; background: none; color: var(--bad); font-size: 12px; text-decoration: underline; }
+  ul.plain { list-style: none; margin: 0; padding: 0; }
+  ul.plain li + li { margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Licences</h1>
+  <div class="muted small">{{ rows|length }} key{{ "" if rows|length == 1 else "s" }} · all times UTC · now {{ now|utc }}</div>
+
+  <section class="panel">
+    <h2>Issue a key</h2>
+    <form class="issue" method="post" action="/admin/licences">
+      <label>Expires (end of day, UTC)
+        <input type="date" name="expires" value="{{ default_expiry }}" required>
+      </label>
+      <label>Max logins
+        <input type="number" name="max_logins" value="1" min="1" max="{{ max_logins_ceiling }}" required>
+      </label>
+      <label>Customer note or email
+        <input type="text" name="note" maxlength="255" autocomplete="off">
+      </label>
+      <button class="primary" type="submit">Issue key</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Keys</h2>
+    {% if not rows %}
+    <div class="muted">No keys yet.</div>
+    {% else %}
+    <div class="scroll">
+    <table>
+      <thead>
+        <tr><th>Key</th><th>Status</th><th>Expires</th><th>Activations</th><th>Last check</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+      {% for row in rows %}
+        {% set licence = row.licence %}
+        <tr id="licence-{{ licence.id }}">
+          <td>
+            <code>{{ licence.key }}</code>
+            {% if licence.note %}<div>{{ licence.note }}</div>{% endif %}
+            <div class="muted small">issued {{ licence.created_at|utc }}</div>
+          </td>
+          <td>
+            <span class="state {{ row.state }}">{{ row.state }}</span>
+            {% if licence.revoked_at %}<div class="muted small">{{ licence.revoked_at|utc }}</div>{% endif %}
+          </td>
+          <td class="nowrap">{{ licence.expires_at|utc }}</td>
+          <td>
+            <div class="muted small">{{ licence.activations|length }} of {{ licence.max_logins }} used</div>
+            <ul class="plain">
+            {% for activation in licence.activations %}
+              <li>
+                <code>{{ activation.login }}</code> {{ activation.server }}
+                <div class="muted small">first {{ activation.first_seen|utc }} · last {{ activation.last_seen|utc }}</div>
+                <form method="post" action="/admin/activations/{{ activation.id }}/remove">
+                  <button class="link" type="submit">Remove activation</button>
+                </form>
+              </li>
+            {% endfor %}
+            </ul>
+          </td>
+          <td>
+            {% if row.last_check %}
+              {{ row.last_check.checked_at|utc }}
+              <div><span class="state {{ row.last_check.status }}">{{ row.last_check.status }}</span>
+                <span class="muted small">login {{ row.last_check.login }}</span></div>
+              <div class="muted small">v{{ row.last_check.version }} · {{ row.last_check.ip }}</div>
+            {% else %}
+              <span class="muted">never</span>
+            {% endif %}
+          </td>
+          <td>
+            <form class="inline" method="post" action="/admin/licences/{{ licence.id }}/extend">
+              <input type="date" name="expires" value="{{ licence.expires_at.date().isoformat() }}" required
+                     aria-label="New expiry date">
+              <button type="submit">Set expiry</button>
+            </form>
+            {% if licence.revoked_at %}
+            <form method="post" action="/admin/licences/{{ licence.id }}/unrevoke">
+              <button type="submit">Un-revoke</button>
+            </form>
+            {% else %}
+            <form method="post" action="/admin/licences/{{ licence.id }}/revoke">
+              <button class="danger" type="submit">Revoke</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>
