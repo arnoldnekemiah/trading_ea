@@ -1,0 +1,731 @@
+[
+ {
+  "slot": "E1L",
+  "symbol": "EURUSD",
+  "strategy": "session_breakout",
+  "timeframe": "M15",
+  "source": "lab:main",
+  "verdict": "FAILED out of sample",
+  "params": {
+   "atr_period": 14,
+   "tz": "Europe/London",
+   "range_start_utc": "00:00",
+   "range_end_utc": "08:00",
+   "entry_end_utc": "09:00",
+   "exit_utc": "16:00",
+   "buffer_atr": 0.2,
+   "max_range_atr": null,
+   "min_range_atr": null,
+   "max_spread_stop_frac": null,
+   "max_hold_minutes": null,
+   "sl": "range_mid",
+   "sl_atr_mult": 1.5,
+   "rr": 2.0,
+   "tp": "rr",
+   "min_target_r": 1.0,
+   "trend_filter": "ema",
+   "ema_period": 200,
+   "htf_trend": "none",
+   "vol_band": null,
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E1L",
+  "symbol": "GBPUSD",
+  "strategy": "session_breakout",
+  "timeframe": "M15",
+  "source": "lab:main",
+  "verdict": "FAILED out of sample",
+  "params": {
+   "atr_period": 14,
+   "tz": "Europe/London",
+   "range_start_utc": "00:00",
+   "range_end_utc": "08:00",
+   "entry_end_utc": "09:00",
+   "exit_utc": "16:00",
+   "buffer_atr": 0.2,
+   "max_range_atr": 5.0,
+   "min_range_atr": null,
+   "max_spread_stop_frac": null,
+   "max_hold_minutes": null,
+   "sl": "range_mid",
+   "sl_atr_mult": 1.5,
+   "rr": 2.0,
+   "tp": "rr",
+   "min_target_r": 1.0,
+   "trend_filter": "none",
+   "ema_period": 200,
+   "htf_trend": "none",
+   "vol_band": null,
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E1L",
+  "symbol": "USDJPY",
+  "strategy": "session_breakout",
+  "timeframe": "M15",
+  "source": "lab:main",
+  "verdict": "FAILED out of sample",
+  "params": {
+   "atr_period": 14,
+   "tz": null,
+   "range_start_utc": "00:00",
+   "range_end_utc": "07:00",
+   "entry_end_utc": "09:00",
+   "exit_utc": "16:00",
+   "buffer_atr": 0.0,
+   "max_range_atr": 5.0,
+   "min_range_atr": null,
+   "max_spread_stop_frac": null,
+   "max_hold_minutes": null,
+   "sl": "atr",
+   "sl_atr_mult": 1.5,
+   "rr": 1.5,
+   "tp": "rr",
+   "min_target_r": 1.0,
+   "trend_filter": "ema",
+   "ema_period": 200,
+   "htf_trend": "none",
+   "vol_band": null,
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E1U",
+  "symbol": "BTCUSD",
+  "strategy": "scalp_breakout",
+  "timeframe": "M5",
+  "source": "lab:scalp_btc",
+  "verdict": "FAILED out of sample",
+  "params": {
+   "atr_period": 14,
+   "tz": null,
+   "range_start_utc": "13:30",
+   "range_end_utc": "14:00",
+   "entry_end_utc": "17:00",
+   "exit_utc": "20:00",
+   "buffer_atr": 0.0,
+   "max_range_atr": null,
+   "min_range_atr": 0.5,
+   "max_spread_stop_frac": 0.25,
+   "max_hold_minutes": 180,
+   "sl": "range_opposite",
+   "sl_atr_mult": 1.5,
+   "rr": 2.0,
+   "tp": "rr",
+   "min_target_r": 1.0,
+   "trend_filter": "none",
+   "ema_period": 200,
+   "htf_trend": "none",
+   "vol_band": null,
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E2",
+  "symbol": "EURUSD",
+  "strategy": "order_block",
+  "timeframe": "M15",
+  "source": "lab:main",
+  "verdict": "FAILED out of sample",
+  "params": {
+   "atr_period": 14,
+   "lookback_bars": 300,
+   "max_zone_age_bars": 96,
+   "displacement_atr": 2.0,
+   "swing_len": 3,
+   "require_bos": true,
+   "base_max_candles": 3,
+   "base_max_range_atr": 0.8,
+   "confirm": "touch",
+   "trend_filter": "ema",
+   "ema_period": 200,
+   "htf_trend": "none",
+   "session": {
+    "start_utc": "07:00",
+    "end_utc": "12:00",
+    "tz": null
+   },
+   "vol_band": null,
+   "exit": {
+    "rr": 3.0,
+    "tp": "rr",
+    "min_target_r": 1.0,
+    "sl_buffer_atr": 0.2,
+    "min_stop_atr": 0.0,
+    "max_stop_atr": null,
+    "max_hold_minutes": 480,
+    "exit_before_rollover": true,
+    "rollover_utc": "21:00"
+   },
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E2",
+  "symbol": "GBPUSD",
+  "strategy": "order_block",
+  "timeframe": "M15",
+  "source": "lab:main",
+  "verdict": "FAILED out of sample",
+  "params": {
+   "atr_period": 14,
+   "lookback_bars": 300,
+   "max_zone_age_bars": 48,
+   "displacement_atr": 1.5,
+   "swing_len": 3,
+   "require_bos": true,
+   "base_max_candles": 3,
+   "base_max_range_atr": 0.8,
+   "confirm": "touch",
+   "trend_filter": "ema",
+   "ema_period": 200,
+   "htf_trend": "none",
+   "session": {
+    "start_utc": "12:00",
+    "end_utc": "17:00",
+    "tz": null
+   },
+   "vol_band": null,
+   "exit": {
+    "rr": 3.0,
+    "tp": "rr",
+    "min_target_r": 1.0,
+    "sl_buffer_atr": 0.2,
+    "min_stop_atr": 1.0,
+    "max_stop_atr": null,
+    "max_hold_minutes": 480,
+    "exit_before_rollover": true,
+    "rollover_utc": "21:00"
+   },
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E2",
+  "symbol": "USDJPY",
+  "strategy": "order_block",
+  "timeframe": "M15",
+  "source": "lab:main",
+  "verdict": "FAILED out of sample",
+  "params": {
+   "atr_period": 14,
+   "lookback_bars": 300,
+   "max_zone_age_bars": 48,
+   "displacement_atr": 1.5,
+   "swing_len": 3,
+   "require_bos": true,
+   "base_max_candles": 3,
+   "base_max_range_atr": 0.8,
+   "confirm": "touch",
+   "trend_filter": "ema",
+   "ema_period": 200,
+   "htf_trend": "none",
+   "session": {
+    "start_utc": "07:00",
+    "end_utc": "12:00",
+    "tz": null
+   },
+   "vol_band": null,
+   "exit": {
+    "rr": 3.0,
+    "tp": "rr",
+    "min_target_r": 1.0,
+    "sl_buffer_atr": 0.2,
+    "min_stop_atr": 0.0,
+    "max_stop_atr": null,
+    "max_hold_minutes": 480,
+    "exit_before_rollover": true,
+    "rollover_utc": "21:00"
+   },
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E3",
+  "symbol": "XAUUSD",
+  "strategy": "supply_demand",
+  "timeframe": "M15",
+  "source": "lab:main",
+  "verdict": "FAILED out of sample",
+  "params": {
+   "atr_period": 14,
+   "lookback_bars": 300,
+   "max_zone_age_bars": 96,
+   "displacement_atr": 1.5,
+   "swing_len": 3,
+   "require_bos": true,
+   "base_max_candles": 3,
+   "base_max_range_atr": 1.0,
+   "confirm": "touch",
+   "trend_filter": "ema",
+   "ema_period": 200,
+   "htf_trend": "none",
+   "session": {
+    "start_utc": "07:00",
+    "end_utc": "17:00",
+    "tz": null
+   },
+   "vol_band": null,
+   "exit": {
+    "rr": 1.5,
+    "tp": "rr",
+    "min_target_r": 1.0,
+    "sl_buffer_atr": 0.2,
+    "min_stop_atr": 1.0,
+    "max_stop_atr": null,
+    "max_hold_minutes": 480,
+    "exit_before_rollover": true,
+    "rollover_utc": "21:00"
+   },
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E3",
+  "symbol": "EURUSD",
+  "strategy": "supply_demand",
+  "timeframe": "M15",
+  "source": "lab:main",
+  "verdict": "FAILED out of sample",
+  "params": {
+   "atr_period": 14,
+   "lookback_bars": 300,
+   "max_zone_age_bars": 96,
+   "displacement_atr": 1.5,
+   "swing_len": 3,
+   "require_bos": true,
+   "base_max_candles": 3,
+   "base_max_range_atr": 1.0,
+   "confirm": "rejection",
+   "trend_filter": "ema",
+   "ema_period": 200,
+   "htf_trend": "none",
+   "session": {
+    "start_utc": "07:00",
+    "end_utc": "17:00",
+    "tz": null
+   },
+   "vol_band": null,
+   "exit": {
+    "rr": 1.5,
+    "tp": "rr",
+    "min_target_r": 1.0,
+    "sl_buffer_atr": 0.2,
+    "min_stop_atr": 1.0,
+    "max_stop_atr": null,
+    "max_hold_minutes": 480,
+    "exit_before_rollover": true,
+    "rollover_utc": "21:00"
+   },
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E3",
+  "symbol": "GBPUSD",
+  "strategy": "supply_demand",
+  "timeframe": "M15",
+  "source": "lab:main",
+  "verdict": "FAILED out of sample",
+  "params": {
+   "atr_period": 14,
+   "lookback_bars": 300,
+   "max_zone_age_bars": 96,
+   "displacement_atr": 1.5,
+   "swing_len": 3,
+   "require_bos": true,
+   "base_max_candles": 3,
+   "base_max_range_atr": 1.0,
+   "confirm": "touch",
+   "trend_filter": "ema",
+   "ema_period": 200,
+   "htf_trend": "none",
+   "session": {
+    "start_utc": "07:00",
+    "end_utc": "17:00",
+    "tz": null
+   },
+   "vol_band": null,
+   "exit": {
+    "rr": 1.5,
+    "tp": "rr",
+    "min_target_r": 1.0,
+    "sl_buffer_atr": 0.2,
+    "min_stop_atr": 1.0,
+    "max_stop_atr": null,
+    "max_hold_minutes": 480,
+    "exit_before_rollover": true,
+    "rollover_utc": "21:00"
+   },
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E3",
+  "symbol": "USDJPY",
+  "strategy": "supply_demand",
+  "timeframe": "M15",
+  "source": "lab:main",
+  "verdict": "FAILED out of sample",
+  "params": {
+   "atr_period": 14,
+   "lookback_bars": 300,
+   "max_zone_age_bars": 96,
+   "displacement_atr": 1.2,
+   "swing_len": 3,
+   "require_bos": true,
+   "base_max_candles": 3,
+   "base_max_range_atr": 0.6,
+   "confirm": "rejection",
+   "trend_filter": "none",
+   "ema_period": 200,
+   "htf_trend": "none",
+   "session": {
+    "start_utc": "07:00",
+    "end_utc": "17:00",
+    "tz": null
+   },
+   "vol_band": null,
+   "exit": {
+    "rr": 3.0,
+    "tp": "rr",
+    "min_target_r": 1.0,
+    "sl_buffer_atr": 0.2,
+    "min_stop_atr": 0.0,
+    "max_stop_atr": null,
+    "max_hold_minutes": 480,
+    "exit_before_rollover": true,
+    "rollover_utc": "21:00"
+   },
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E5",
+  "symbol": "XAUUSD",
+  "strategy": "volume_profile",
+  "timeframe": "M15",
+  "source": "lab:main",
+  "verdict": "FAILED out of sample",
+  "params": {
+   "atr_period": 14,
+   "tz": null,
+   "profile_start_utc": "00:00",
+   "profile_end_utc": "00:00",
+   "min_profile_fill": 0.6,
+   "rows": 400,
+   "value_area_pct": 0.7,
+   "hvn_pct": 0.5,
+   "setups": [
+    "breakout"
+   ],
+   "wick_frac": 0.4,
+   "min_excursion_atr": 0.5,
+   "min_target_r": 1.0,
+   "breakout_volume_mult": 1.5,
+   "volume_lookback": 20,
+   "retest_atr": 0.3,
+   "max_setup_bars": 32,
+   "poc_trend": "none",
+   "htf_trend": "none",
+   "session": {
+    "start_utc": "07:00",
+    "end_utc": "17:00",
+    "tz": null
+   },
+   "exit": {
+    "rr": 2.0,
+    "tp": "rr",
+    "min_target_r": 1.0,
+    "sl_buffer_atr": 0.2,
+    "min_stop_atr": 0.0,
+    "max_stop_atr": null,
+    "max_hold_minutes": 480,
+    "exit_before_rollover": true,
+    "rollover_utc": "21:00"
+   },
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E5",
+  "symbol": "EURUSD",
+  "strategy": "volume_profile",
+  "timeframe": "M15",
+  "source": "lab:main",
+  "verdict": "FAILED the holdout",
+  "params": {
+   "atr_period": 14,
+   "tz": null,
+   "profile_start_utc": "07:00",
+   "profile_end_utc": "21:00",
+   "min_profile_fill": 0.6,
+   "rows": 400,
+   "value_area_pct": 0.7,
+   "hvn_pct": 0.5,
+   "setups": [
+    "breakout"
+   ],
+   "wick_frac": 0.4,
+   "min_excursion_atr": 0.5,
+   "min_target_r": 1.0,
+   "breakout_volume_mult": 0.0,
+   "volume_lookback": 20,
+   "retest_atr": 0.3,
+   "max_setup_bars": 32,
+   "poc_trend": "none",
+   "htf_trend": "none",
+   "session": {
+    "start_utc": "07:00",
+    "end_utc": "12:00",
+    "tz": null
+   },
+   "exit": {
+    "rr": 3.0,
+    "tp": "rr",
+    "min_target_r": 1.0,
+    "sl_buffer_atr": 0.2,
+    "min_stop_atr": 0.0,
+    "max_stop_atr": null,
+    "max_hold_minutes": 480,
+    "exit_before_rollover": true,
+    "rollover_utc": "21:00"
+   },
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E5",
+  "symbol": "GBPUSD",
+  "strategy": "volume_profile",
+  "timeframe": "M15",
+  "source": "lab:main",
+  "verdict": "FAILED out of sample",
+  "params": {
+   "atr_period": 14,
+   "tz": null,
+   "profile_start_utc": "00:00",
+   "profile_end_utc": "00:00",
+   "min_profile_fill": 0.6,
+   "rows": 400,
+   "value_area_pct": 0.7,
+   "hvn_pct": 0.5,
+   "setups": [
+    "breakout",
+    "poc_bounce"
+   ],
+   "wick_frac": 0.4,
+   "min_excursion_atr": 0.5,
+   "min_target_r": 1.0,
+   "breakout_volume_mult": 1.5,
+   "volume_lookback": 20,
+   "retest_atr": 0.3,
+   "max_setup_bars": 32,
+   "poc_trend": "none",
+   "htf_trend": "none",
+   "session": {
+    "start_utc": "07:00",
+    "end_utc": "17:00",
+    "tz": null
+   },
+   "exit": {
+    "rr": 1.5,
+    "tp": "rr",
+    "min_target_r": 1.0,
+    "sl_buffer_atr": 0.2,
+    "min_stop_atr": 0.0,
+    "max_stop_atr": null,
+    "max_hold_minutes": 480,
+    "exit_before_rollover": true,
+    "rollover_utc": "21:00"
+   },
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ },
+ {
+  "slot": "E5",
+  "symbol": "USDJPY",
+  "strategy": "volume_profile",
+  "timeframe": "M15",
+  "source": "yaml",
+  "verdict": "live in trading_bot",
+  "params": {
+   "atr_period": 14,
+   "tz": null,
+   "profile_start_utc": "00:00",
+   "profile_end_utc": "00:00",
+   "min_profile_fill": 0.6,
+   "rows": 400,
+   "value_area_pct": 0.7,
+   "hvn_pct": 0.5,
+   "setups": [
+    "breakout",
+    "poc_bounce"
+   ],
+   "wick_frac": 0.4,
+   "min_excursion_atr": 0.5,
+   "min_target_r": 1.0,
+   "breakout_volume_mult": 1.5,
+   "volume_lookback": 20,
+   "retest_atr": 0.3,
+   "max_setup_bars": 32,
+   "poc_trend": "none",
+   "htf_trend": "none",
+   "session": {
+    "start_utc": "07:00",
+    "end_utc": "17:00",
+    "tz": null
+   },
+   "exit": {
+    "rr": 3.0,
+    "tp": "rr",
+    "min_target_r": 1.0,
+    "sl_buffer_atr": 0.2,
+    "min_stop_atr": 0.0,
+    "max_stop_atr": null,
+    "max_hold_minutes": 480,
+    "exit_before_rollover": true,
+    "rollover_utc": "21:00"
+   },
+   "management": {
+    "breakeven_at_r": null,
+    "trail_atr_mult": null,
+    "trail_after_r": null,
+    "partial_tp_r": null,
+    "partial_fraction": 0.5,
+    "stale_after_bars": null,
+    "stale_min_r": 0.3,
+    "min_step_r": null
+   }
+  }
+ }
+]
