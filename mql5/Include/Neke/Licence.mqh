@@ -372,6 +372,8 @@ public:
       m_url = url;
       StringTrimLeft(m_url);
       StringTrimRight(m_url);
+      if(StringLen(m_url) == 0)
+         m_url = NK_LIC_DEFAULT_URL;      // the address this build was made for (LicenceKey.mqh)
       while(StringLen(m_url) > 0 && StringGetCharacter(m_url, StringLen(m_url) - 1) == '/')
          m_url = StringSubstr(m_url, 0, StringLen(m_url) - 1);
       m_key = key;
@@ -385,6 +387,7 @@ public:
      }
 
    bool              Licensed(void) const { return(m_licensed); }
+   string            Url(void) const { return(m_url); }
    string            Note(void) const { return(m_note); }
    datetime          Expires(void) const { return(m_expires); }
    bool              Due(const datetime now_utc) const { return(m_next_check == 0 || now_utc >= m_next_check); }
@@ -451,8 +454,8 @@ public:
       if(code != 200)
         {
          //--- the server was not reached: the stored answer keeps entries allowed for up to 72 hours
-         string why = (code == -1) ? ((err == 4014) ? "the licence server address is not in the terminal's allowed list "
-                                      "(Tools -> Options -> Expert Advisors -> Allow WebRequest)"
+         string why = (code == -1) ? ((err == 4014) ? "add " + m_url + " under Tools -> Options -> Expert Advisors -> "
+                                      "Allow WebRequest for listed URL"
                                       : StringFormat("the licence server could not be reached (error %d)", err))
                       : StringFormat("the licence server answered HTTP %d", code);
          datetime cached_expiry = 0;

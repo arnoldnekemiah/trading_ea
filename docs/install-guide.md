@@ -32,7 +32,8 @@ On a Mac the steps are the same: File -> Open Data Folder opens the folder in Fi
 1. **Tools -> Options -> Expert Advisors**: tick **Allow algorithmic trading**. Leave "Allow DLL imports"
    unticked: the EA uses no DLL.
 2. Real accounts only: in the same window tick **Allow WebRequest for listed URL** and add the licence server
-   address you were given. The EA contacts this one address to check your licence and nothing else.
+   address you were given, exactly as written (it starts with `https://`). The EA contacts this one address to
+   check your licence and nothing else. If you forget this step, the panel shows the address to add.
 3. In the toolbar, the **Algo Trading** button must be green. It is the master switch: when it is off, no EA can
    trade. *[screenshot]*
 
@@ -43,7 +44,8 @@ On a Mac the steps are the same: File -> Open Data Folder opens the folder in Fi
 3. On the **Common** tab tick **Allow Algo Trading**.
 4. On the **Inputs** tab click **Load** and choose your preset (`exness-standard.set`). The preset sets your
    broker's symbol names and the largest spread the EA accepts.
-5. Real accounts: type your licence key into **LicenceKey** and the address into **LicenceServerUrl**.
+5. Real accounts: type your licence key into **LicenceKey**. Leave **LicenceServerUrl** empty: the address is
+   built into the EA.
 6. Click **OK**. A panel appears on the chart. *[screenshot]*
 
 Attach it to **one chart only**. A second copy on the same account refuses to start.
@@ -166,9 +168,11 @@ They open in Excel or any spreadsheet. Times are UTC.
 | "another Neketrader EA is already running on this account" | Remove the EA from the other chart |
 | "XAUUSD has no spread cap" | Load the preset, or set **MaxSpreadPoints**, e.g. `XAUUSD=300` |
 | "Algo Trading is switched off in the terminal" | Click the Algo Trading button in the toolbar |
-| "Licence: ... Watch mode only" | Check the key and the address, and that the address is in the allowed list (step 2) |
+| "Licence: ... Watch mode only" | Check the key, and that the licence address is in the allowed list (section 2). The message names the address and the reason |
 | "news calendar unavailable" | MetaTrader has no calendar data yet. The EA keeps working without the news pause |
 | No panel | Input **ShowPanel** must be `true`; remove the EA and attach it again |
+| The panel is too small or too large, or its lines overlap | Set **PanelScalePct** (100 = normal size, 200 = double; 0 lets the EA fit your screen) |
+| "No engine is enabled" | This is how the EA arrives. Open its inputs and set **Enable** to `true` for one engine (section 5) |
 | "NOT CONNECTED to the trade server" | MetaTrader lost its connection. The EA waits and decides nothing; open positions keep their stop and target at the broker |
 | "saved state not used ..." | The EA could not read what it saved before and started clean in Off. Send us the message; the old file was kept |
 | "... no longer open, but its closing deal is not in the account history yet" | Look at the History tab. The EA keeps looking and counts the trade as open until the deal appears |

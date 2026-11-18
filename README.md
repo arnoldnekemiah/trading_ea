@@ -28,7 +28,7 @@ not, and the owner steps that remain.
 
 ```sh
 python3.11 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/pytest                 # 347 tests, about 4 minutes: the slow ones run the engines over the whole recorded history
+.venv/bin/pytest                 # 355 tests, about 4 minutes: the slow ones run the engines over the whole recorded history
 .venv/bin/ruff check .
 scripts/compile.sh               # MetaEditor from the command line; any warning fails the build
 ```

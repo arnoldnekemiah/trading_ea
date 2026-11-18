@@ -98,10 +98,17 @@ The EA verifies every answer with the public key compiled into it. After step 3:
 sudo cat secrets/public.pem      # copy this file to the EA repo (it is not secret)
 ```
 
-In the EA repo, `tools/licence/gen_mqh.py` converts `public.pem` into the MQL5 include
-`mql5/Include/Neke/LicenceKey.mqh`; then compile the EA. The EA input `LicenceServerUrl` is
-`https://<your domain>`, and the customer allows that URL once in MT5 (Tools > Options > Expert Advisors >
-Allow WebRequest for listed URL).
+In the EA repo, write the public key and the server's address into the build, then compile the EA:
+
+```sh
+.venv/bin/python -m tools.licence.gen_mqh public.pem --url https://<your domain>
+scripts/compile.sh
+```
+
+That writes `mql5/Include/Neke/LicenceKey.mqh`. The EA built from it asks `https://<your domain>` by itself
+(its input `LicenceServerUrl` stays empty) and trusts only answers signed by this server's private key. The
+customer types their licence key and allows that address once in MT5 (Tools > Options > Expert Advisors >
+Allow WebRequest for listed URL): MetaTrader requires that step of every EA that uses the network.
 
 The private key never leaves the licence server (apart from your backup) and is never committed: `.env`,
 `secrets/` and `*.pem` are in `.gitignore` and `.dockerignore`.

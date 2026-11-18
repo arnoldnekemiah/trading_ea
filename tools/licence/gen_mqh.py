@@ -1,15 +1,18 @@
-"""Turn the licence server's PUBLIC key into mql5/Include/Neke/LicenceKey.mqh (EA-FR-52).
+"""Turn the licence server's PUBLIC key and its address into mql5/Include/Neke/LicenceKey.mqh (EA-FR-52).
 
-    .venv/bin/python -m tools.licence.gen_mqh path/to/public.pem            # writes the include
+    .venv/bin/python -m tools.licence.gen_mqh public.pem --url https://licence.your-domain.com
     .venv/bin/python -m tools.licence.gen_mqh --placeholder                 # back to "no key"
 
-Only the public key is read. A private key is refused: it must never leave the licence server.
-The direct-sale EA must be compiled again after this file changes.
+The key decides whose signatures the EA trusts; the address is where the EA asks. Both are compiled into the
+direct-sale build, so a customer types only their licence key. Only the public key is read. A private key is
+refused: it must never leave the licence server. Compile the EA again after this file changes.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -18,8 +21,9 @@ from tools.licence.rsa_ref import key_constants
 TARGET = Path(__file__).resolve().parents[2] / "mql5" / "Include" / "Neke" / "LicenceKey.mqh"
 
 HEAD = """//+------------------------------------------------------------------+
-//| LicenceKey.mqh: the licence server's PUBLIC key, compiled into   |
-//| the direct-sale build (EA-FR-52, docs/licence-protocol.md).      |
+//| LicenceKey.mqh: the licence server's PUBLIC key and address,     |
+//| compiled into the direct-sale build (EA-FR-52,                   |
+//| docs/licence-protocol.md).                                       |
 //|                                                                  |
 //{note}
 //|                                                                  |
@@ -34,9 +38,12 @@ HEAD = """//+------------------------------------------------------------------+
 PLACEHOLDER_NOTE = """| This file is the placeholder: no key. A build made with it       |
 //| cannot verify any licence, so on a real account it runs in       |
 //| Watch only. To make a sellable build, generate the file from     |
-//| the server's public key:                                         |
+//| the server's public key and address:                             |
 //|                                                                  |
-//|   .venv/bin/python -m tools.licence.gen_mqh path/to/public.pem   |"""
+//|   .venv/bin/python -m tools.licence.gen_mqh public.pem \\         |
+//|       --url https://licence.your-domain.com                      |"""
+
+URL = re.compile(r"^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$")
 
 
 def _vector(name: str, values: list[int]) -> str:
@@ -46,13 +53,25 @@ def _vector(name: str, values: list[int]) -> str:
 
 def placeholder() -> str:
     return (
-        HEAD.format(note=PLACEHOLDER_NOTE) + '#define NK_LIC_KEY_PRESENT 0\n#define NK_LIC_KEY_ID      "none"\n\n'
+        HEAD.format(note=PLACEHOLDER_NOTE)
+        + '#define NK_LIC_KEY_PRESENT 0\n#define NK_LIC_KEY_ID      "none"\n#define NK_LIC_DEFAULT_URL ""\n\n'
         "const uint NK_LIC_N0INV = 0;\nconst uint NK_LIC_N[64] = {0};\nconst uint NK_LIC_R2[64] = {0};\n\n"
         "#endif // NEKE_LICENCE_KEY_MQH\n"
     )
 
 
-def render(n: int) -> str:
+def check_url(url: str) -> str:
+    """The licence server's address as the EA uses it: https, a host name, no path, no trailing slash.
+    MetaTrader's WebRequest allow-list is matched on this text, so it must be exactly what customers allow."""
+    url = url.strip().rstrip("/")
+    if not URL.match(url):
+        raise SystemExit(f"the licence address must look like https://licence.your-domain.com (got {url!r})")
+    if url.endswith((".example.com", ".invalid", ".test")) or "your-domain" in url:
+        raise SystemExit(f"{url} is a placeholder: give the real address of your licence server")
+    return url
+
+
+def render(n: int, url: str) -> str:
     limbs, r2, n0inv = key_constants(n)
     key_id = hashlib.sha256(n.to_bytes(256, "big")).hexdigest()[:16]
     note = (
@@ -60,8 +79,10 @@ def render(n: int) -> str:
         f"//| key. Key id (first 16 hex of SHA-256 of the modulus): {key_id} |".ljust(70)
     )
     return (
-        HEAD.format(note=note) + f'#define NK_LIC_KEY_PRESENT 1\n#define NK_LIC_KEY_ID      "{key_id}"\n\n'
-        f"const uint NK_LIC_N0INV = 0x{n0inv:08X};\n"
+        HEAD.format(note=note)
+        + f'#define NK_LIC_KEY_PRESENT 1\n#define NK_LIC_KEY_ID      "{key_id}"\n'
+        + f'#define NK_LIC_DEFAULT_URL "{check_url(url)}"\n\n'
+        + f"const uint NK_LIC_N0INV = 0x{n0inv:08X};\n"
         + _vector("NK_LIC_N", limbs)
         + _vector("NK_LIC_R2", r2)
         + "\n#endif // NEKE_LICENCE_KEY_MQH\n"
@@ -84,18 +105,22 @@ def modulus_from_pem(path: Path) -> int:
     return key.public_numbers().n
 
 
-def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print(__doc__)
-        return 2
-    if argv[1] == "--placeholder":
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("public_pem", nargs="?", type=Path, help="the licence server's public.pem")
+    parser.add_argument("--url", help="the licence server's address, e.g. https://licence.your-domain.com")
+    parser.add_argument("--placeholder", action="store_true", help="write the no-key placeholder")
+    args = parser.parse_args(argv)
+    if args.placeholder:
         TARGET.write_text(placeholder())
         print(f"placeholder written to {TARGET}")
         return 0
-    TARGET.write_text(render(modulus_from_pem(Path(argv[1]))))
-    print(f"public key written to {TARGET}; compile the EA again")
+    if args.public_pem is None or not args.url:
+        parser.error("give public.pem and --url https://<your licence domain>, or --placeholder")
+    TARGET.write_text(render(modulus_from_pem(args.public_pem), args.url))
+    print(f"public key and address {check_url(args.url)} written to {TARGET}; compile the EA again")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(main())

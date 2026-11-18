@@ -44,6 +44,7 @@ input ENUM_NK_TRADING_DAY InpTradingDay             = NK_DAY_UTC;    // TradingD
 input bool                InpShowPanel              = true;          // ShowPanel: show the panel on the chart
 input int                 InpPanelX                 = 20;            // PanelX: panel position from the left
 input int                 InpPanelY                 = 30;            // PanelY: panel position from the top
+input int                 InpPanelScalePct          = 0;             // PanelScalePct: panel size in % (0 = fit this screen by itself)
 input bool                InpPushNotifications      = true;          // PushNotifications: to the MT5 phone app
 input bool                InpTerminalAlerts         = true;          // TerminalAlerts: pop-up alerts in the terminal
 input int                 InpReportDays             = 30;            // ReportDays: the period of the Report button (0 = everything)
@@ -78,7 +79,7 @@ input int                 InpNewsMinutesAfter   = 30;                // NewsMinu
 //--- Licence -----------------------------------------------------------------
 input group "Licence (real accounts; demo accounts need no key)"
 input string              InpLicenceKey         = "";                // LicenceKey: the key you received
-input string              InpLicenceServerUrl   = "";                // LicenceServerUrl: allow it under Tools > Options > Expert Advisors
+input string              InpLicenceServerUrl   = "";                // LicenceServerUrl: leave empty (only change it if support asks you to)
 
 //--- Strategy Tester and development ----------------------------------------
 input group "Strategy Tester and development"
@@ -513,7 +514,7 @@ int Start(void)
    //--- panel (not in non-visual tester runs, EA-NFR-4)
    if(InpShowPanel && !g_panel.IsCreated() && (!g_ctx.tester || g_ctx.visual))
      {
-      if(!g_panel.Build(GetPointer(g_ctx), GetPointer(g_trader), InpPanelX, InpPanelY))
+      if(!g_panel.Build(GetPointer(g_ctx), GetPointer(g_trader), InpPanelX, InpPanelY, InpPanelScalePct))
          Print(NK_PRODUCT, ": the panel could not be created; the EA runs without it");
       else
          g_panel.Run();

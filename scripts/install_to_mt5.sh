@@ -9,6 +9,7 @@
 #   build/ex5/NeketraderEA*.ex5          -> MQL5/Experts/Neke/
 #   build/ex5/{Test_*,ExportBars,DecisionDump}.ex5 -> MQL5/Scripts/Neke/
 #   mql5/Presets/Neke/*.set              -> MQL5/Presets/Neke/
+#   build/tester-sets/neke-tester-*.set  -> MQL5/Profiles/Tester/   (Strategy Tester: Inputs -> Load)
 #   mql5/Files/NekeTest/                 -> MQL5/Files/NekeTest/   (recorded bars for Test_Parity)
 # Then, in MetaTrader 5: right-click the Navigator -> Refresh.
 set -euo pipefail
@@ -30,6 +31,11 @@ for f in "$ROOT"/build/ex5/Test_*.ex5 "$ROOT/build/ex5/ExportBars.ex5" "$ROOT/bu
   [ -f "$f" ] && cp "$f" "$DATA/Scripts/Neke/"
 done
 cp "$ROOT"/mql5/Presets/Neke/*.set "$DATA/Presets/Neke/"
+# input sets for the Strategy Tester (one engine switched on each; never shipped to customers)
+if ls "$ROOT"/build/tester-sets/*.set >/dev/null 2>&1; then
+  mkdir -p "$DATA/Profiles/Tester"
+  cp "$ROOT"/build/tester-sets/*.set "$DATA/Profiles/Tester/"
+fi
 if [ -d "$ROOT/mql5/Files/NekeTest" ]; then
   cp -R "$ROOT/mql5/Files/NekeTest/." "$DATA/Files/NekeTest/"
 else

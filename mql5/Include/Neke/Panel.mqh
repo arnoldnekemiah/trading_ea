@@ -51,10 +51,18 @@ private:
    string            m_message;          // the answer to the last click
    uint              m_message_at;
    int               m_pairs_shown;
+   //--- sizes in pixels of THIS screen: the layout is written for 96 DPI and scaled (a Retina or 4K screen
+   //    draws the same 8-point text twice as large, and an unscaled panel would be cramped and clipped)
+   double            m_scale;
+   int               m_width;
+   int               m_row;
+   int               m_margin;
+
+   int               S(const int v) const { return((int)MathRound(v * m_scale)); }
 
    bool              MakeLabel(CLabel &label, const string id, const int x, const int y, const int w)
      {
-      if(!label.Create(m_chart_id, m_name + id, m_subwin, x, y, x + w, y + NK_PANEL_ROW))
+      if(!label.Create(m_chart_id, m_name + id, m_subwin, x, y, x + w, y + m_row))
          return(false);
       label.FontSize(8);
       label.Text(" ");
@@ -64,7 +72,7 @@ private:
    bool              MakeButton(CButton &button, const string id, const string text, const int x, const int y,
                                 const int w)
      {
-      if(!button.Create(m_chart_id, m_name + id, m_subwin, x, y, x + w, y + NK_PANEL_ROW - 2))
+      if(!button.Create(m_chart_id, m_name + id, m_subwin, x, y, x + w, y + m_row - S(2)))
          return(false);
       button.FontSize(8);
       button.Text(text);
@@ -104,10 +112,12 @@ private:
       if(mode == NK_MODE_AUTO)
         {
          //--- EA-FR-9: Auto asks for a second click
-         if(m_confirm_auto == 0 || now - m_confirm_auto > NK_CONFIRM_MS)
+         //    ... and a double-click is one click: the second must come at least a second after the first
+         if(m_confirm_auto == 0 || now - m_confirm_auto > NK_CONFIRM_MS || now - m_confirm_auto < 1000)
            {
-            m_confirm_auto = now;
-            Say("Auto places orders by itself. Click Auto again within 6 seconds to confirm.");
+            if(m_confirm_auto == 0 || now - m_confirm_auto > NK_CONFIRM_MS)
+               m_confirm_auto = now;
+            Say("Auto places orders by itself. Click Auto once more (within 6 seconds) to confirm.");
             return;
            }
         }
@@ -134,10 +144,11 @@ private:
          Say("There are no open EA trades.");
          return;
         }
-      if(m_confirm_close == 0 || now - m_confirm_close > NK_CONFIRM_MS)
+      if(m_confirm_close == 0 || now - m_confirm_close > NK_CONFIRM_MS || now - m_confirm_close < 1000)
         {
-         m_confirm_close = now;
-         Say("Close ALL positions the EA opened? Click Close all again within 6 seconds to confirm.");
+         if(m_confirm_close == 0 || now - m_confirm_close > NK_CONFIRM_MS)
+            m_confirm_close = now;
+         Say("Close ALL positions the EA opened? Click Close all once more (within 6 seconds) to confirm.");
          return;
         }
       m_confirm_close = 0;
@@ -166,6 +177,10 @@ public:
       m_message = "";
       m_message_at = 0;
       m_pairs_shown = 0;
+      m_scale = 1.0;
+      m_width = NK_PANEL_WIDTH;
+      m_row = NK_PANEL_ROW;
+      m_margin = NK_PANEL_MARGIN;
      }
 
    bool              IsCreated(void) const { return(m_created); }
@@ -194,7 +209,7 @@ public:
    int               PanelHeight(void) const
      {
       int rows = 3 + m_pairs_shown + NK_PANEL_TRADES + NK_PANEL_APPROVALS + 2 + 1;
-      return(rows * NK_PANEL_ROW + 2 * NK_PANEL_MARGIN + 34);
+      return(rows * m_row + 2 * m_margin + S(12) + 34);
      }
 
    //--- remove the dialog (OnDeinit). The object can be built again by the next OnInit.
@@ -206,69 +221,75 @@ public:
       Destroy(reason);
      }
 
-   bool              Build(CNkContext *context, CNkTrader *trader_ptr, const int x, const int y)
+   //--- `scale_pct`: 100 = the layout as written for a 96 DPI screen; 0 = from this screen's DPI
+   bool              Build(CNkContext *context, CNkTrader *trader_ptr, const int x, const int y, const int scale_pct)
      {
       m_ctx = context;
       m_trader = trader_ptr;
       m_pairs_shown = MathMin(m_ctx.pair_count, NK_PANEL_PAIRS);
+      m_scale = (scale_pct > 0) ? scale_pct / 100.0 : TerminalInfoInteger(TERMINAL_SCREEN_DPI) / 96.0;
+      m_scale = MathMax(0.75, MathMin(4.0, m_scale));
+      m_width = S(NK_PANEL_WIDTH);
+      m_row = S(NK_PANEL_ROW);
+      m_margin = S(NK_PANEL_MARGIN);
       int height = PanelHeight();
-      if(!Create(0, "NekePanel", 0, x, y, x + NK_PANEL_WIDTH, y + height))
+      if(!Create(0, "NekePanel", 0, x, y, x + m_width, y + height))
          return(false);
       Caption(NK_PRODUCT + " " + NK_VERSION);
-      int inner = NK_PANEL_WIDTH - 2 * NK_PANEL_MARGIN - 10;
-      int left = NK_PANEL_MARGIN;
-      int top = NK_PANEL_MARGIN;
+      int inner = m_width - 2 * m_margin - 10;
+      int left = m_margin;
+      int top = m_margin;
       //--- mode buttons
       string names[4] = {"Off", "Watch", "Approve", "Auto"};
-      int bw = 90;
+      int bw = S(90);
       for(int i = 0; i < 4; i++)
-         if(!MakeButton(m_mode[i], "Mode" + IntegerToString(i), names[i], left + i * (bw + 6), top, bw))
+         if(!MakeButton(m_mode[i], "Mode" + IntegerToString(i), names[i], left + i * (bw + S(6)), top, bw))
             return(false);
-      top += NK_PANEL_ROW + 4;
+      top += m_row + S(4);
       if(!MakeLabel(m_status, "Status", left, top, inner))
          return(false);
-      top += NK_PANEL_ROW;
+      top += m_row;
       if(!MakeLabel(m_account, "Account", left, top, inner))
          return(false);
-      top += NK_PANEL_ROW + 2;
+      top += m_row + S(2);
       //--- one row per engine-symbol pair
       for(int i = 0; i < m_pairs_shown; i++)
         {
-         if(!MakeButton(m_pair_btn[i], "PairBtn" + IntegerToString(i), "ON", left, top, 40))
+         if(!MakeButton(m_pair_btn[i], "PairBtn" + IntegerToString(i), "ON", left, top, S(40)))
             return(false);
-         if(!MakeLabel(m_pair_lbl[i], "PairLbl" + IntegerToString(i), left + 46, top, inner - 46))
+         if(!MakeLabel(m_pair_lbl[i], "PairLbl" + IntegerToString(i), left + S(46), top, inner - S(46)))
             return(false);
-         top += NK_PANEL_ROW;
+         top += m_row;
         }
-      top += 2;
+      top += S(2);
       for(int i = 0; i < NK_PANEL_TRADES; i++)
         {
          if(!MakeLabel(m_trade_lbl[i], "Trade" + IntegerToString(i), left, top, inner))
             return(false);
-         top += NK_PANEL_ROW;
+         top += m_row;
         }
       for(int i = 0; i < NK_PANEL_APPROVALS; i++)
         {
-         if(!MakeButton(m_yes[i], "Yes" + IntegerToString(i), "Yes", left, top, 40))
+         if(!MakeButton(m_yes[i], "Yes" + IntegerToString(i), "Yes", left, top, S(40)))
             return(false);
-         if(!MakeButton(m_no[i], "No" + IntegerToString(i), "No", left + 44, top, 40))
+         if(!MakeButton(m_no[i], "No" + IntegerToString(i), "No", left + S(44), top, S(40)))
             return(false);
-         if(!MakeLabel(m_appr_lbl[i], "Appr" + IntegerToString(i), left + 90, top, inner - 90))
+         if(!MakeLabel(m_appr_lbl[i], "Appr" + IntegerToString(i), left + S(90), top, inner - S(90)))
             return(false);
-         top += NK_PANEL_ROW;
+         top += m_row;
         }
       for(int i = 0; i < 2; i++)
         {
          if(!MakeLabel(m_warn[i], "Warn" + IntegerToString(i), left, top, inner))
             return(false);
          m_warn[i].Color(clrFireBrick);
-         top += NK_PANEL_ROW;
+         top += m_row;
         }
-      if(!MakeButton(m_close_all, "CloseAll", "Close all", left, top, 90))
+      if(!MakeButton(m_close_all, "CloseAll", "Close all", left, top, S(90)))
          return(false);
-      if(!MakeButton(m_report, "Report", "Report", left + 96, top, 90))
+      if(!MakeButton(m_report, "Report", "Report", left + S(96), top, S(90)))
          return(false);
-      if(!MakeLabel(m_version, "Version", left + 200, top, inner - 200))
+      if(!MakeLabel(m_version, "Version", left + S(200), top, inner - S(200)))
          return(false);
       m_created = true;
       Refresh();
@@ -427,12 +448,16 @@ public:
             m_appr_lbl[i].Text(Cut(line, NK_PANEL_CHARS - 16));
             m_yes[i].ColorBackground(clrLightGreen);
             m_no[i].ColorBackground(clrLightSalmon);
+            m_yes[i].Show();
+            m_no[i].Show();
            }
          else
            {
-            m_appr_lbl[i].Text(i == 0 ? "No signal is waiting for approval." : " ");
-            m_yes[i].ColorBackground(clrGainsboro);
-            m_no[i].ColorBackground(clrGainsboro);
+            //--- the buttons are there only while a signal waits for an answer
+            m_appr_lbl[i].Text(i == 0 ? (m_ctx.mode == NK_MODE_APPROVE ? "No signal is waiting for your Yes / No."
+                                         : "Yes / No requests appear here in Approve mode.") : " ");
+            m_yes[i].Hide();
+            m_no[i].Hide();
            }
         }
       //--- warnings and the answer to the last click

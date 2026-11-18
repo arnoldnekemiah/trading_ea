@@ -79,13 +79,28 @@ def default_inputs() -> dict:
     return out
 
 
+# never in a preset: loading one must not wipe the customer's licence key
+NOT_IN_PRESETS = ("InpLicenceKey", "InpLicenceServerUrl")
+
+
+# Strategy Tester input sets: the broker preset with ONE engine switched on. They are development files, written
+# to build/ (never committed, never shipped): a shipped preset keeps every engine off until it passes the gate.
+TESTER_ENGINES = {"e1u": "E1U_Enable", "e1l": "E1L_Enable", "e2": "E2_Enable"}
+
+
 def main() -> int:
     for broker, extra in BROKERS.items():
-        inputs = default_inputs()
+        inputs = {k: v for k, v in default_inputs().items() if k not in NOT_IN_PRESETS}
         inputs.update(extra)
         target = ROOT / "mql5" / "Presets" / "Neke" / f"{broker}.set"
         write_set_file(target, inputs)
         print(f"{target.relative_to(ROOT)}: {len(inputs)} inputs")
+        for short, enable in TESTER_ENGINES.items():
+            tester = dict(inputs)
+            tester[enable] = "true"
+            target = ROOT / "build" / "tester-sets" / f"neke-tester-{short}-{broker}.set"
+            write_set_file(target, tester)
+            print(f"{target.relative_to(ROOT)}: {enable} on (Strategy Tester only)")
     return 0
 
 

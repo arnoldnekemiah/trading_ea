@@ -10,8 +10,23 @@ Tester both refuse to start without one ("tester not started because the account
 machine the only terminal was the owner's own, open and logged in. Starting a second terminal would have meant
 copying the owner's saved account file into it, which was not done without the owner's say-so.
 
-So: **the EA compiles with zero errors and zero warnings, and has never been executed.** Its decision logic was
-checked another way (below). Everything that touches the terminal is unverified until the owner steps are done.
+So: **the EA compiles with zero errors and zero warnings, and nothing in it was executed during the build.** Its
+decision logic was checked another way (below). The owner's first runs are recorded in the next section; the
+engines, the orders and the MQL5 test scripts are still unverified in a terminal.
+
+## First runs in a real terminal (owner, 2026-11-17, Exness demo)
+
+The owner attached the EA to a demo chart and ran one Strategy Tester test. From the Experts and tester logs:
+
+- It starts: "started: mode Off, 0 engine-symbol pair(s) ... server time is UTC+0.0". First attach is in Off.
+- State is saved and read back ("state loaded (written by 0.9.0)"); an EA that was removed and attached again
+  starts in Off (B19); the demo account needs no key; the Market build reports its own licence.
+- The panel's mode buttons work and every mode change is logged, alerted and journaled.
+- In the tester the EA initialises and runs 10.5 months of ticks in 17 seconds without an error.
+- Found: on a Retina screen (Wine reports 192 DPI) the panel was drawn at half size, cramped and clipped. Fixed:
+  the layout scales with the screen's DPI (input `PanelScalePct` overrides it).
+
+Still not run: any engine (none was enabled in those runs), any order, `Test_All`.
 
 ## How the logic was checked
 
@@ -31,7 +46,7 @@ close that gap for the pure code. Nothing closes it yet for orders, positions, f
 | Check | Result |
 |---|---|
 | `scripts/compile.sh`: both EA builds and all 9 scripts | 0 errors, 0 warnings |
-| `pytest` (tools and mirror) | 345 passed, 2 skipped (the 2 read MQL5 results that do not exist yet) |
+| `pytest` (tools and mirror) | 353 passed, 2 skipped (the 2 read MQL5 results that do not exist yet) |
 | `ruff check .` | clean |
 | `licence-server`: `pytest`, `ruff` | 95 passed; clean |
 

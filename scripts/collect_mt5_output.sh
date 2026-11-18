@@ -13,10 +13,17 @@ if [ ! -d "$SRC" ]; then
   exit 1
 fi
 mkdir -p "$ROOT/out/mt5"
+found=0
 for part in tests dump; do
   if [ -d "$SRC/$part" ]; then
     rm -rf "$ROOT/out/mt5/$part"
     cp -R "$SRC/$part" "$ROOT/out/mt5/$part"
     echo "collected $part: $(ls "$ROOT/out/mt5/$part" | wc -l | tr -d ' ') file(s)"
+    found=1
   fi
 done
+if [ ! -f "$ROOT/out/mt5/tests/results.csv" ]; then
+  echo "No test results yet: the script Test_All has not been run in MetaTrader 5." >&2
+  echo "In MetaTrader: Navigator -> Scripts -> Neke -> drag Test_All onto any chart, wait for its alert, run this again." >&2
+  [ "$found" = 1 ] || exit 1
+fi

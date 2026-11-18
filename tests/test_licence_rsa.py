@@ -65,14 +65,15 @@ def test_montgomery_multiplication_is_modular_multiplication(key):
         assert got == (a * b * r_inv) % n
 
 
-def test_the_key_file_holds_the_public_key_only(key, tmp_path):
+def test_the_key_file_holds_the_public_key_and_the_servers_address(key, tmp_path):
     public_pem = tmp_path / "public.pem"
     public_pem.write_bytes(
         key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
     )
     n = gen_mqh.modulus_from_pem(public_pem)
-    text = gen_mqh.render(n)
+    text = gen_mqh.render(n, "https://licence.neketrader.io/")
     assert "#define NK_LIC_KEY_PRESENT 1" in text and text.count("0x") == 1 + 64 + 64
+    assert '#define NK_LIC_DEFAULT_URL "https://licence.neketrader.io"' in text  # no trailing slash
     private_pem = tmp_path / "private.pem"
     private_pem.write_bytes(
         key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
@@ -80,9 +81,35 @@ def test_the_key_file_holds_the_public_key_only(key, tmp_path):
     with pytest.raises(SystemExit, match="PRIVATE"):
         gen_mqh.modulus_from_pem(private_pem)
     assert "#define NK_LIC_KEY_PRESENT 0" in gen_mqh.placeholder()
+    assert '#define NK_LIC_DEFAULT_URL ""' in gen_mqh.placeholder()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "http://licence.neketrader.io",
+        "licence.neketrader.io",
+        "https://licence.neketrader.io/v1/licence/check",
+        "https://licence.example.com",
+        "https://licence.your-domain.com",
+        "https://",
+        "https://bad host",
+    ],
+)
+def test_the_address_must_be_a_real_https_host(bad):
+    """MetaTrader matches its WebRequest allow-list on this text: plain https, a host, no path. A placeholder
+    address in a build would leave every customer in Watch mode."""
+    with pytest.raises(SystemExit):
+        gen_mqh.check_url(bad)
+
+
+def test_the_address_is_kept_as_customers_will_allow_it():
+    assert gen_mqh.check_url(" https://licence.neketrader.io/ ") == "https://licence.neketrader.io"
+    assert gen_mqh.check_url("https://lic.neketrader.io:8443") == "https://lic.neketrader.io:8443"
 
 
 def test_the_committed_key_file_is_the_placeholder_or_a_public_key():
     text = gen_mqh.TARGET.read_text()
-    assert "PRIVATE" not in text.upper().replace("PRIVATE KEY NEVER", "") or "never" in text
-    assert "NK_LIC_KEY_PRESENT" in text
+    assert "BEGIN" not in text and "NK_LIC_KEY_PRESENT" in text and "NK_LIC_DEFAULT_URL" in text
+    if "#define NK_LIC_KEY_PRESENT 0" in text:
+        assert text == gen_mqh.placeholder()
