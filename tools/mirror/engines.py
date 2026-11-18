@@ -264,6 +264,8 @@ class ZoneParams:
     displacement_atr: float = 1.5
     swing_len: int = 3
     require_bos: bool = True
+    base_max_candles: int = 3
+    base_max_range_atr: float = 0.8
     confirm: int = CONFIRM_TOUCH
     trend: int = TREND_EMA
     ema_period: int = 200
@@ -299,6 +301,15 @@ class OrderBlock:
         close_t = bar_open_utc + self.tf_s
         return ck.in_window(ck.clock_minutes(close_t, self.p.session_tz), self.p.session_start, self.p.session_end)
 
+    kind_name = "order block"
+
+    def impulse_ok(self, x: BarCtx, i: int, body: float) -> bool:
+        if not self.p.require_bos:
+            return True
+        up = i > 0 and body > 0 and not is_na(x.sh[i - 1]) and x.c[i] > x.sh[i - 1]
+        down = i > 0 and body < 0 and not is_na(x.sl[i - 1]) and x.c[i] < x.sl[i - 1]
+        return up or down
+
     def prepare(self, x: BarCtx) -> None:
         p = self.p
         x.atr = ind.atr(x, self.atr_period)
@@ -311,11 +322,7 @@ class OrderBlock:
             a = x.atr[i]
             body = x.c[i] - x.o[i]
             big = (not is_na(a)) and a > 0 and abs(body) >= p.displacement_atr * a
-            if big and p.require_bos:
-                up = i > 0 and body > 0 and not is_na(x.sh[i - 1]) and x.c[i] > x.sh[i - 1]
-                down = i > 0 and body < 0 and not is_na(x.sl[i - 1]) and x.c[i] < x.sl[i - 1]
-                big = up or down
-            x.impulse[i] = big
+            x.impulse[i] = big and self.impulse_ok(x, i, body)
 
     def find_zones(self, x: BarCtx, start: int, to_excl: int) -> list[Zone]:
         p = self.p
@@ -406,7 +413,7 @@ class OrderBlock:
             if best < 0 or z.impulse > zones[best].impulse:
                 best = k
         if best < 0:
-            return none("no fresh order block touched")
+            return none(f"no fresh {self.kind_name} touched")
         if hit_buy and hit_sell:
             return none("conflicting zones")
         z = zones[best]
@@ -448,10 +455,57 @@ class OrderBlock:
             nk_round(tp, spec.digits),
             ck.exit_time(close_t, p.max_hold_minutes, p.exit_before_rollover, p.rollover_utc),
         )
-        d.reason = f"order block {side_name(z.side)} zone, {target_note}"
+        d.reason = f"{self.kind_name} {side_name(z.side)} zone, {target_note}"
         ok, bad = levels_valid(z.side, d.entry, d.sl, d.tp)
         if not ok:
             return none("price beyond levels: " + bad)
         if (z.side == SELL and d.sl <= tick.ask) or (z.side == BUY and d.sl >= tick.bid):
             return none("SL inside the spread")
         return d
+
+
+# ----------------------------------------------------------------------------- E3 supply/demand
+
+
+@dataclass
+class SupplyDemand(OrderBlock):
+    """Engines/Zones.mqh CNkSupplyDemand: the order block's rules with a base-and-leg-out zone."""
+
+    kind_name = "supply/demand"
+
+    def impulse_ok(self, x: BarCtx, i: int, body: float) -> bool:
+        return True
+
+    def find_zones(self, x: BarCtx, start: int, to_excl: int) -> list[Zone]:
+        p = self.p
+        zones: list[Zone] = []
+        for e in range(start, to_excl):
+            if not x.impulse[e]:
+                continue
+            a = x.atr[e]
+            body = x.c[e] - x.o[e]
+            if e < p.base_max_candles + 1 or is_na(a) or not a > 0 or abs(body) < p.displacement_atr * a:
+                continue
+            base_n, first = 0, e
+            b = e - 1
+            while b > e - 1 - p.base_max_candles:
+                ab = x.atr[b]
+                if not is_na(ab) and ab > 0 and x.h[b] - x.l[b] <= p.base_max_range_atr * ab:
+                    base_n += 1
+                    first = b
+                    b -= 1
+                else:
+                    break
+            if base_n == 0:
+                continue
+            if body > 0:
+                distal = min(x.l[k] for k in range(first, e))
+                proximal = max(max(x.o[k], x.c[k]) for k in range(first, e))
+                if proximal > distal and x.c[e] > proximal:
+                    zones.append(Zone(BUY, distal, proximal, e))
+            else:
+                distal = max(x.h[k] for k in range(first, e))
+                proximal = min(min(x.o[k], x.c[k]) for k in range(first, e))
+                if proximal < distal and x.c[e] < proximal:
+                    zones.append(Zone(SELL, distal, proximal, e))
+        return zones

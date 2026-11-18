@@ -42,12 +42,6 @@ void OnStart()
    int done = 0;
    for(int i = 0; i < n; i++)
      {
-      string problem = engines[i].Validate();
-      if(StringLen(problem) > 0)
-        {
-         Print("DecisionDump: ", problem);
-         continue;
-        }
       string bases[];
       int m = NkSplitSymbols(symbol_lists[i], bases);
       for(int s = 0; s < m; s++)
@@ -55,29 +49,40 @@ void OnStart()
          CBarCtx x;
          NkSpec spec;
          string tf_name = NkTfName(engines[i].tf);
+         bool builtin = false;
+         CNkEngine *impl = NkMakePairEngine(engines[i].code, bases[s], builtin);
+         string problem = (impl == NULL) ? "cannot be built" : impl.Validate();
+         if(StringLen(problem) > 0)
+           {
+            Print("DecisionDump: ", engines[i].label, " ", bases[s], ": ", problem);
+            if(impl != NULL)
+               delete impl;
+            continue;
+           }
          if(InpBarsFromFixtures)
            {
             string file = "NekeTest\\parity\\" + bases[s] + "-" + tf_name + "-bars.csv";
-            int flags = 0;
-            if(!NkLoadBarsCsv(file, 0, PeriodSeconds(engines[i].tf), x))
+            if(!NkLoadBarsCsv(file, 0, PeriodSeconds(impl.tf), x) && !NkLoadBarsCsv(file, FILE_COMMON, PeriodSeconds(impl.tf), x))
               {
-               flags = FILE_COMMON;
-               if(!NkLoadBarsCsv(file, FILE_COMMON, PeriodSeconds(engines[i].tf), x))
-                 {
-                  Print("DecisionDump: MQL5\\Files\\", file, " not found");
-                  continue;
-                 }
+               Print("DecisionDump: MQL5\\Files\\", file, " not found");
+               delete impl;
+               continue;
               }
-            //--- recorded gold bars: three digits, as recorded
+            //--- recorded bars: the digits and point they were recorded with
             spec.name = bases[s];
             spec.base = bases[s];
-            spec.digits = 3;
-            spec.point = 0.001;
-            spec.tick_size = 0.001;
-            spec.tick_value = 0.1;
+            if(!NkRecordedSpec(bases[s], spec.digits, spec.point))
+              {
+               Print("DecisionDump: no recorded specification for ", bases[s]);
+               delete impl;
+               continue;
+              }
+            spec.tick_size = spec.point;
+            spec.tick_value = 1.0;
             spec.vol_min = 0.01;
-            spec.vol_max = 200.0;
+            spec.vol_max = 100.0;
             spec.vol_step = 0.01;
+            spec.crypto = NkIsCryptoBase(bases[s]);
             spec.ok = true;
            }
          else
@@ -86,21 +91,24 @@ void OnStart()
             if(StringLen(name) == 0 || !NkReadSpec(name, bases[s], spec))
               {
                Print("DecisionDump: symbol ", bases[s], " not found at this broker (set SymbolMap)");
+               delete impl;
                continue;
               }
-            int tf_s = PeriodSeconds(engines[i].tf);
-            datetime load_from = (from_utc > 0) ? from_utc - (datetime)engines[i].HistoryBars() * tf_s * 2 : 0;
+            int tf_s = PeriodSeconds(impl.tf);
+            datetime load_from = (from_utc > 0) ? from_utc - (datetime)impl.HistoryBars() * tf_s * 2 : 0;
             datetime server_from = (load_from > 0) ? clock.UtcToServer(load_from) : (datetime)86400;
-            if(!NkLoadHistory(name, engines[i].tf, server_from, clock.UtcToServer(to_utc), clock, x))
+            if(!NkLoadHistory(name, impl.tf, server_from, clock.UtcToServer(to_utc), clock, x))
               {
                Print("DecisionDump: no bars for ", name, " ", tf_name, " (error ", GetLastError(), ")");
+               delete impl;
                continue;
               }
            }
          string summary;
-         if(NkDumpEngine(engines[i], spec, x, from_utc, to_utc, engines[i].name + "-" + bases[s], 0, summary))
+         if(NkDumpEngine(impl, spec, x, from_utc, to_utc, engines[i].name + "-" + bases[s], 0, summary))
             done++;
-         Print("DecisionDump: ", summary);
+         Print("DecisionDump: ", summary, (builtin ? " (built-in pair settings)" : ""));
+         delete impl;
         }
      }
    for(int i = 0; i < n; i++)

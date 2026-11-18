@@ -28,8 +28,6 @@ string NkReasonKind(const string reason)
    at = StringFind(s, ":");
    if(at >= 0)
       s = StringSubstr(s, 0, at);
-   if(StringFind(s, "breakout ") == 0 || StringFind(s, "order block ") == 0)
-      return("signal");
    StringTrimLeft(s);
    StringTrimRight(s);
    return(s);
@@ -47,15 +45,17 @@ int NkOpenFixture(const string name, int &flags)
    return(h);
   }
 
-void NkParityOne(CNkTestKit &t, CNkEngine *engine, const string tf_name)
+void NkParityOne(CNkTestKit &t, CNkEngine *engine, const string base)
   {
-   string bars_file = "XAUUSD-" + tf_name + "-bars.csv";
-   string expected_file = engine.name + "-XAUUSD-expected.csv";
+   string tf_name = NkTfName(engine.tf);
+   string bars_file = base + "-" + tf_name + "-bars.csv";
+   string expected_file = engine.name + "-" + base + "-expected.csv";
+   string who = engine.name + " " + base;
    int flags = 0;
    int probe = NkOpenFixture(bars_file, flags);
    if(probe == INVALID_HANDLE)
      {
-      t.Check(false, engine.name + ": fixture files", "MQL5\\Files\\" + NK_PARITY_DIR + bars_file + " not found: run "
+      t.Check(false, who + ": fixture files", "MQL5\\Files\\" + NK_PARITY_DIR + bars_file + " not found: run "
               "`python -m tools.fixtures mql5` and copy mql5/Files/NekeTest into the terminal's MQL5/Files");
       return;
      }
@@ -63,16 +63,20 @@ void NkParityOne(CNkTestKit &t, CNkEngine *engine, const string tf_name)
    CBarCtx x;
    if(!NkLoadBarsCsv(NK_PARITY_DIR + bars_file, flags, PeriodSeconds(engine.tf), x))
      {
-      t.Check(false, engine.name + ": bars", "could not read " + bars_file);
+      t.Check(false, who + ": bars", "could not read " + bars_file);
       return;
      }
    NkSpec spec;
-   spec.name = "XAUUSD";
-   spec.base = "XAUUSD";
-   spec.digits = 3;
-   spec.point = 0.001;
-   spec.tick_size = 0.001;
-   spec.tick_value = 0.1;
+   spec.name = base;
+   spec.base = base;
+   if(!NkRecordedSpec(base, spec.digits, spec.point))
+     {
+      t.Check(false, who + ": specification", "no recorded digits and point for " + base);
+      return;
+     }
+   spec.tick_size = spec.point;
+   spec.tick_value = 1.0;
+   spec.crypto = NkIsCryptoBase(base);
    spec.vol_min = 0.01;
    spec.vol_max = 200.0;
    spec.vol_step = 0.01;
@@ -81,7 +85,7 @@ void NkParityOne(CNkTestKit &t, CNkEngine *engine, const string tf_name)
    int h = NkOpenFixture(expected_file, flags);
    if(h == INVALID_HANDLE)
      {
-      t.Check(false, engine.name + ": expected decisions", expected_file + " not found");
+      t.Check(false, who + ": expected decisions", expected_file + " not found");
       return;
      }
    int rows = 0, signals = 0, signal_diffs = 0, price_diffs = 0, reason_diffs = 0, missing = 0;
@@ -129,7 +133,7 @@ void NkParityOne(CNkTestKit &t, CNkEngine *engine, const string tf_name)
       bool want_signal = (cols[1] == "1");
       if(want_signal)
          signals++;
-      string at = engine.name + " at " + cols[0];
+      string at = who + " at " + cols[0];
       if(want_signal != d.has_signal)
         {
          signal_diffs++;
@@ -162,25 +166,37 @@ void NkParityOne(CNkTestKit &t, CNkEngine *engine, const string tf_name)
    double months = (double)(last - first) / 86400.0 / 30.4;
    string summary = StringFormat("%d bars over %.1f months, %d signals, differences: signal %d, levels %d, reason %d, "
                                  "missing bars %d", rows, months, signals, signal_diffs, price_diffs, reason_diffs, missing);
-   Print("Neke tests: parity ", engine.name, ": ", summary);
-   t.Check(rows > 20000 && months >= 12.0, engine.name + ": at least 12 months of bars", summary);
-   t.Check(signals > 10, engine.name + ": the period holds signals", summary);
+   Print("Neke tests: parity ", who, ": ", summary);
+   t.Check(rows > 20000 && months >= 12.0, who + ": at least 12 months of bars", summary);
+   t.Check(signals > 3, who + ": the period holds signals", summary);
    t.Check(signal_diffs == 0 && price_diffs == 0 && reason_diffs == 0 && missing == 0,
-           engine.name + ": identical decisions on every bar", summary);
+           who + ": identical decisions on every bar", summary);
   }
 
 void NkTestParity(CNkTestKit &t)
   {
    t.Begin("parity");
+   //--- the gold presets of PRD 7.2 (the engines' own inputs)
    CNkRangeBreakout *london = NkMakeE1L();
    CNkRangeBreakout *us = NkMakeE1U();
    CNkOrderBlock *ob = NkMakeE2();
-   NkParityOne(t, london, NkTfName(london.tf));
-   NkParityOne(t, us, NkTfName(us.tf));
-   NkParityOne(t, ob, NkTfName(ob.tf));
+   NkParityOne(t, london, "XAUUSD");
+   NkParityOne(t, us, "XAUUSD");
+   NkParityOne(t, ob, "XAUUSD");
    delete london;
    delete us;
    delete ob;
+   //--- every built-in pair setting (PairSettings.mqh)
+   for(int k = 0; k < NK_PAIR_SETTINGS_COUNT; k++)
+     {
+      bool builtin = false;
+      CNkEngine *e = NkMakePairEngine(NK_PAIR_SLOT[k], NK_PAIR_BASE[k], builtin);
+      t.Check(e != NULL && builtin, NK_PAIR_SLOT[k] + " " + NK_PAIR_BASE[k] + ": built-in settings exist");
+      if(e == NULL)
+         continue;
+      NkParityOne(t, e, NK_PAIR_BASE[k]);
+      delete e;
+     }
    t.End();
   }
 

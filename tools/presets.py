@@ -25,10 +25,23 @@ INPUT = re.compile(r"^input\s+(?!group)[A-Za-z_0-9]+\s+([A-Za-z_0-9]+)\s*=\s*(.+
 
 BROKERS = {
     # Exness Standard: gold is XAUUSDm, 3 digits, 1 point = $0.001; cap from the lab of 2026-10-19
-    "exness-standard": {"InpSymbolMap": "XAUUSD=XAUUSDm", "InpMaxSpreadPoints": "XAUUSD=300"},
+    # Exness Standard: the symbols trading_bot traded (gold, the three forex pairs, BTCUSD as the one crypto pair)
+    # and its spread caps (config/risk.yaml; gold's from the lab of 2026-10-19). Every engine stays off; enabling
+    # one trades the symbols in its list, each with its own built-in settings (PRD section 16 B28-B29).
+    "exness-standard": {
+        "InpSymbolMap": "XAUUSD=XAUUSDm,EURUSD=EURUSDm,GBPUSD=GBPUSDm,USDJPY=USDJPYm,BTCUSD=BTCUSDm",
+        "InpMaxSpreadPoints": "XAUUSD=300,EURUSD=15,GBPUSD=18,USDJPY=17,BTCUSD=7704",
+        "E1L_Symbols": "XAUUSD,EURUSD,GBPUSD,USDJPY",
+        "E1U_Symbols": "XAUUSD,BTCUSD",
+        "E2_Symbols": "XAUUSD,EURUSD,GBPUSD,USDJPY",
+        "E3_Symbols": "XAUUSD,EURUSD,GBPUSD,USDJPY",
+        "E5_Symbols": "USDJPY",
+    },
 }
 
 ENUMS = {
+    "NK_PAIRS_BUILTIN": 0,
+    "NK_PAIRS_INPUTS": 1,
     "NK_TZ_UTC": 0,
     "NK_TZ_LONDON": 1,
     "NK_TZ_NEWYORK": 2,

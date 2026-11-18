@@ -38,4 +38,4 @@ def test_the_run_checked_what_it_should(rows):
     """A suite that passed by checking nothing is not a pass."""
     counts = {r["suite"]: int(r["detail"].split(" passed")[0]) for r in rows if r["case"] == "summary"}
     assert counts["clock"] > 5000 and counts["indicators"] > 10000 and counts["risk"] > 300
-    assert counts["manage"] >= 400 and counts["licence"] >= 15 and counts["parity"] >= 9
+    assert counts["manage"] >= 400 and counts["licence"] >= 15 and counts["parity"] >= 9 + 4 * 15

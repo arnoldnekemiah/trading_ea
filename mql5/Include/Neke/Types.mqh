@@ -9,7 +9,7 @@
 #define NK_PRODUCT        "Neketrader EA"
 #define NK_DIR            "Neke\\"
 #define NK_NA             EMPTY_VALUE     // "not available" for indicator values (the reference's NaN)
-#define NK_MAX_PAIRS      8      // what the panel can show with a switch each (EA-FR-10)
+#define NK_MAX_PAIRS      16     // what the panel can show with a switch each (EA-FR-10)
 #define NK_STATE_VERSION  1
 
 //--- modes (EA-FR-6)
@@ -51,7 +51,16 @@ enum ENUM_NK_COUNT_SCOPE
 enum ENUM_NK_ENGINE_KIND
   {
    NK_ENGINE_RANGE_BREAKOUT = 1,
-   NK_ENGINE_ORDER_BLOCK    = 2
+   NK_ENGINE_ORDER_BLOCK    = 2,
+   NK_ENGINE_SUPPLY_DEMAND  = 3,
+   NK_ENGINE_VOLUME_PROFILE = 5
+  };
+
+//--- where an engine's settings for a symbol come from
+enum ENUM_NK_PAIR_SETTINGS
+  {
+   NK_PAIRS_BUILTIN = 0,         // Built-in: each pair's own settings from the research (the inputs for other symbols)
+   NK_PAIRS_INPUTS  = 1          // Inputs: the inputs below for every symbol
   };
 
 enum ENUM_NK_STOP
@@ -123,6 +132,7 @@ struct NkSpec
    int               filling_flags;   // 1 = FOK allowed, 2 = IOC allowed
    double            max_spread_points; // the customer's cap; 0 = not set (entries refused)
    int               deviation_points;
+   bool              crypto;     // trades every day: the forex weekend rule does not apply
    bool              ok;
   };
 

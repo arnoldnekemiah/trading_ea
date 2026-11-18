@@ -52,6 +52,18 @@ EURUSD = {
     "vol_max": 200.0,
     "vol_step": 0.01,
 }
+BTCUSD = {
+    "name": "BTCUSDm",
+    "base": "BTCUSD",
+    "digits": 2,
+    "point": 0.01,
+    "tick_size": 0.01,
+    "tick_value": 0.01,
+    "vol_min": 0.01,
+    "vol_max": 100.0,
+    "vol_step": 0.01,
+    "crypto": True,
+}
 USDJPY = {
     "name": "USDJPYm",
     "base": "USDJPY",
@@ -211,6 +223,7 @@ def _reference_spec(spec: dict):
         swap_rollover3days=3,
         currency_profit=spec["base"][3:6],
         currency_margin=spec["base"][:3],
+        category="crypto" if spec.get("crypto") else "forex",
     )
 
 
@@ -346,6 +359,7 @@ def bot_result_cases() -> list[dict]:
 
 CHECK_KEYWORD = {
     "allow": "",
+    "crypto_rollover": "over rollover",
     "min_lot": "minimum lot",
     "daily": "daily loss",
     "drawdown": "drawdown",
@@ -572,6 +586,12 @@ def check_cases() -> list[dict]:
     add("min_lot", equity=150.0, cfg={"min_lot_max_risk_pct": 10.0})
     add("size", equity=150.0, cfg={"min_lot_max_risk_pct": 5.0})
     add("open_risk", state={"open_risk_pct": 1.2, "open": [["EURUSD", 1]]}, cfg={"max_open_risk_pct": 1.5})
+    # crypto (BTCUSD): no weekend rule; no entry whose time exit crosses the 21:00 UTC rollover
+    btc = {"spec": BTCUSD, "entry": 95000.0, "dist": 400.0, "spread_pts": 1500.0, "max_spread": 7704.0}
+    add("allow", at=datetime(2026, 11, 14, 12, 0, tzinfo=UTC), expires_in=3600, **btc)  # a Saturday
+    add("crypto_rollover", at=datetime(2026, 11, 17, 20, 30, tzinfo=UTC), expires_in=3600, **btc)
+    add("allow", at=datetime(2026, 11, 17, 21, 30, tzinfo=UTC), expires_in=3600, **btc)  # just after it
+    add("allow", at=datetime(2026, 11, 17, 14, 0, tzinfo=UTC), expires_in=3 * 3600, **btc)
     add("allow", state={"open_risk_pct": 0.9, "open": [["EURUSD", 1]]}, cfg={"max_open_risk_pct": 1.5})
     return cases
 
@@ -653,32 +673,56 @@ def licence_vector() -> dict:
 # ----------------------------------------------------------------------------- parity fixtures
 
 
-def parity_fixtures() -> None:
-    from tools.parity import reference as ref
+SLOT_NAMES = {"E1L": "range_breakout_london", "E1U": "range_breakout_us", "E2": "order_block", "E3": "supply_demand",
+              "E5": "volume_profile"}
+
+
+def parity_cases() -> list[tuple[str, str, str, str, dict]]:
+    """(fixture name, symbol, reference strategy, timeframe, params): the gold presets of PRD 7.2 and every
+    built-in pair setting (tools/pairs.py)."""
+    from tools.pairs import TABLE
     from tools.parity.presets import PRESETS
+
+    cases = [(name, "XAUUSD", ref_name, tf, params) for name, (ref_name, tf, params) in PRESETS.items()]
+    for row in json.loads(TABLE.read_text()):
+        cases.append((SLOT_NAMES[row["slot"]], row["symbol"], row["strategy"], row["timeframe"], row["params"]))
+    return cases
+
+
+def parity_fixtures() -> None:
+    from tools.pairs import SPECS
+    from tools.parity import reference as ref
 
     out = FIXTURES / "parity"
     out.mkdir(parents=True, exist_ok=True)
     decide_from = ref.utc(*PARITY_DECIDE_FROM)
-    for timeframe in ("M5", "M15"):
-        bars = ref.load_research_bars("XAUUSD", timeframe)
+    cases = parity_cases()
+    for symbol, timeframe in sorted({(c[1], c[3]) for c in cases}):
+        bars = ref.load_research_bars(symbol, timeframe)
         bars = bars[bars.index >= PARITY_FROM]
-        frame = bars[["open", "high", "low", "close", "spread"]].copy()
+        frame = bars[["open", "high", "low", "close", "spread", "tick_volume"]].copy()
         frame.insert(0, "time_utc", bars.index.as_unit("s").asi8)
         frame["spread"] = frame["spread"].astype(int)
-        with gzip.open(out / f"XAUUSD-{timeframe}-bars.csv.gz", "wt", newline="") as f:
-            frame.to_csv(f, index=False, float_format="%.3f")
-    for name, (reference_name, timeframe, params) in PRESETS.items():
-        bars = ref.load_research_bars("XAUUSD", timeframe)
+        frame["tick_volume"] = frame["tick_volume"].astype("int64")
+        digits = SPECS[symbol][0]
+        with gzip.open(out / f"{symbol}-{timeframe}-bars.csv.gz", "wt", newline="") as f:
+            frame.to_csv(f, index=False, float_format=f"%.{digits}f")
+    for name, symbol, reference_name, timeframe, params in cases:
+        digits, point = SPECS[symbol]
+        bars = ref.load_research_bars(symbol, timeframe)
         bars = bars[bars.index >= PARITY_FROM]
-        expected = ref.reference_decisions(bars, reference_name, timeframe, params, "XAUUSD", 3, 0.001, decide_from)
-        with gzip.open(out / f"{name}-XAUUSD-expected.csv.gz", "wt", newline="") as f:
-            expected.to_csv(f, index=False, float_format="%.3f")
-        print(f"parity fixture {name}: {len(expected)} bars, {int(expected['signal'].sum())} signals")
+        # the recorded bars are rounded to the symbol's digits when written: decide on exactly those
+        bars = bars.round({"open": digits, "high": digits, "low": digits, "close": digits})
+        expected = ref.reference_decisions(bars, reference_name, timeframe, params, symbol, digits, point, decide_from)
+        with gzip.open(out / f"{name}-{symbol}-expected.csv.gz", "wt", newline="") as f:
+            expected.to_csv(f, index=False, float_format=f"%.{digits}f")
+        print(f"parity fixture {name} {symbol}: {len(expected)} bars, {int(expected['signal'].sum())} signals")
     (out / "README.md").write_text(
-        "Recorded Exness XAUUSD bars (bid OHLC, spread in points, UTC open times) and what the reference engines\n"
-        f"decide on each bar from {PARITY_DECIDE_FROM[0]}-{PARITY_DECIDE_FROM[1]:02d}-{PARITY_DECIDE_FROM[2]:02d} "
-        "with the presets of PRD 7.2.\nWritten by `python -m tools.fixtures reference`; do not edit by hand.\n"
+        "Recorded Exness bars (bid OHLC, spread in points, tick volume, UTC open times) and what the reference\n"
+        "engines decide on each bar from "
+        f"{PARITY_DECIDE_FROM[0]}-{PARITY_DECIDE_FROM[1]:02d}-{PARITY_DECIDE_FROM[2]:02d}"
+        ": the gold presets of PRD 7.2 and every built-in pair setting (tools/pairs.py).\n"
+        "Written by `python -m tools.fixtures reference`; do not edit by hand.\n"
     )
 
 
@@ -878,6 +922,8 @@ def write_mql5_cases() -> None:
                 float(verdicts[c["expected"]["verdict"]]),
                 c["expected"]["volume"],
                 c["expected"]["risk_pct"],
+                1.0 if sp.get("crypto") else 0.0,
+                21.0 * 60,
             ]
         )
         check_open += [[float(k), float(side)] for _, side in s["open"]]
@@ -892,7 +938,8 @@ def write_mql5_cases() -> None:
         "//  max drawdown %, max weekly %, max open total, max open per symbol, max trades per day, min-lot cap %,\n"
         "//  max open risk %, max same currency direction, news enabled, step1 at, step1 mult, step2 at, step2 mult,\n"
         "//  high-vol ratio, high-vol multiplier, digits, point, tick size, tick value, vol min, vol max, vol step,\n"
-        "//  expected verdict (0 allow, 1 block, 2 force off), expected volume, expected risk %}\n"
+        "//  expected verdict (0 allow, 1 block, 2 force off), expected volume, expected risk %, crypto (1 = yes),\n"
+        "//  the broker's rollover, minutes of the UTC day}\n"
     )
     text += f"#define NK_CHECK_WIDTH {width}\n" + _rows("NK_CHECK_CASES", "double", check_rows, width) + "\n"
     text += _strings("NK_CHECK_BASE", bases) + "\n" + _strings("NK_CHECK_INTENT", intents) + "\n"

@@ -169,6 +169,7 @@ void NkTestRisk(CNkTestKit &t)
       spec.vol_min = NK_CHECK_CASES[i][39];
       spec.vol_max = NK_CHECK_CASES[i][40];
       spec.vol_step = NK_CHECK_CASES[i][41];
+      spec.crypto = (NK_CHECK_CASES[i][45] != 0);
       NkAccountState s;
       NkAccountStateClear(s);
       s.equity = NK_CHECK_CASES[i][9];
@@ -212,6 +213,7 @@ void NkTestRisk(CNkTestKit &t)
            }
       c.high_vol_atr_ratio = NK_CHECK_CASES[i][33];
       c.high_vol_multiplier = NK_CHECK_CASES[i][34];
+      c.rollover_utc_min = (int)NK_CHECK_CASES[i][46];
       CNkNews news;
       for(int k = 0; k < n_news; k++)
          if((int)NK_CHECK_NEWS[k][0] == i)
@@ -225,7 +227,14 @@ void NkTestRisk(CNkTestKit &t)
          t.Near(d.risk_pct, NK_CHECK_CASES[i][44], 1e-6, label + ": risk %");
       t.Contains(d.reason, NK_CHECK_KEYWORD[i], label + ": reason");
      }
-   t.EqualL(NK_CHECK_WIDTH, 45, "the case table has the columns this test reads");
+   t.EqualL(NK_CHECK_WIDTH, 47, "the case table has the columns this test reads");
+   t.Check(NkCrossesRollover(D'2026.11.17 20:30', D'2026.11.17 21:30', 21 * 60), "a hold across 21:00 crosses the rollover");
+   t.Check(!NkCrossesRollover(D'2026.11.17 21:30', D'2026.11.18 20:59', 21 * 60), "a hold that ends before the next one does not");
+   t.Check(NkIsCryptoBase("BTCUSD") && NkIsCryptoBase("ETHUSD") && !NkIsCryptoBase("EURUSD") && !NkIsCryptoBase("XAUUSD"),
+           "crypto pairs are told apart by their base");
+   t.EqualS(NkCryptoRefused("BTCUSD"), "", "BTCUSD is the one crypto pair the EA trades");
+   t.Check(StringLen(NkCryptoRefused("ETHUSD")) > 0 && StringLen(NkCryptoRefused("XRPUSD")) > 0, "other crypto pairs are refused");
+   t.EqualS(NkCryptoRefused("EURUSD"), "", "forex is not crypto");
    //--- currency legs, drift, weekend
    t.EqualL(NkCurrencyLeg("EURUSD", NK_SELL, "USD"), 1, "EURUSD sell is long USD");
    t.EqualL(NkCurrencyLeg("EURUSD", NK_SELL, "EUR"), -1, "EURUSD sell is short EUR");

@@ -150,7 +150,7 @@ def mirror_engine(reference: str, timeframe: str, params: dict):
             range_name="US-open" if reference == "scalp_breakout" else "Asian",
         )
         return en.RangeBreakout(p=p, atr_period=params["atr_period"], tf_s=tf_s)
-    if reference == "order_block":
+    if reference in ("order_block", "supply_demand"):
         s, e = params["session"], params["exit"]
         p = en.ZoneParams(
             lookback_bars=params.get("lookback_bars", 300),
@@ -158,6 +158,8 @@ def mirror_engine(reference: str, timeframe: str, params: dict):
             displacement_atr=params["displacement_atr"],
             swing_len=params["swing_len"],
             require_bos=params["require_bos"],
+            base_max_candles=params.get("base_max_candles", 3),
+            base_max_range_atr=params.get("base_max_range_atr", 0.8),
             confirm=en.CONFIRM_REJECTION if params["confirm"] == "rejection" else en.CONFIRM_TOUCH,
             trend=en.TREND_EMA if params.get("trend_filter") == "ema" else en.TREND_NONE,
             ema_period=params.get("ema_period", 200),
@@ -179,5 +181,6 @@ def mirror_engine(reference: str, timeframe: str, params: dict):
             exit_before_rollover=e["exit_before_rollover"],
             rollover_utc=minutes(e.get("rollover_utc", "21:00")),
         )
-        return en.OrderBlock(p=p, atr_period=params["atr_period"], tf_s=tf_s)
+        cls = en.SupplyDemand if reference == "supply_demand" else en.OrderBlock
+        return cls(p=p, atr_period=params["atr_period"], tf_s=tf_s)
     raise ValueError(f"no mirror for reference strategy {reference!r}")

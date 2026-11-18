@@ -102,13 +102,18 @@ def test_the_shipped_preset_keeps_every_engine_switched_off():
     preset = read_set(Path(__file__).resolve().parents[1] / "mql5" / "Presets" / "Neke" / "exness-standard.set")
     assert preset["E1L_Enable"] == "false" and preset["E1U_Enable"] == "false" and preset["E2_Enable"] == "false"
     assert preset["InpRiskPerTradePct"] == "0.5" and preset["InpMaxDailyLossPct"] == "2.0"
-    assert preset["InpMaxSpreadPoints"] == "XAUUSD=300" and preset["InpSymbolMap"] == "XAUUSD=XAUUSDm"
+    assert preset["InpMaxSpreadPoints"] == "XAUUSD=300,EURUSD=15,GBPUSD=18,USDJPY=17,BTCUSD=7704"
+    assert preset["InpSymbolMap"].startswith("XAUUSD=XAUUSDm,") and "BTCUSD=BTCUSDm" in preset["InpSymbolMap"]
+    assert all(preset[f"{e}_Enable"] == "false" for e in ("E1L", "E1U", "E2", "E3", "E5"))
+    symbols = [s for e in ("E1L", "E1U", "E2", "E3", "E5") for s in preset[f"{e}_Symbols"].split(",")]
+    assert {s for s in symbols if s.startswith(("BTC", "ETH", "LTC", "XRP"))} == {"BTCUSD"}  # the one crypto pair
+    assert len(symbols) <= 16  # NK_MAX_PAIRS: every engine enabled still starts
     management = [
         k
         for k in preset
         if any(k.endswith(s) for s in ("BreakevenAtR", "TrailAtrMult", "PartialTpR", "StaleAfterBars"))
     ]
-    assert len(management) == 12 and all(float(preset[k]) == 0 for k in management)  # optional exits default off
+    assert len(management) == 20 and all(float(preset[k]) == 0 for k in management)  # optional exits default off
 
 
 def test_gate_numbers():
@@ -186,3 +191,31 @@ def default_inputs_names():
     from tools.presets import default_inputs
 
     return default_inputs().keys()
+
+
+def test_the_end_to_end_audit_reads_each_pairs_own_entry_window():
+    """The audit's window rule is the reference's: breakouts (range end, entry end], zone engines [start, end),
+    on the bar's close; a pair in the built-in table uses its own window (GBPUSD order block: 12:00-17:00 UTC)."""
+    from tools.tester import e2e
+
+    by_name = {s.name: s for s in e2e.SCENARIOS}
+    assert e2e.entry_window(by_name["e2-auto"], "E2", "XAUUSD") == ("UTC", 7 * 60, 12 * 60)
+    assert e2e.entry_window(by_name["forex-zones"], "E2", "GBPUSD") == ("UTC", 12 * 60, 17 * 60)
+    assert e2e.entry_window(by_name["forex-london"], "E1L", "USDJPY") == ("UTC", 7 * 60, 9 * 60)
+    assert e2e.entry_window(by_name["e1l-auto"], "E1L", "XAUUSD") == ("Europe/London", 8 * 60, 9 * 60)
+    assert e2e.entry_window(by_name["btc-weekend"], "E1U", "BTCUSD") == ("UTC", 14 * 60, 17 * 60)
+
+    def utc(text):
+        return pd.Timestamp(text, tz="UTC")
+
+    zone = ("UTC", 7 * 60, 12 * 60)
+    assert e2e.opened_in_window(utc("2025-02-07 07:00"), "E2", zone)  # the bar closing at 07:00 is in
+    assert not e2e.opened_in_window(utc("2025-02-07 06:59"), "E2", zone)
+    assert not e2e.opened_in_window(utc("2025-02-07 12:02"), "E2", zone)
+    breakout = ("UTC", 14 * 60, 16 * 60 + 30)
+    assert not e2e.opened_in_window(utc("2025-02-07 14:00"), "E1U", breakout)  # that bar belongs to the range
+    assert e2e.opened_in_window(utc("2025-02-07 14:05"), "E1U", breakout)
+    assert e2e.opened_in_window(utc("2025-02-07 16:31"), "E1U", breakout)  # sent a minute after the 16:30 close
+    london = ("Europe/London", 8 * 60, 9 * 60)
+    assert e2e.opened_in_window(utc("2025-07-01 07:15"), "E1L", london)  # 08:15 in London in summer
+    assert not e2e.opened_in_window(utc("2025-01-07 07:15"), "E1L", london)  # 07:15 in London in winter

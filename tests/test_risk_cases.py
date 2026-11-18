@@ -27,6 +27,7 @@ def spec_of(data: dict, max_spread: float = 0.0) -> rk.Spec:
         vol_max=data["vol_max"],
         vol_step=data["vol_step"],
         max_spread_points=max_spread,
+        crypto=bool(data.get("crypto")),
     )
 
 

@@ -21,6 +21,7 @@ public:
    double            l[];
    double            c[];
    int               spread[];      // points
+   double            v[];           // tick volume (the volume-profile engine)
    //--- indicators, filled by the engine's Prepare()
    double            atr[];
    double            ema[];
@@ -29,6 +30,17 @@ public:
    double            sh[];          // last confirmed swing high, NK_NA before the first
    double            sl[];          // last confirmed swing low
    bool              impulse[];     // zone engines: candidate impulse bars
+   //--- volume profile: the levels of the latest profile complete before the bar, and the first bar of its session
+   double            vp_poc[];
+   double            vp_vah[];
+   double            vp_val[];
+   double            vp_zlo[];
+   double            vp_zhi[];
+   double            vp_pclose[];
+   double            vp_poc1[];
+   double            vp_poc2[];
+   int               vp_pid[];
+   int               vp_seg[];
 
                      CBarCtx(void) { n = 0; tf_s = 300; }
 
@@ -41,6 +53,7 @@ public:
       ArrayResize(l, count);
       ArrayResize(c, count);
       ArrayResize(spread, count);
+      ArrayResize(v, count);
      }
 
    //--- index of the first bar whose open time is >= when (numpy searchsorted, side "left")
@@ -75,20 +88,20 @@ public:
 
    double            MaxHigh(const int from, const int to_excl) const
      {
-      double v = -DBL_MAX;
+      double best = -DBL_MAX;
       for(int k = from; k < to_excl; k++)
-         if(h[k] > v)
-            v = h[k];
-      return(v);
+         if(h[k] > best)
+            best = h[k];
+      return(best);
      }
 
    double            MinLow(const int from, const int to_excl) const
      {
-      double v = DBL_MAX;
+      double best = DBL_MAX;
       for(int k = from; k < to_excl; k++)
-         if(l[k] < v)
-            v = l[k];
-      return(v);
+         if(l[k] < best)
+            best = l[k];
+      return(best);
      }
   };
 
@@ -125,6 +138,7 @@ bool NkLoadClosedBars(const string symbol, const ENUM_TIMEFRAMES tf, const int c
       x.l[j] = r[k].low;
       x.c[j] = r[k].close;
       x.spread[j] = r[k].spread;
+      x.v[j] = (double)r[k].tick_volume;
      }
    return(x.n > 0);
   }
@@ -165,6 +179,7 @@ bool NkLoadBarsRange(const string symbol, const ENUM_TIMEFRAMES tf, const dateti
       x.l[j] = r[k].low;
       x.c[j] = r[k].close;
       x.spread[j] = r[k].spread;
+      x.v[j] = (double)r[k].tick_volume;
       j++;
      }
    return(true);

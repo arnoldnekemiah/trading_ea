@@ -1,4 +1,10 @@
-# Licence server
+# Licence server (local reference copy)
+
+> **Superseded for production** (owner decision 2026-11-18): the licence server that goes live is the
+> Next.js + Firebase project in `/Users/ikonde/Documents/projects/neketrader-licence`, which speaks the same
+> protocol. This FastAPI copy stays as the local stand-in the MetaTrader licence test runs against
+> (`python -m tools.licence.mt5_e2e`) and as the reference that project was ported from.
+
 
 The licence server for the direct-sale channel of the Neketrader EA (PRD 7.12, EA-FR-52 to EA-FR-54).
 The wire protocol is `docs/licence-protocol.md`; a change there is made here and in

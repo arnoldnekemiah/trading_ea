@@ -1,18 +1,82 @@
 # Verification record
 
-Version 0.9.0, 2026-11-17. What was verified for each phase of the workplan (PRD section 11), by what, and what
-was not. Written for the owner and for whoever continues the build.
+Version 0.9.0, updated 2026-11-18. What was verified, by what, and what was not. Written for the owner and for
+whoever continues the build.
 
-## The one limit that shapes this record
+## Since 2026-11-18: tested inside MetaTrader
 
-MQL5 code runs only inside a MetaTrader 5 terminal that is logged in to an account: scripts and the Strategy
-Tester both refuse to start without one ("tester not started because the account is not specified"). On the build
-machine the only terminal was the owner's own, open and logged in. Starting a second terminal would have meant
-copying the owner's saved account file into it, which was not done without the owner's say-so.
+The owner gave access to the demo account for testing. `scripts/lab_terminal.sh` runs a separate, portable
+MetaTrader 5 under `build/lab/` with that saved demo login and algorithmic trading switched off on charts; it ran
+the MQL5 tests, DecisionDump and the Strategy Tester. Nothing was attached to a live chart and no order was sent to
+the broker (CLAUDE.md): the Strategy Tester trades a simulated account on the broker's own history.
 
-So: **the EA compiles with zero errors and zero warnings, and nothing in it was executed during the build.** Its
-decision logic was checked another way (below). The owner's first runs are recorded in the next section; the
-engines, the orders and the MQL5 test scripts are still unverified in a terminal.
+| Check | Result |
+|---|---|
+| `Test_All` in MetaTrader: clock, indicators, risk, management, licence signature, parity | 22,332 checks, 0 failed |
+| Parity on recorded bars (Test_Parity): 3 gold presets + 15 built-in pair settings, 14.5 months each | 18 of 18 identical to the reference, bar by bar |
+| Parity on the broker's own bars (DecisionDump + `tools.parity.compare`), 2025-06 to 2026-11 | 18 of 18 identical |
+| Strategy Tester scenarios (`python -m tools.tester.e2e`, out/e2e/summary.md) | 19 of 19 pass; see "Strategy Tester" below |
+| Licence check over WebRequest inside MetaTrader (`python -m tools.licence.mt5_e2e`) | not run: needs the owner step below |
+
+The table "First runs" further down is the owner's own first session; the sections after it describe how the
+logic was checked before MetaTrader was available.
+
+### Strategy Tester
+
+`python -m tools.tester.e2e` runs 19 scenarios in the lab terminal's Strategy Tester on the Exness demo server's
+own history (XAUUSDm, EURUSDm, GBPUSDm, USDJPYm, BTCUSDm), with the shipped Exness preset plus each scenario's
+inputs. The model is "1 minute OHLC" unless the scenario says real ticks; the deposit is 10,000 USD unless it says
+100. Each run is audited from the EA's own journals (`orders.csv`, `trades.csv`, `decisions.csv`) and the tester
+log:
+
+- every order opened with SL and TP on the correct sides of the price, and every request's result;
+- every trade opened inside its own pair's entry window (the reference's rule: breakouts on bars closing in
+  (range end, entry end], the zone and volume-profile engines in [session start, session end)), at most one trade
+  per pair per day, one open trade per symbol at a time;
+- each trade's R and net recomputed from its prices and deals;
+- no run-time error in the log; with `DevRestartMinutes` set, the count of simulated restarts and that each one
+  rebuilt the same book from the state file and the terminal;
+- the scenario's own expectation (below).
+
+| Scenario | What it shows | Trades | Result |
+|---|---|---|---|
+| e1u-auto | US-open breakout, Auto, 2025-01 to 2026-11, news from the recorded calendar; 4,007 simulated restarts, all matched | 423 | pass |
+| e1u-watch | the same in Watch: paper trades only, no order sent | 421 | pass |
+| e1l-auto, e2-auto | London-open breakout and order block on gold, 2024-01 to 2026-11 | 61, 83 | pass |
+| all-engines | the three gold engines together: one trade per pair per day across engines | 427 | pass |
+| e1u-managed | break-even, trailing, partial take-profit and stale exit on: 312 stop moves, 91 partial closes (all at +1.0 R or just above), exits labelled be, trail, stale | 422 | pass |
+| e1u-small-refused | 100 USD: the minimum lot would risk ~12%, every entry refused ("below the minimum") | 0 | pass |
+| e1u-small-minlot | 100 USD with `MinLotMaxRiskPct` 50 and the loss limits opened up: 0.01 lot every time | 103 | pass |
+| e1u-small-limits | 100 USD with the default limits: the first trade's floating loss reached 2.04% within a minute and switched the EA Off for good; that trade stayed protected and later hit its target | 1 | pass |
+| e1u-loss-limit | a 0.4% daily limit: reached on day 3 (0.42%), EA Off, the open trade managed to its time exit, nothing after | 3 | pass |
+| e1u-approve | Approve with nobody answering: every request expired, no order | 0 | pass |
+| e1u-real-ticks, e1u-real-ticks-watch | every real tick, 2026-08 to 2026-11, Auto and Watch; 551 simulated restarts each, all matched | 61, 61 | pass |
+| e1u-news | a synthetic USD event at 14:15 UTC every weekday: 36 signals held back, no entry from 13:45 to 14:45 | 27 | pass |
+| btc-weekend | BTCUSD with its built-in settings: 32 weekend trades, none held over the 21:00 UTC rollover | 116 | pass |
+| forex-london | London-open breakout on EURUSD, GBPUSD, USDJPY with trading_bot's settings for each (USDJPY on UTC) | 102 | pass |
+| forex-zones | order block on the three forex pairs, supply/demand on them and gold (GBPUSD order block 12:00-17:00 UTC) | 121 | pass |
+| usdjpy-volume-profile | volume profile on USDJPY as trading_bot ran it live | 28 | pass |
+| crypto-refused | ETHUSD in a Symbols list: "did not start: ... the EA trades no crypto other than BTCUSD" | 0 | pass |
+
+Across the 19 runs the EA sent 1,978 opening orders, 1,028 closes and 312 stop moves; every one of the 3,318
+requests returned DONE and every opening order carried SL and TP. The per-scenario R and money figures are in
+`out/e2e/summary.md`. They are what these engines did in a simulation on settings the old bot chose on the same
+history, not a forecast: trading_bot's lab rated every engine "failed" or "not better than chance", and none has
+passed the gate (`docs/validation.md`).
+
+Paper against the tester (Phase 5 acceptance, PRD 16 B32): on real ticks Watch and Auto had the same 61 trades,
+entries and exit labels, with stop-outs at -1.016 R on paper and -1.003 R in the tester. On "1 minute OHLC" paper is
+harsher on stops (-1.117 R against -1.000 R), because it fills a crossed stop at the next quote, as the reference
+does, and that model's quotes are far apart.
+
+Two faults found in the audit, not the EA, while these ran: it judged the order-block engine by the breakouts'
+window rule, and its "partial take-profit sent" check was satisfied by any close. Both fixed; the EA was right in
+both cases (its window rule is the reference's, and parity is bar for bar).
+
+What the Strategy Tester cannot show: the panel's clicks (they do nothing in the tester), MetaTrader's live news
+calendar, a real broker's fills, requotes and rejections, a lost connection, a real terminal restart (the
+simulated restart rebuilds from the same state file and the terminal, but does not restart MetaTrader), and the
+licence check against the real server.
 
 ## First runs in a real terminal (owner, 2026-11-17, Exness demo)
 
@@ -45,10 +109,11 @@ close that gap for the pure code. Nothing closes it yet for orders, positions, f
 
 | Check | Result |
 |---|---|
-| `scripts/compile.sh`: both EA builds and all 9 scripts | 0 errors, 0 warnings |
-| `pytest` (tools and mirror) | 353 passed, 2 skipped (the 2 read MQL5 results that do not exist yet) |
+| `scripts/compile.sh`: both EA builds and all 9 scripts (and the generated `Test_LicenceLive`) | 0 errors, 0 warnings |
+| `pytest` (tools, mirror, MQL5 results read back from the lab terminal) | 377 passed, 4 skipped (the 4 volume-profile cases: E5 has no Python mirror and is checked in MetaTrader) |
 | `ruff check .` | clean |
-| `licence-server`: `pytest`, `ruff` | 95 passed; clean |
+| `licence-server/` (the local stand-in): `pytest`, `ruff` | 95 passed; clean |
+| `../neketrader-licence` (the Next.js + Firebase licence site): `vitest` with the Firestore and Auth emulators, ESLint, `tsc`, `next build` | 273 passed; clean; clean; builds |
 
 ## The independent review of the terminal-facing code
 
@@ -65,7 +130,7 @@ standard-library sources where it relied on them. It found real defects; all of 
 | High (suspected) | Start-up before the terminal is connected could misread the account type, treat a real account as demo, or see no positions | The EA waits for the connection before any account-dependent start-up, and decides nothing while disconnected |
 | Medium | Removing and re-attaching the EA resumed the last mode, Auto included | A removed EA saves Off |
 | Medium | An unreadable state file was overwritten, losing the ledger | Kept aside under another name; the panel says why |
-| Medium | The standard dialog's X removed the EA without asking; the panel folded itself on short charts; pairs 9 to 12 had no switch | X is harmless; no auto-fold; at most 8 pairs, each with its row |
+| Medium | The standard dialog's X removed the EA without asking; the panel folded itself on short charts; pairs 9 to 12 had no switch | X is harmless; no auto-fold; every pair has its row (now up to 16, in two columns) |
 | Medium | A failed calendar re-read dropped the events already known | Known events stay in force for up to six days |
 | Medium (suspected) | "Bar closed" was judged by the computer's clock; a retry after a timeout could double a position; a decision could be made on half-loaded history | Quote clock; timeouts after a send are unknown results; history must be synchronised |
 | Low | History looked up by ticket instead of position identifier; inputs not checked for "current" timeframe or a zero EMA period; state file rewritten every simulated minute in the tester; and others | Fixed |
@@ -87,50 +152,51 @@ scripts, the tools or the licence server.
 | Phase | Deliverable | Verified | Not verified |
 |---|---|---|---|
 | 0 Setup | Repo, layout, `CLAUDE.md`, compile script, EA that prints its version | Compiles from the command line on the owner's Mac | Attaching it (owner step) |
-| 1 Core | `Types`, `Clock`, `Bars`, `Indicators`, `Symbols`, `ExportBars`, parity harness | Mirror: London and New York clocks at every daylight-saving change 2023 to 2028 against `zoneinfo` (414 instants, 2,172 wall-clock times, twice-occurring and missing hours included); trading day, week, weekend rule and exit time against the reference; ATR, EMA, ATR rank, swings, H1/H4 trend against the reference on 1,400 recorded bars, within 1e-6; no look-ahead | The MQL5 code itself (`Test_Clock`, `Test_Indicators`); `Bars.mqh` and `Symbols.mqh`, which read the terminal; `ExportBars` |
-| 2 Engine E1 | `RangeBreakout`, both presets, DecisionDump | Mirror against the reference, bar by bar: both presets over the whole recorded history, 2023-01 to 2026-10 (M15: about 90,000 bars; M5: about 269,000 bars), and 7 other settings over 12 months. Identical signal / no-signal on every bar, prices within one point, the same time exit, the same kind of reason. Zero differences | The MQL5 engine (`Test_Parity` on 14.6 recorded months; `DecisionDump` + `tools.parity.compare` on the terminal's own history) |
-| 3 Risk and entry | `Risk`, `Entry`, `News` | Mirror against the reference: 73 sizing cases, 34 loss-limit cases with deposits, withdrawals and unknown entry equities, 40 adaptive-risk cases, 44 entry-check cases, one for each check of EA-FR-19 at its boundary | The MQL5 code (`Test_Risk`); `Entry::Decide` end to end and the news calendar, which read the terminal |
-| 4 Orders and state | `Orders`, `State`, `Journal`, Auto in the tester | Compiles. Static checks: one file sends orders, and its open request always sets SL and TP; orders are reached only through `Entry::Decide`. Read by the independent reviewer (above) | **Everything at run time**: a tester run that opens and closes trades, SL/TP on every order, the simulated restart (`DevRestartMinutes`), the visual run (owner step) |
-| 5 Management and paper | `Manage`, `Paper` (in `Trader`), Watch | Mirror: all 80 recorded management cases, exact exit second, price, label and excursions | The MQL5 code (`Test_Manage`); "paper results equal tester results on the same period" (needs two tester runs) |
-| 6 Engine E2 | `Zones` (order block) | Mirror against the reference: the preset over the whole recorded history and 3 other settings over 12 months. Zero differences | The MQL5 engine (`Test_Parity`) |
+| 1 Core | `Types`, `Clock`, `Bars`, `Indicators`, `Symbols`, `ExportBars`, parity harness | Mirror: London and New York clocks at every daylight-saving change 2023 to 2028 against `zoneinfo` (414 instants, 2,172 wall-clock times, twice-occurring and missing hours included); trading day, week, weekend rule and exit time against the reference; ATR, EMA, ATR rank, swings, H1/H4 trend against the reference on 1,400 recorded bars, within 1e-6; no look-ahead | In MetaTrader: `Test_Clock` and `Test_Indicators` pass (part of `Test_All`); `Bars.mqh` and `Symbols.mqh` ran in every DecisionDump and tester run. `ExportBars` was not run |
+| 2 Engine E1 | `RangeBreakout`, both presets, DecisionDump | Mirror against the reference, bar by bar: both presets over the whole recorded history, 2023-01 to 2026-10 (M15: about 90,000 bars; M5: about 269,000 bars), and 7 other settings over 12 months. Identical signal / no-signal on every bar, prices within one point, the same time exit, the same kind of reason. Zero differences | In MetaTrader: `Test_Parity` on 14.5 recorded months and `DecisionDump` on the broker's bars, 2025-06 to 2026-11: identical to the reference |
+| 3 Risk and entry | `Risk`, `Entry`, `News` | Mirror against the reference: 73 sizing cases, 34 loss-limit cases with deposits, withdrawals and unknown entry equities, 40 adaptive-risk cases, 44 entry-check cases, one for each check of EA-FR-19 at its boundary | In MetaTrader: `Test_Risk` passes; `Entry::Decide` end to end in the Strategy Tester (sizing, small accounts, loss limits, news blackout from a CSV). MetaTrader's live economic calendar was not read (the tester has none) |
+| 4 Orders and state | `Orders`, `State`, `Journal`, Auto in the tester | Compiles. Static checks: one file sends orders, and its open request always sets SL and TP; orders are reached only through `Entry::Decide`. Read by the independent reviewer (above) | In the Strategy Tester: 1,978 orders opened and closed, SL and TP on every one, every request DONE; 9,116 simulated restarts, all rebuilt the same book. Not verified: a visual run, a real terminal restart, a real broker's rejections and requotes (owner, demo chart) |
+| 5 Management and paper | `Manage`, `Paper` (in `Trader`), Watch | Mirror: all 80 recorded management cases, exact exit second, price, label and excursions | In MetaTrader: `Test_Manage` passes; the managed tester run moved stops, took partials and stale exits. Paper (Watch) against Auto on the same period: see "Strategy Tester" |
+| 6 Engine E2 | `Zones` (order block) | Mirror against the reference: the preset over the whole recorded history and 3 other settings over 12 months. Zero differences | In MetaTrader: `Test_Parity` and `DecisionDump`: identical to the reference. E3 and E5 (added 2026-11-18) likewise, on every built-in pair |
 | 7 Panel and notifications | `Panel`, `Notify`, modes, approvals, switches, report | Compiles against the standard Controls library; its use of the dialog classes was checked against their source by the reviewer | **Everything**: layout, clicks, every mode change and approval path on a demo chart (owner step) |
-| 8 Validation | Tester automation, walk-forward, gate table | Gate arithmetic, walk-forward windows, `.ini` and `.set` files: tested with `pytest`. `docs/validation.md` has the three tables, all rows open | `tools/tester/run.py` has never started a real terminal. No tester run exists. The optimisation step of the walk-forward is done by hand in MetaTrader. The 8-week forward test has not started |
-| 9 Licence and packaging | `Licence`, licence server, install guide, risk disclosure | Server: ok, expired, revoked, unknown key, login limit, binding, admin flows (95 tests). The EA's signature check: mirror against `cryptography`, and a signature made by the server's own code verifies. The key converter refuses a private key | The EA's licence paths in a terminal (trial, valid, expired, offline grace, `WebRequest`); Docker, Caddy and a live Postgres were never started; the guide was not followed on a clean Windows or Mac; the risk disclosure has not been seen by a lawyer |
+| 8 Validation | Tester automation, walk-forward, gate table | Gate arithmetic, walk-forward windows, `.ini` and `.set` files: tested with `pytest`. `docs/validation.md` has the three tables, all rows open | The tester automation runs a real terminal (`tools.tester.e2e`, 19 scenarios). Not done: the walk-forward and the gate table (its optimisation step is done by hand in MetaTrader); the 8-week forward test has not started |
+| 9 Licence and packaging | `Licence`, licence server, install guide, risk disclosure | Server (`../neketrader-licence`): every status, the login binding under concurrent checks, rate limit, admin flows and refusals, deny-all Firestore rules (273 tests with emulators); its signature verifies in the EA's verifier mirror. In MetaTrader: `Test_Licence` (the signature check in MQL5) passes. The key converter refuses a private key | The EA's licence paths over `WebRequest` in a terminal (owner step 1); the server deployed on Firebase and its domain; the guide followed on a clean Windows or Mac; the risk disclosure seen by a lawyer |
 | 10 Beta | 3 to 5 demo users | | Not started (owner) |
 | 11 Sale | Website, payment, 1.0 | Static site built; no profit claim on any page; every placeholder listed in `site/README.md` | Legal items of PRD 12; pricing; payment; no preset through the gate |
 
 ## Owner steps, in order
 
-Steps 1 to 4 place no order. Steps 5 and 6 place **demo** orders and are yours alone (CLAUDE.md).
+Steps 1 and 2 place no order. Steps 3 to 5 place **demo** orders and are yours alone (CLAUDE.md). The MQL5 tests,
+parity on the broker's bars and the tester runs that the earlier list asked for are done (above); re-run them after
+any change with `scripts/lab_terminal.sh script Test_All` and `python -m tools.tester.e2e`.
 
-1. **Run the MQL5 tests.** `scripts/compile.sh`, `.venv/bin/python -m tools.fixtures mql5`,
-   `scripts/install_to_mt5.sh`; in MetaTrader drag **Scripts -> Neke -> Test_All** onto any chart; then
-   `scripts/collect_mt5_output.sh` and `.venv/bin/pytest tests/test_mql5_results.py`. Expected: six suites, all
-   PASS. A failure here is a slip in the MQL5 text that the mirror does not share: fix the `.mqh`, not the test.
-2. **Parity on your terminal's own bars.** Run the script **DecisionDump** (AllEngines on), collect, then
-   `.venv/bin/python -m tools.parity.compare out/mt5/dump`.
-3. **A tester run that trades** (Phase 4). Close MetaTrader, then for example
-   `.venv/bin/python -m tools.tester.run --symbol XAUUSDm --period M5 --from 2026-06-01 --to 2026-09-01
-   --set mql5/Presets/Neke/exness-standard.set --input E1U_Enable=true --input InpDevRestartMinutes=240
-   --out out/tester/smoke`. Check in `out/tester/smoke`: `orders.csv` has SL and TP on every open, `trades.csv`
-   has closed trades, and the terminal's tester log has no "SIMULATED RESTART MISMATCH".
-4. **Watch a visual run once** (Phase 4): the same test in MetaTrader's tester with "Visual mode" ticked. The
+1. **The licence check inside MetaTrader.** `scripts/lab_terminal.sh open`; in the lab terminal Tools > Options >
+   Expert Advisors, tick "Allow WebRequest for listed URL" and add `http://127.0.0.1:18765`; close the terminal;
+   then `.venv/bin/python -m tools.licence.mt5_e2e`. It starts a local licence server with a throwaway key pair
+   and checks: an address not yet allowed (the EA must name it), a valid, an expired, a revoked and an unknown key,
+   a key already used by another account, and the 72-hour offline grace. MetaTrader keeps that list only when it
+   is set in its own window, so this one click cannot be scripted.
+2. **Watch a visual run once** (Phase 4): any e2e scenario in MetaTrader's tester with "Visual mode" ticked. The
    panel shows; its buttons do not work in the tester.
-5. **Demo chart** (Phase 7): attach the EA to a demo chart; try each mode; in Approve, approve one signal and
+3. **Demo chart** (Phase 7): attach the EA to a demo chart; try each mode; in Approve, approve one signal and
    reject one; switch an engine off and on; click Close all (two clicks) and Report; restart MetaTrader with a
    trade open and check that the panel shows it again.
-6. **Validation** (Phase 8): `docs/validation.md`, then the 8-week demo forward test.
+4. **The licence server live**: deploy `../neketrader-licence`, point the domain at it (its README, "Cloudflare
+   DNS"), build the EA with its public key and address, and check one real key from one MT5 account.
+5. **Validation** (Phase 8): `docs/validation.md`, then the 8-week demo forward test.
 
 ## Known gaps and judgement calls
 
 - The build decisions that read or differ from a requirement are listed in PRD section 16.
-- `Engines/TrendPullback.mqh` (E4) and supply/demand (E3) are not built: the PRD defers them until they pass the
-  gate.
+- Supply/demand (E3) and volume profile (E5) are built so the forex pairs can run what the old bot ran (PRD
+  section 16 B28, B29); they ship switched off, like every engine, because none passed the gate. Trend pullback
+  (E4), quiet range and band fade are not ported: they failed the old bot's lab too.
+- Crypto: BTCUSD only. Any other crypto symbol is refused at start-up and again in `Entry::Decide`.
 - The walk-forward's optimisation step is manual; `tools/tester/walkforward.py` prints the plan and writes the
   optimiser's range files.
 - The report's period is an input (`ReportDays`), not a date picker on the panel.
-- The panel shows every engine-symbol pair (at most 8), 3 open trades and 2 pending approvals; further trades
-  and approvals exist but are not listed.
+- The panel shows every engine-symbol pair (at most 16, in two columns when there are more than 6), 3 open trades
+  and 2 pending approvals; further trades and approvals exist but are not listed.
 - The EA's clock for timed exits is the computer's (through MetaTrader's server-time estimate). A computer clock
   that is minutes wrong moves timed exits by as much. The install guide asks for automatic time.
 - There are two copies of the PRD: `docs/PRD.md` is the living one (it has section 16);

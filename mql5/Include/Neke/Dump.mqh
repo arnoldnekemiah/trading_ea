@@ -32,7 +32,7 @@ string NkDumpNum(const double v, const int digits = 10)
    return(DoubleToString(v, digits));
   }
 
-//--- "time_utc,open,high,low,close,spread" rows (time as Unix seconds or "YYYY.MM.DD HH:MM") -> bars
+//--- "time_utc,open,high,low,close,spread[,tick_volume]" rows (time as Unix seconds or "YYYY.MM.DD HH:MM") -> bars
 bool NkLoadBarsCsv(const string file_name, const int flags, const int tf_seconds, CBarCtx &x)
   {
    int h = FileOpen(file_name, FILE_READ | FILE_TXT | FILE_ANSI | FILE_SHARE_READ | flags);
@@ -69,6 +69,7 @@ bool NkLoadBarsCsv(const string file_name, const int flags, const int tf_seconds
          ArrayResize(x.l, room);
          ArrayResize(x.c, room);
          ArrayResize(x.spread, room);
+         ArrayResize(x.v, room);
         }
       x.t[n] = t;
       x.o[n] = StringToDouble(cols[1]);
@@ -76,6 +77,7 @@ bool NkLoadBarsCsv(const string file_name, const int flags, const int tf_seconds
       x.l[n] = StringToDouble(cols[3]);
       x.c[n] = StringToDouble(cols[4]);
       x.spread[n] = (int)StringToInteger(cols[5]);
+      x.v[n] = (ArraySize(cols) > 6) ? StringToDouble(cols[6]) : 1.0;
       n++;
      }
    FileClose(h);
@@ -88,11 +90,12 @@ bool NkWriteBarsCsv(const string file_name, const int flags, const CBarCtx &x, c
    int h = FileOpen(file_name, FILE_WRITE | FILE_TXT | FILE_ANSI | flags);
    if(h == INVALID_HANDLE)
       return(false);
-   FileWriteString(h, "time_utc,open,high,low,close,spread\r\n");
+   FileWriteString(h, "time_utc,open,high,low,close,spread,tick_volume\r\n");
    for(int i = 0; i < x.n; i++)
       FileWriteString(h, IntegerToString((long)x.t[i]) + "," + DoubleToString(x.o[i], digits) + ","
                       + DoubleToString(x.h[i], digits) + "," + DoubleToString(x.l[i], digits) + ","
-                      + DoubleToString(x.c[i], digits) + "," + IntegerToString(x.spread[i]) + "\r\n");
+                      + DoubleToString(x.c[i], digits) + "," + IntegerToString(x.spread[i]) + ","
+                      + DoubleToString(x.v[i], 0) + "\r\n");
    FileClose(h);
    return(true);
   }

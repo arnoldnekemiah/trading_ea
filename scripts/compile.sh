@@ -62,7 +62,10 @@ for src in "${FILES[@]}"; do
   # the file the compiler sees: the mirror inside the build root; other files go into build/MQL5/Scripts/_tmp
   case "$abs" in
     "$ROOT/mql5/"*) seen="$MQLROOT/${abs#"$ROOT/mql5/"}" ;;
-    *) mkdir -p "$MQLROOT/Scripts/_tmp"; cp "$abs" "$MQLROOT/Scripts/_tmp/"; seen="$MQLROOT/Scripts/_tmp/$(basename "$abs")" ;;
+    *) mkdir -p "$MQLROOT/Scripts/_tmp"; cp "$abs" "$MQLROOT/Scripts/_tmp/"
+       # include files next to it come along (a test may bring its own header)
+       for h in "$(dirname "$abs")"/*.mqh; do [ -f "$h" ] && cp "$h" "$MQLROOT/Scripts/_tmp/"; done
+       seen="$MQLROOT/Scripts/_tmp/$(basename "$abs")" ;;
   esac
   rm -f "${seen%.mq5}.ex5" "$log"
   "$WINE" "$EDITOR_WIN" "/compile:Z:$seen" "/log:Z:$log" >/dev/null 2>&1

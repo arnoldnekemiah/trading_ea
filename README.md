@@ -4,10 +4,11 @@ A standalone Expert Advisor for MetaTrader 5: the trading bot rebuilt to run ins
 "Neketrader EA" is a working name. The spec and workplan are `docs/PRD.md`; the rules every coding session
 follows are `CLAUDE.md`.
 
-**Status, 2026-11-17 (version 0.9.0):** everything that can be built and checked without a logged-in MetaTrader
-terminal is built and checked. The EA compiles with zero warnings. **It has not yet been run in MetaTrader**, and
-no trading engine has passed the validation gate. `docs/verification.md` says exactly what was verified, what was
-not, and the owner steps that remain.
+**Status, 2026-11-18 (version 0.9.0):** built, and tested inside MetaTrader in a lab terminal: the MQL5 test
+suites (22,332 checks), bar-by-bar parity with the old bot on recorded and broker bars (18 of 18), and 19 Strategy
+Tester scenarios (all pass). **Not ready for sale:** no trading engine has passed the validation gate, the licence
+server is not deployed, and the demo-chart, live-licence and legal steps are open. `docs/verification.md` says
+exactly what was verified, what was not, and the owner steps that remain.
 
 ## What is here
 
@@ -19,16 +20,16 @@ not, and the owner steps that remain.
 | `mql5/Presets/Neke/` | Preset per broker and account type (Exness Standard) |
 | `tools/` | Python 3.11 tooling: `mirror/`, `parity/`, `tester/`, `reports/`, `licence/`, `fixtures.py`, `presets.py` |
 | `tests/` | `pytest`; `fixtures/` holds recorded bars and the reference's expected values |
-| `licence-server/` | FastAPI licence server for the direct-sale channel (its own README) |
+| `licence-server/` | FastAPI licence server: the local stand-in for tests. Production: `../neketrader-licence` (Next.js + Firebase) |
 | `site/` | Static website: product page, install guide, risk disclosure, purchase |
 | `docs/` | PRD, install guide, risk disclosure, licence protocol, validation, verification, changelog |
-| `scripts/` | `compile.sh` / `compile.ps1`, `install_to_mt5.sh`, `collect_mt5_output.sh` |
+| `scripts/` | `compile.sh` / `compile.ps1`, `install_to_mt5.sh`, `collect_mt5_output.sh`, `lab_terminal.sh` |
 
 ## Build and test
 
 ```sh
 python3.11 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/pytest                 # 355 tests, about 4 minutes: the slow ones run the engines over the whole recorded history
+.venv/bin/pytest                 # 381 tests, about 4 minutes: the slow ones run the engines over the whole recorded history
 .venv/bin/ruff check .
 scripts/compile.sh               # MetaEditor from the command line; any warning fails the build
 ```
@@ -41,32 +42,47 @@ writes nothing into the MetaTrader installation and works while MetaTrader is op
 Tests marked `reference` import the old Python bot from `~/Documents/projects/trading_bot` (set
 `NEKE_REFERENCE_REPO` to move it) and are skipped where it is absent; CI then relies on the recorded fixtures.
 
-## How the port is checked without running MetaTrader
+## Testing inside MetaTrader (the lab terminal)
 
-MQL5 can only run inside a MetaTrader terminal with a logged-in account. So the logic is checked in two layers:
+`scripts/lab_terminal.sh` keeps a separate, portable MetaTrader 5 under `build/lab/` that uses your saved demo
+login, with algorithmic trading switched off on charts. It runs the MQL5 tests, DecisionDump and the Strategy
+Tester without touching your own MetaTrader or its charts:
+
+```sh
+scripts/compile.sh && scripts/lab_terminal.sh setup
+scripts/lab_terminal.sh script Test_All             # every MQL5 suite, parity on recorded bars included
+.venv/bin/python -m tools.tester.e2e                 # the Strategy Tester scenarios (out/e2e/summary.md)
+.venv/bin/python -m tools.licence.mt5_e2e            # the licence check over WebRequest (one owner step first)
+scripts/lab_terminal.sh remove                       # deletes the lab, including the copied login
+```
+
+## How the port is checked
+
+The logic is checked in three layers:
 
 1. **A Python mirror** (`tools/mirror/`, `tools/licence/rsa_ref.py`) repeats the pure MQL5 code statement for
-   statement: clocks, indicators, both engines, sizing and the checks before an order, the loss-limit arithmetic,
-   stop management, the licence signature check. `pytest` runs the mirror against the reference bot and against
-   Python's `zoneinfo` and `cryptography`. A change to one of those `.mqh` files is made in its mirror in the same
-   commit.
+   statement: clocks, indicators, the engines E1 to E3, sizing and the checks before an order, the loss-limit
+   arithmetic, stop management, the licence signature check. `pytest` runs the mirror against the reference bot
+   and against Python's `zoneinfo` and `cryptography`. A change to one of those `.mqh` files is made in its mirror
+   in the same commit. The volume-profile engine (E5) has no mirror.
 2. **MQL5 test scripts** (`mql5/Scripts/Neke/Test_*.mq5`) run the same cases, with the same expected values, on
-   the real MQL5 code inside a terminal, and compare the engines with the reference bar by bar on recorded bars.
+   the real MQL5 code inside a terminal, and compare every engine (E5 included) with the reference bar by bar on
+   recorded bars; `DecisionDump` + `tools.parity.compare` do the same on the broker's own bars.
+3. **The Strategy Tester** (`tools.tester.e2e`) runs the whole EA, orders, positions, management, loss limits,
+   restarts and modes, on the broker's history, and audits every order and trade it produced.
 
-Layer 1 has run and passes. Layer 2 is compiled and waits for a terminal (see below). What neither layer covers is
-everything that touches the terminal itself: orders, positions, history, files, the panel, the timer.
+All three have run in the lab terminal; `docs/verification.md` has the results. What none of them covers: the
+panel's clicks, a live chart on a broker account, and the licence check against the real server.
 
 ## Owner steps to finish verification
 
-Nothing in this list places an order unless it says so.
+Nothing in this list places an order unless it says so. The full list, in order, is in `docs/verification.md`.
 
-1. `scripts/compile.sh && .venv/bin/python -m tools.fixtures mql5 && scripts/install_to_mt5.sh`
-   (the last one copies the compiled files into your MetaTrader data folder).
-2. In MetaTrader 5: Navigator -> Scripts -> Neke -> drag **Test_All** onto any chart. It reads no market data and
-   calls no trading function. The Experts tab shows each suite's result.
-3. `scripts/collect_mt5_output.sh && .venv/bin/pytest tests/test_mql5_results.py`
-4. Strategy Tester runs, the walk-forward and the gate tables: `docs/validation.md`.
-5. The demo-chart checks of Phases 4 and 7 (these do place demo orders): `docs/verification.md`.
+1. The licence check over WebRequest: allow `http://127.0.0.1:18765` once in the lab terminal
+   (`scripts/lab_terminal.sh open`, Tools > Options > Expert Advisors), close it, then
+   `.venv/bin/python -m tools.licence.mt5_e2e`.
+2. The demo-chart checks of Phases 4 and 7 (these do place demo orders).
+3. The walk-forward and the gate tables (`docs/validation.md`), then the 8-week demo forward test.
 
 ## Rules of this repo
 

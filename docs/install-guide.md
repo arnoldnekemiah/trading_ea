@@ -94,6 +94,24 @@ R is a trade's result divided by the amount it risked. +2R means it made twice w
 4. Click **Report** to see the paper results.
 5. Only if you accept the risk: switch to **Approve** on a demo account first.
 
+## 5a. Engines and symbols
+
+| Engine | What it trades | Symbols in the Exness preset |
+|---|---|---|
+| E1 London open | The first close beyond the overnight range | XAUUSD, EURUSD, GBPUSD, USDJPY |
+| E1 US open | The first close beyond the 13:30-14:00 UTC range | XAUUSD, BTCUSD |
+| E2 Order block | The first return to a fresh order block | XAUUSD, EURUSD, GBPUSD, USDJPY |
+| E3 Supply/demand | The first return to a fresh supply or demand zone | XAUUSD, EURUSD, GBPUSD, USDJPY |
+| E5 Volume profile | Breakouts and reversals around the previous session's value area | USDJPY |
+
+- Each symbol runs with its own built-in settings (input **PairSettings**: Built-in). Set it to Inputs to use the
+  inputs of that engine for every symbol instead.
+- All engines are switched off and experimental. Enable one, and remove symbols from its **Symbols** list that you
+  do not want it to trade, or switch a pair off on the panel.
+- **Crypto:** BTCUSD is the only crypto pair the EA trades. Another crypto symbol in a list stops the EA from starting.
+  BTCUSD trades on weekends too, and the EA does not open a BTCUSD trade that would still be open at the daily
+  rollover (21:00 UTC by default, input **RolloverUtc**), where swap is charged.
+
 ## 6. Your risk settings
 
 Open the inputs, group **Risk**. The defaults are deliberately careful.
@@ -114,6 +132,13 @@ the EA never touches a trade you opened by hand.
 On a small account the smallest lot the broker allows may risk more than RiskPerTradePct. The EA then refuses the
 trade and says so. You can allow it with **MinLotMaxRiskPct** (for example `2` accepts the smallest lot when it
 risks at most 2% of equity); the panel and the journal then show the % really at risk.
+
+Be careful below about 1,000 USD. In the Strategy Tester, on a 100 USD account trading gold, the smallest lot
+(0.01) risked about 12% per trade. The first trade's ordinary price swing passed the 2% daily loss limit within a
+minute and switched the EA Off (it stays Off until you switch it on again), even though that trade later reached
+its target. With the default
+limits such an account cannot trade; raising the limits to fit the smallest lot means accepting losses of 10% or
+more per trade.
 
 ## 7. Notifications on your phone
 

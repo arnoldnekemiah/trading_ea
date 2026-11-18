@@ -64,7 +64,9 @@ input double              InpMinLotMaxRiskPct         = 0.0;         // MinLotMa
 input double              InpMaxOpenRiskPct           = 0.0;         // MaxOpenRiskPct: cap on the open trades' total risk (0 = off)
 input int                 InpMaxSameCurrencyDirection = 0;           // MaxSameCurrencyDirection: trades holding one currency the same way (0 = off)
 input int                 InpSpreadBreachSeconds      = 120;         // SpreadBreachSeconds: spread above its cap this long pauses the symbol
-input bool                InpWeekendRule              = true;        // WeekendRule: no entries from Friday 20:00 to Sunday 22:00 UTC
+input bool                InpWeekendRule              = true;        // WeekendRule: no forex entries from Friday 20:00 to Sunday 22:00 UTC (crypto trades every day)
+input string              InpRolloverUtc              = "21:00";     // RolloverUtc: the broker's daily rollover, UTC (HH:MM, or auto = the server's midnight)
+input bool                InpCryptoNoRolloverHold     = true;        // CryptoNoRolloverHold: no BTCUSD entry whose time exit crosses the rollover (swap)
 input string              InpDrawdownPeakSince        = "";          // DrawdownPeakSince: count drawdown from this UTC date, YYYY.MM.DD (empty = all time)
 input string              InpAdaptiveDrawdownSteps    = "";          // AdaptiveDrawdownSteps: e.g. 5:0.5,10:0.25 (empty = off)
 input double              InpHighVolAtrRatio          = 0.0;         // HighVolAtrRatio: ATR over its median from which risk is cut (0 = off)
@@ -105,7 +107,11 @@ int        g_last_deinit = -1;       // why OnDeinit ran last (-1: this is a fre
 bool       g_lock_owned = false;
 datetime   g_saved_at = 0;
 datetime   g_dev_restart_at = 0;
+int        g_dev_restarts = 0;       // simulated restarts done in this tester run, and how many did not match
+int        g_dev_mismatches = 0;
 datetime   g_minute_seen = 0;
+bool       g_tick_seen = false;      // a tick of the chart's symbol arrived since the last loop (Strategy Tester)
+datetime   g_last_loop = 0;          // UTC of the last full loop (Strategy Tester)
 string     g_start_note = "";
 
 //+------------------------------------------------------------------+
@@ -214,6 +220,19 @@ string ReadRiskInputs(void)
    g_ctx.risk.max_same_currency_direction = InpMaxSameCurrencyDirection;
    g_ctx.risk.spread_breach_seconds = InpSpreadBreachSeconds;
    g_ctx.risk.weekend_rule = InpWeekendRule;
+   g_ctx.risk.crypto_block_over_rollover = InpCryptoNoRolloverHold;
+   string roll = InpRolloverUtc;
+   StringTrimLeft(roll);
+   StringTrimRight(roll);
+   StringToLower(roll);
+   if(roll == "auto")
+      g_ctx.risk.rollover_utc_min = g_ctx.clock.RolloverUtcMinutes(g_ctx.clock.NowUtc());   // refreshed each loop
+   else
+     {
+      g_ctx.risk.rollover_utc_min = NkParseHHMM(roll);
+      if(g_ctx.risk.rollover_utc_min < 0)
+         return("RolloverUtc must be HH:MM or auto");
+     }
    g_ctx.risk.news_enabled = InpNewsBlackout;
    g_ctx.risk.news_minutes_before = InpNewsMinutesBefore;
    g_ctx.risk.news_minutes_after = InpNewsMinutesAfter;
@@ -262,6 +281,13 @@ string BuildPairs(void)
          problem = engines[i].label + ": Symbols is empty";
       for(int s = 0; s < m && StringLen(problem) == 0; s++)
         {
+         //--- crypto: BTCUSD only (PRD section 16 B28)
+         problem = NkCryptoRefused(bases[s]);
+         if(StringLen(problem) > 0)
+           {
+            problem = engines[i].label + ": " + problem + "; remove it from Symbols";
+            break;
+           }
          string name = NkResolveSymbol(bases[s], InpSymbolMap);
          NkSpec spec;
          if(StringLen(name) == 0 || !NkReadSpec(name, bases[s], spec))
@@ -274,10 +300,21 @@ string BuildPairs(void)
          spec.deviation_points = NkDefaultDeviation(spec.max_spread_points);
          if(g_ctx.pair_count >= NK_MAX_PAIRS)
            {
-            problem = StringFormat("too many engine-symbol pairs (the limit is %d)", NK_MAX_PAIRS);
+            problem = StringFormat("too many engine-symbol pairs (the limit is %d): shorten a Symbols list", NK_MAX_PAIRS);
             break;
            }
-         g_ctx.AddPair(index, bases[s], spec);
+         //--- the engine this pair runs: the slot's inputs, or the pair's own built-in settings
+         bool builtin = false;
+         CNkEngine *impl = NkMakePairEngine(engines[i].code, bases[s], builtin);
+         if(impl == NULL)
+           {
+            problem = engines[i].label + ": cannot be built for " + bases[s];
+            break;
+           }
+         problem = impl.Validate();
+         if(StringLen(problem) > 0)
+            problem += " (" + bases[s] + (builtin ? ", built-in settings)" : ")");
+         g_ctx.AddPair(index, bases[s], spec, impl, builtin);   // owned by the context even when refused
         }
      }
    return(problem);
@@ -366,8 +403,9 @@ void SaveStateIfNeeded(const datetime now, const bool force)
   {
    if(g_ctx.optimization)
       return;
-   //--- a tester run needs the file only for the simulated restart
-   if(g_ctx.tester && InpDevRestartMinutes <= 0)
+   //--- a tester run needs the file only for the simulated restart, which writes it itself: writing it every
+   //    simulated minute made a long test many times slower
+   if(g_ctx.tester)
       return;
    if(!force && !g_ctx.dirty && now - g_saved_at < 60)
       return;
@@ -390,7 +428,7 @@ void RunDecisionDump(void)
    int flags = g_ctx.tester ? FILE_COMMON : 0;
    for(int i = 0; i < g_ctx.pair_count; i++)
      {
-      CNkEngine *engine = g_ctx.engines[g_ctx.pairs[i].engine];
+      CNkEngine *engine = g_ctx.pairs[i].impl;
       int tf_s = PeriodSeconds(engine.tf);
       //--- warm-up bars before the first decision
       datetime load_from = (from_utc > 0) ? from_utc - (datetime)engine.HistoryBars() * tf_s * 2 : 0;
@@ -524,6 +562,8 @@ int Start(void)
    g_ready = true;
    g_saved_at = 0;
    g_dev_restart_at = now;
+   g_dev_restarts = 0;
+   g_dev_mismatches = 0;
    Print(NK_PRODUCT, " ", NK_VERSION, " started: mode ", NkModeName(g_ctx.mode), ", ", g_ctx.pair_count,
          " engine-symbol pair(s), account ", g_ctx.login, (g_ctx.demo ? " (demo)" : " (real)"),
          ", server time is UTC", (g_ctx.clock.OffsetNow() >= 0 ? "+" : ""), DoubleToString(g_ctx.clock.OffsetNow() / 3600.0, 1));
@@ -575,6 +615,8 @@ void OnDeinit(const int reason)
         }
       SaveStateIfNeeded(g_ctx.clock.NowUtc(), true);
       g_ctx.journal.Close();
+      if(g_ctx.tester && InpDevRestartMinutes > 0)
+         Print(NK_PRODUCT, ": simulated restarts: ", g_dev_restarts, ", mismatches: ", g_dev_mismatches);
      }
    g_panel.Teardown(reason);
    //--- open positions keep their broker-side SL and TP (principle 1)
@@ -605,6 +647,18 @@ void OnTimer()
       return;
    g_ctx.clock.Refresh();
    datetime now = g_ctx.clock.NowUtc();
+   //--- Strategy Tester: the tester fires the timer every simulated second, ticks or not. Nothing can change
+   //    between quotes, so the loop runs on a new tick of the chart's symbol, and at least every 10 simulated
+   //    seconds for the other symbols (PRD section 16 B31). Live, it runs every second.
+   if(g_ctx.tester)
+     {
+      if(!g_tick_seen && now - g_last_loop < 10)
+         return;
+      g_tick_seen = false;
+      g_last_loop = now;
+     }
+   if(InpRolloverUtc == "auto" || InpRolloverUtc == "AUTO" || InpRolloverUtc == "Auto")
+      g_ctx.risk.rollover_utc_min = g_ctx.clock.RolloverUtcMinutes(now);
    if(g_lock_owned)
      {
       //--- EA-FR-43: if another instance has taken this account over, this one stops opening trades
@@ -682,9 +736,13 @@ void OnTimer()
       string note;
       bool ok = (NkLoadState(g_ctx, note) == NK_STATE_LOADED);
       g_trader.Reconcile(now);
+      g_dev_restarts++;
       if(!ok || g_ctx.trade_count != open_before || g_ctx.ledger_count != closed_before)
+        {
+         g_dev_mismatches++;
          Print(NK_PRODUCT, ": SIMULATED RESTART MISMATCH: ", note, " open ", open_before, " -> ", g_ctx.trade_count,
                ", closed ", closed_before, " -> ", g_ctx.ledger_count);
+        }
      }
    SaveStateIfNeeded(now, false);
   }
@@ -693,6 +751,7 @@ void OnTimer()
 void OnTick()
   {
 //--- nothing heavy: the timer does the work, so a quiet chart does not stall the other symbols (PRD 6.1)
+   g_tick_seen = true;
   }
 
 //+------------------------------------------------------------------+

@@ -63,6 +63,13 @@ public:
          Refuse(e, "switch", "unknown engine-symbol pair");
          return;
         }
+      //--- the last stop before any order: crypto other than BTCUSD is never traded (PRD section 16 B28)
+      string crypto = NkCryptoRefused(signal.base);
+      if(StringLen(crypto) > 0)
+        {
+         Refuse(e, "switch", crypto);
+         return;
+        }
       if(!ctx.pairs[signal.pair].switch_on)
         {
          Refuse(e, "switch", ctx.EngineLabel(signal.engine) + " " + signal.base + " is switched off");

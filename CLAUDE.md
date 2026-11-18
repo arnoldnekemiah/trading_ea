@@ -34,8 +34,13 @@ added as a second directory; Appendix A of the PRD maps rules to files.
 - MQL5 cannot be run from here: scripts and the Strategy Tester need a logged-in terminal. Never copy the owner's
   saved accounts into another terminal to get one. The owner runs `Test_All` (see `docs/verification.md`).
 - The mirror rule: `tools/mirror/` and `tools/licence/rsa_ref.py` repeat the pure MQL5 code statement for
-  statement (clock, indicators, engines, risk, manage, licence signature). A change to one of those `.mqh` files
-  is made in its mirror in the same commit; the mirror's tests against the reference must pass.
+  statement (clock, indicators, engines E1-E3, risk, manage, licence signature). A change to one of those `.mqh`
+  files is made in its mirror in the same commit; the mirror's tests against the reference must pass. E5 (volume
+  profile) has no mirror: it is verified in MetaTrader (Test_Parity, DecisionDump + tools.parity.compare).
+- MQL5 runs in the lab terminal: `scripts/lab_terminal.sh` (a portable copy under build/lab with the owner's saved
+  demo login, algorithmic trading off on charts). `script Test_All`, DecisionDump and the Strategy Tester
+  (`python -m tools.tester.e2e`) are allowed there; nothing in the lab attaches an EA to a live chart.
+- Crypto: BTCUSD only (PRD section 16 B28). Per-pair settings: `tools/pairs.py` -> `PairSettings.mqh` (B29).
 - Fixtures: `python -m tools.fixtures reference` (needs the old bot) recomputes expected values;
   `python -m tools.fixtures mql5` regenerates `mql5/Scripts/Neke/cases/*.mqh` from them. Never edit a case file.
 - Presets: `python -m tools.presets` writes `mql5/Presets/Neke/*.set` from the EA's own input defaults.

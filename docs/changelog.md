@@ -6,7 +6,21 @@ in the panel's title. The state file format is `NK_STATE_VERSION`; a newer EA re
 ## 0.9.0 (2026-11-17), not released
 
 The first build of the EA from the PRD. Compiled; its logic checked against the old Python bot through a Python
-mirror; **not yet run in MetaTrader** (see `docs/verification.md`).
+mirror, then (2026-11-18) inside MetaTrader: the MQL5 test suites, bar-by-bar parity on recorded and broker bars,
+and the Strategy Tester scenarios (see `docs/verification.md`).
+
+Added 2026-11-18:
+
+- Forex as the old bot traded it: EURUSD, GBPUSD and USDJPY on the engines and settings its live config and lab
+  chose for each pair, from a generated table (`PairSettings.mqh`, `tools/pairs.py`; PRD 16 B29). Each
+  engine-symbol pair has its own engine instance; up to 16 pairs.
+- Engines E3 supply/demand and E5 volume profile, ported rule for rule; switched off by default like the others.
+- Crypto: BTCUSD only (B28). Any other crypto symbol stops the start-up, and `Entry::Decide` refuses it again.
+  BTCUSD trades on weekends; an entry whose time exit would cross the broker's daily rollover (swap,
+  `RolloverUtc`, 21:00 UTC) is refused (`CryptoNoRolloverHold`, on by default).
+- In the Strategy Tester the 1-second loop runs on ticks, not on every simulated second, and the state file is
+  not written (B31).
+- The licence address is compiled into the EA with the public key (B27).
 
 - Engines: E1 range breakout (London-open and US-open presets) and E2 order block, ported rule for rule from the
   old bot. All switched off by default and labelled experimental: none has passed the gate of PRD 9.3.

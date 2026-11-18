@@ -30,9 +30,11 @@ def _load():
     from bot.domain import SymbolSpec, Tick  # noqa: PLC0415
     from bot.strategies.scalp_breakout import ScalpBreakout  # noqa: PLC0415
     from bot.strategies.session_breakout import SessionBreakout  # noqa: PLC0415
-    from bot.strategies.zones import OrderBlock  # noqa: PLC0415
+    from bot.strategies.volume_profile import VolumeProfile  # noqa: PLC0415
+    from bot.strategies.zones import OrderBlock, SupplyDemand  # noqa: PLC0415
 
-    strategies = {"session_breakout": SessionBreakout, "scalp_breakout": ScalpBreakout, "order_block": OrderBlock}
+    strategies = {"session_breakout": SessionBreakout, "scalp_breakout": ScalpBreakout, "order_block": OrderBlock,
+                  "supply_demand": SupplyDemand, "volume_profile": VolumeProfile}
     return StrategyConfig, SymbolSpec, Tick, strategies
 
 

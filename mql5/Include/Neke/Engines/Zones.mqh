@@ -26,7 +26,9 @@ struct NkZoneParams
    int               max_zone_age_bars;
    double            displacement_atr;   // impulse candle body >= this many ATR
    int               swing_len;
-   bool              require_bos;        // the impulse must close beyond the last confirmed swing
+   bool              require_bos;        // the impulse must close beyond the last confirmed swing (order block)
+   int               base_max_candles;   // supply/demand: candles in the base before the leg-out
+   double            base_max_range_atr; // supply/demand: each base candle's range <= this many ATR
    ENUM_NK_CONFIRM   confirm;
    ENUM_NK_TREND     trend;
    int               ema_period;
@@ -62,6 +64,8 @@ public:
       p.displacement_atr = 1.5;
       p.swing_len = 3;
       p.require_bos = true;
+      p.base_max_candles = 3;
+      p.base_max_range_atr = 0.8;
       p.confirm = NK_CONFIRM_TOUCH;
       p.trend = NK_TREND_EMA;
       p.ema_period = 200;
@@ -85,6 +89,17 @@ public:
      }
 
    virtual string    ReferenceName(void) const { return("order_block"); }
+   //--- how the zones are called in reasons ("order block", "supply/demand")
+   virtual string    KindName(void) const { return("order block"); }
+   //--- which big candles may be impulses: the order block needs a break of structure
+   virtual bool      ImpulseOk(const CBarCtx &x, const int i, const double body) const
+     {
+      if(!p.require_bos)
+         return(true);
+      bool up = (i > 0 && body > 0 && !NkIsNA(x.sh[i - 1]) && x.c[i] > x.sh[i - 1]);
+      bool down = (i > 0 && body < 0 && !NkIsNA(x.sl[i - 1]) && x.c[i] < x.sl[i - 1]);
+      return(up || down);
+     }
 
    virtual int       HistoryBars(void) const
      {
@@ -121,13 +136,7 @@ public:
          double a = x.atr[i];
          double body = x.c[i] - x.o[i];
          bool big = (!NkIsNA(a) && a > 0 && MathAbs(body) >= p.displacement_atr * a);
-         if(big && p.require_bos)
-           {
-            bool up = (i > 0 && body > 0 && !NkIsNA(x.sh[i - 1]) && x.c[i] > x.sh[i - 1]);
-            bool down = (i > 0 && body < 0 && !NkIsNA(x.sl[i - 1]) && x.c[i] < x.sl[i - 1]);
-            big = (up || down);
-           }
-         x.impulse[i] = big;
+         x.impulse[i] = big && ImpulseOk(x, i, body);
         }
      }
 
@@ -147,6 +156,8 @@ public:
          return(label + ": DisplacementAtr must be above 0");
       if(p.swing_len < 1)
          return(label + ": SwingLen must be at least 1");
+      if(p.base_max_candles < 1 || !(p.base_max_range_atr > 0))
+         return(label + ": BaseMaxCandles must be at least 1 and BaseMaxRangeAtr above 0");
       if(p.max_zone_age_bars < 4)
          return(label + ": MaxZoneAgeBars must be at least 4");
       if(!(p.rr > 0))
@@ -177,6 +188,8 @@ public:
                         p.lookback_bars, p.max_zone_age_bars);
       s += StringFormat("\"displacement_atr\":%s,\"swing_len\":%d,\"require_bos\":%s,", NkJsonNum(p.displacement_atr),
                         p.swing_len, NkJsonBool(p.require_bos));
+      s += StringFormat("\"base_max_candles\":%d,\"base_max_range_atr\":%s,", p.base_max_candles,
+                        NkJsonNum(p.base_max_range_atr));
       s += StringFormat("\"confirm\":\"%s\",\"trend_filter\":\"%s\",\"ema_period\":%d,\"htf_trend\":%s,",
                         (p.confirm == NK_CONFIRM_REJECTION ? "rejection" : "touch"),
                         (p.trend == NK_TREND_EMA ? "ema" : "none"), p.ema_period, NkJsonHtf(p.htf));
@@ -195,7 +208,7 @@ public:
      }
 
    //--- zones created by the candidate impulse bars in [from, to_excl)
-   int               FindZones(const CBarCtx &x, const int from, const int to_excl, NkZone &zones[]) const
+   virtual int       FindZones(const CBarCtx &x, const int from, const int to_excl, NkZone &zones[]) const
      {
       int count = 0;
       ArrayResize(zones, 0);
@@ -346,7 +359,7 @@ public:
         }
       if(best < 0)
         {
-         NkDecisionNone(d, "no fresh order block touched");
+         NkDecisionNone(d, "no fresh " + KindName() + " touched");
          return;
         }
       if(hit_buy && hit_sell)
@@ -424,7 +437,7 @@ public:
       d.signal.expires = NkExitTime(close_t, p.max_hold_minutes, p.exit_before_rollover, p.rollover_utc);
       MqlDateTime im;
       TimeToStruct(x.t[z.impulse], im);
-      d.signal.reason = StringFormat("order block %s zone %s-%s from %02d-%02d %02d:%02d, ATR %s, %s, %s",
+      d.signal.reason = StringFormat("%s %s zone %s-%s from %02d-%02d %02d:%02d, ATR %s, %s, %s", KindName(),
                                      NkSideName(z.side),
                                      DoubleToString(NkRound(MathMin(z.distal, z.proximal), spec.digits), spec.digits),
                                      DoubleToString(NkRound(MathMax(z.distal, z.proximal), spec.digits), spec.digits),
@@ -443,6 +456,99 @@ public:
         }
       d.has_signal = true;
       d.reason = d.signal.reason;
+     }
+  };
+
+//+------------------------------------------------------------------+
+//| Engine E3: supply/demand (PRD 7.2; reference: zones.py class     |
+//| SupplyDemand). A base of 1 to BaseMaxCandles small candles       |
+//| (range <= BaseMaxRangeAtr x ATR) right before a leg-out candle   |
+//| with body >= DisplacementAtr x ATR. Demand: distal = the lowest  |
+//| base low, proximal = the highest base body top, valid when the   |
+//| leg-out closes above it. Supply mirrors it. The rest (fresh      |
+//| zones, touch, filters, stop, target) is the order block's.       |
+//+------------------------------------------------------------------+
+class CNkSupplyDemand : public CNkOrderBlock
+  {
+public:
+                     CNkSupplyDemand(void)
+     {
+      kind = NK_ENGINE_SUPPLY_DEMAND;
+      p.require_bos = true;           // not used by this engine (the reference's default)
+     }
+
+   virtual string    ReferenceName(void) const { return("supply_demand"); }
+   virtual string    KindName(void) const { return("supply/demand"); }
+   //--- every big candle is a candidate leg-out (no break of structure)
+   virtual bool      ImpulseOk(const CBarCtx &x, const int i, const double body) const { return(true); }
+
+   virtual int       FindZones(const CBarCtx &x, const int from, const int to_excl, NkZone &zones[]) const
+     {
+      int count = 0;
+      ArrayResize(zones, 0);
+      for(int e = from; e < to_excl; e++)
+        {
+         if(!x.impulse[e])
+            continue;
+         double a = x.atr[e];
+         double body = x.c[e] - x.o[e];
+         if(e < p.base_max_candles + 1 || NkIsNA(a) || !(a > 0) || MathAbs(body) < p.displacement_atr * a)
+            continue;
+         int base_n = 0;
+         int first = e;                     // the oldest base candle
+         for(int b = e - 1; b > e - 1 - p.base_max_candles; b--)
+           {
+            double ab = x.atr[b];
+            if(!NkIsNA(ab) && ab > 0 && x.h[b] - x.l[b] <= p.base_max_range_atr * ab)
+              {
+               base_n++;
+               first = b;
+              }
+            else
+               break;
+           }
+         if(base_n == 0)
+            continue;
+         if(body > 0)
+           {
+            //--- rally out of the base: demand
+            double distal = DBL_MAX, proximal = -DBL_MAX;
+            for(int b = first; b < e; b++)
+              {
+               distal = MathMin(distal, x.l[b]);
+               proximal = MathMax(proximal, MathMax(x.o[b], x.c[b]));
+              }
+            if(proximal > distal && x.c[e] > proximal)
+              {
+               ArrayResize(zones, count + 1, 16);
+               zones[count].side = NK_BUY;
+               zones[count].distal = distal;
+               zones[count].proximal = proximal;
+               zones[count].impulse = e;
+               count++;
+              }
+           }
+         else
+           {
+            //--- drop out of the base: supply
+            double distal = -DBL_MAX, proximal = DBL_MAX;
+            for(int b = first; b < e; b++)
+              {
+               distal = MathMax(distal, x.h[b]);
+               proximal = MathMin(proximal, MathMin(x.o[b], x.c[b]));
+              }
+            if(proximal < distal && x.c[e] < proximal)
+              {
+               ArrayResize(zones, count + 1, 16);
+               zones[count].side = NK_SELL;
+               zones[count].distal = distal;
+               zones[count].proximal = proximal;
+               zones[count].impulse = e;
+               count++;
+              }
+           }
+        }
+      return(count);
      }
   };
 

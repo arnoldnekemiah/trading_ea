@@ -158,10 +158,12 @@
           <li>
             <h3>An engine checks its rules</h3>
             <p>
-              Version 1 has two engines. <strong>Range breakout</strong> looks for price closing outside the range
+              It has four engines. <strong>Range breakout</strong> looks for price closing outside the range
               formed during a set time window (for example before the London open, or just after the US open).
-              <strong>Order block</strong> looks for price returning to a zone left behind by a strong move. The
-              first presets are for gold (XAUUSD) on Exness Standard accounts.
+              <strong>Order block</strong> and <strong>supply/demand</strong> look for price returning to a zone
+              left behind by a strong move. <strong>Volume profile</strong> trades around the previous session's
+              busiest prices. The first preset is for Exness Standard accounts: gold (XAUUSD), EURUSD, GBPUSD,
+              USDJPY and, as the only crypto pair, BTCUSD. Every engine is experimental and switched off.
             </p>
           </li>
           <li>
@@ -287,7 +289,7 @@
             <a href="install.html#running">install guide</a>.
           </li>
           <li>It does not run on a phone, on MetaTrader 4, or on MT5 netting accounts.</li>
-          <li>It does not include presets for crypto, shares or indices.</li>
+          <li>It trades no crypto pair other than BTCUSD, and no shares or indices.</li>
           <li>It does not give investment advice. You decide whether, when and how much to trade.</li>
         </ul>
       </section>
@@ -304,7 +306,8 @@
         <p>
           These are backtests on historical prices, run in our research lab. They are not results from real
           accounts. In the lab, no strategy is rated "holds up", which is the lab's passing verdict. Of the six
-          results below, one is rated "weak evidence", two "not better than chance" and three "failed".
+          gold results below, one is rated "weak evidence", two "not better than chance" and three "failed".
+          On EURUSD, GBPUSD, USDJPY and BTCUSD every engine the EA offers was rated "failed".
         </p>
         <p>
           Data period: 2023-01 to 2026-10. Broker data: Exness.

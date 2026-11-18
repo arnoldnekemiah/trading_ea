@@ -27,8 +27,6 @@ def reason_kind(reason: str) -> str:
     for sep in (" (", ":"):
         if sep in text:
             text = text.split(sep, maxsplit=1)[0]
-    if text.startswith("breakout ") or text.startswith("order block "):
-        return "signal"
     return text.strip()
 
 
@@ -138,7 +136,8 @@ def mirror_decisions(
 def read_dump_bars(path: Path) -> pd.DataFrame:
     df = pd.read_csv(path)
     df.index = pd.to_datetime(df["time_utc"], unit="s", utc=True)
-    df["tick_volume"] = 0
+    if "tick_volume" not in df:
+        df["tick_volume"] = 0
     return df[["open", "high", "low", "close", "tick_volume", "spread"]]
 
 

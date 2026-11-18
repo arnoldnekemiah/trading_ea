@@ -130,12 +130,14 @@ def test_the_risk_defaults_are_the_prds():
 
 def test_every_engine_ships_switched_off_with_its_optional_exits_off():
     d = default_inputs()
-    for prefix in ("E1L", "E1U", "E2"):
+    for prefix in ("E1L", "E1U", "E2", "E3", "E5"):
         assert d[f"{prefix}_Enable"] == "false"
+        assert d[f"{prefix}_PairSettings"] == ENUMS["NK_PAIRS_BUILTIN"]
         for name in ("BreakevenAtR", "TrailAtrMult", "TrailAfterR", "PartialTpR", "MinStepR"):
             assert as_number(d[f"{prefix}_{name}"]) == 0.0
         assert int(d[f"{prefix}_StaleAfterBars"]) == 0
-    assert (int(d["E1L_Magic"]), int(d["E1U_Magic"]), int(d["E2_Magic"])) == (270101, 270102, 270103)
+    magics = [int(d[f"{p}_Magic"]) for p in ("E1L", "E1U", "E2", "E3", "E5")]
+    assert magics == [270101, 270102, 270103, 270104, 270105]
 
 
 def test_the_engine_inputs_default_to_the_presets_the_parity_tests_run():
@@ -236,7 +238,7 @@ def test_a_bar_is_closed_by_the_quote_clock_and_every_pair_has_a_panel_row():
     assert "clock.NowServer()" not in bars and bars.count("clock.QuoteServer()") == 2
     types = code(MQL / "Include" / "Neke" / "Types.mqh")
     panel = code(MQL / "Include" / "Neke" / "Panel.mqh")
-    assert re.search(r"#define NK_MAX_PAIRS\s+8", types) and re.search(r"#define NK_PANEL_PAIRS\s+NK_MAX_PAIRS", panel)
+    assert re.search(r"#define NK_MAX_PAIRS\s+16", types) and re.search(r"#define NK_PANEL_PAIRS\s+NK_MAX_PAIRS", panel)
     assert "virtual void      OnClickButtonClose" in panel  # the dialog's X must not remove the EA
 
 
@@ -244,3 +246,25 @@ def test_a_timeout_after_a_send_is_an_unknown_result_and_is_not_retried():
     orders = code(MQL / "Include" / "Neke" / "Orders.mqh")
     send = orders[orders.index("bool sent = m_trade.OrderSend(req, res);") : orders.index("if(NkRetcodeSuccess(rc))")]
     assert "rc == TRADE_RETCODE_TIMEOUT || rc == TRADE_RETCODE_CONNECTION" in send and "out.unknown = true;" in send
+
+
+def test_crypto_other_than_btcusd_is_refused_at_start_and_before_every_order():
+    """Owner decision 2026-11-18 (PRD section 16 B28): BTCUSD is the one crypto pair the EA trades."""
+    symbols = code(MQL / "Include" / "Neke" / "Symbols.mqh")
+    refused = symbols[symbols.index("string NkCryptoRefused") :]
+    assert 'base == "BTCUSD"' in refused[: refused.index("}")]
+    ea = code(MQL / "Experts" / "Neke" / "NeketraderEA.mq5")
+    assert "NkCryptoRefused(bases[s])" in ea[ea.index("string BuildPairs(void)") :]
+    entry = code(MQL / "Include" / "Neke" / "Entry.mqh")
+    decide = entry[entry.index("static void       Decide") :]
+    assert decide.index("NkCryptoRefused(signal.base)") < decide.index("NkCheckEntry(")
+    risk = code(MQL / "Include" / "Neke" / "Risk.mqh")
+    assert "!spec.crypto && NkWeekendBlocked" in risk  # crypto trades on weekends, as in trading_bot
+
+
+def test_every_pair_runs_its_own_engine_instance():
+    trader = code(MQL / "Include" / "Neke" / "Trader.mqh")
+    assert "CNkEngine *engine = m_ctx.pairs[i].impl;" in trader
+    assert "m_ctx.engines[m_ctx.pairs[i].engine]" not in trader
+    ea = code(MQL / "Experts" / "Neke" / "NeketraderEA.mq5")
+    assert "NkMakePairEngine(engines[i].code, bases[s], builtin)" in ea

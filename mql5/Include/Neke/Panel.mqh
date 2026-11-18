@@ -206,9 +206,13 @@ public:
       ChartEvent(id, lparam, dparam, sparam);
      }
 
+   //--- more than 6 engine-symbol pairs are shown in two columns
+   int               PairColumns(void) const { return(m_pairs_shown > 6 ? 2 : 1); }
+   int               PairRows(void) const { return((m_pairs_shown + PairColumns() - 1) / PairColumns()); }
+
    int               PanelHeight(void) const
      {
-      int rows = 3 + m_pairs_shown + NK_PANEL_TRADES + NK_PANEL_APPROVALS + 2 + 1;
+      int rows = 3 + PairRows() + NK_PANEL_TRADES + NK_PANEL_APPROVALS + 2 + 1;
       return(rows * m_row + 2 * m_margin + S(12) + 34);
      }
 
@@ -252,15 +256,20 @@ public:
       if(!MakeLabel(m_account, "Account", left, top, inner))
          return(false);
       top += m_row + S(2);
-      //--- one row per engine-symbol pair
+      //--- one line per engine-symbol pair (two columns when there are many)
+      int col_w = inner / PairColumns();
       for(int i = 0; i < m_pairs_shown; i++)
         {
-         if(!MakeButton(m_pair_btn[i], "PairBtn" + IntegerToString(i), "ON", left, top, S(40)))
+         int col = i / PairRows();
+         int row = i % PairRows();
+         int x0 = left + col * col_w;
+         int y0 = top + row * m_row;
+         if(!MakeButton(m_pair_btn[i], "PairBtn" + IntegerToString(i), "ON", x0, y0, S(40)))
             return(false);
-         if(!MakeLabel(m_pair_lbl[i], "PairLbl" + IntegerToString(i), left + S(46), top, inner - S(46)))
+         if(!MakeLabel(m_pair_lbl[i], "PairLbl" + IntegerToString(i), x0 + S(46), y0, col_w - S(52)))
             return(false);
-         top += m_row;
         }
+      top += PairRows() * m_row;
       top += S(2);
       for(int i = 0; i < NK_PANEL_TRADES; i++)
         {
@@ -404,10 +413,11 @@ public:
             line += m_ctx.pairs[i].last_reason + " (" + TimeToString(m_ctx.pairs[i].last_reason_bar, TIME_MINUTES) + " UTC)";
          else
             line += "waiting for its next closed bar";
-         line = Cut(line, NK_PANEL_CHARS - 22) + StringFormat(" | today %d", m_ctx.PairTradesToday(i, now));
+         int chars = (PairColumns() == 2) ? NK_PANEL_CHARS / 2 - 6 : NK_PANEL_CHARS;
+         string tail = StringFormat(" | %d today", m_ctx.PairTradesToday(i, now));
          if(m_ctx.pairs[i].spread_paused)
-            line += " | SPREAD PAUSED";
-         m_pair_lbl[i].Text(line);
+            tail += " | SPREAD";
+         m_pair_lbl[i].Text(Cut(line, chars - StringLen(tail)) + tail);
         }
       //--- open EA trades
       int shown = 0;

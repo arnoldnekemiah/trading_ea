@@ -31,6 +31,7 @@ class Spec:
     vol_max: float = 200.0
     vol_step: float = 0.01
     max_spread_points: float = 0.0
+    crypto: bool = False
 
 
 @dataclass
@@ -49,6 +50,8 @@ class RiskConfig:
     weekend_rule: bool = True
     friday_cutoff_min: int = 20 * 60
     sunday_open_min: int = 22 * 60
+    crypto_block_over_rollover: bool = True
+    rollover_utc_min: int = 21 * 60
     news_enabled: bool = True
     news_minutes_before: int = 30
     news_minutes_after: int = 30
@@ -243,6 +246,13 @@ def entry_drift(side: int, signal_entry: float, sl: float, bid: float, ask: floa
     return ""
 
 
+def crosses_rollover(now_utc: int, until_utc: int, rollover_utc_min: int) -> bool:
+    nxt = now_utc - (now_utc % 86400) + rollover_utc_min * 60
+    if nxt <= now_utc:
+        nxt += 86400
+    return nxt <= until_utc
+
+
 def news_blackout(
     events: list[tuple[int, str]], base: str, now_utc: int, minutes_before: int, minutes_after: int
 ) -> str:
@@ -291,8 +301,11 @@ def check_entry(
         return BLOCK, f"max spread for {base} not set", 0.0, 0.0
     if spread > spec.max_spread_points:
         return BLOCK, f"spread {nk_num(spread, 1)} pts > max {nk_num(spec.max_spread_points, 1)}", 0.0, 0.0
-    if c.weekend_rule and ck.weekend_blocked(now_utc, c.friday_cutoff_min, c.sunday_open_min):
+    if c.weekend_rule and not spec.crypto and ck.weekend_blocked(now_utc, c.friday_cutoff_min, c.sunday_open_min):
         return BLOCK, "forex weekend rule", 0.0, 0.0
+    if (spec.crypto and c.crypto_block_over_rollover and expires > 0 and c.rollover_utc_min >= 0
+            and crosses_rollover(now_utc, expires, c.rollover_utc_min)):
+        return BLOCK, "crypto trade would be held over rollover (swap)", 0.0, 0.0
     if c.news_enabled and events is not None:
         event = news_blackout(events, base, now_utc, c.news_minutes_before, c.news_minutes_after)
         if event:

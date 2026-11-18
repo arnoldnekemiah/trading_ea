@@ -44,12 +44,12 @@ private:
      }
 
    //--- the ATR series of an engine's own timeframe, to read "as of" a moment (trailing stops)
-   bool              EngineAtr(const int engine, const string symbol, CBarCtx &x, double &atr[])
+   bool              EngineAtr(const CNkEngine *engine, const string symbol, CBarCtx &x, double &atr[])
      {
-      if(engine < 0 || engine >= m_ctx.engine_count)
+      if(engine == NULL)
          return(false);
-      int period = m_ctx.engines[engine].atr_period;
-      if(!NkLoadClosedBars(symbol, m_ctx.engines[engine].tf, MathMax(50, 20 * period), m_ctx.clock, x))
+      int period = engine.atr_period;
+      if(!NkLoadClosedBars(symbol, engine.tf, MathMax(50, 20 * period), m_ctx.clock, x))
          return(false);
       NkAtr(x, period, atr);
       return(x.n > period);
@@ -225,7 +225,7 @@ public:
       datetime quote_now = m_ctx.clock.QuoteServer();
       for(int i = 0; i < m_ctx.pair_count; i++)
         {
-         CNkEngine *engine = m_ctx.engines[m_ctx.pairs[i].engine];
+         CNkEngine *engine = m_ctx.pairs[i].impl;
          string symbol = m_ctx.pairs[i].spec.name;
          datetime last = NkLastClosedBar(symbol, engine.tf, quote_now);
          if(last == 0 || (last <= m_ctx.pairs[i].last_bar && !m_ctx.pairs[i].retry))
@@ -596,8 +596,9 @@ public:
       NkSpec spec;
       int digits = m_ctx.SpecFor(t, spec) ? spec.digits : 5;
       double fraction = 0.5;
-      if(t.engine >= 0 && t.engine < m_ctx.engine_count)
-         fraction = m_ctx.engines[t.engine].mgmt.partial_fraction;
+      CNkEngine *impl = m_ctx.ImplFor(t.engine, t.base);
+      if(impl != NULL)
+         fraction = impl.mgmt.partial_fraction;
       double price = NkRound(NkBlendedExit(t.partial_done, t.partial_price, fraction, raw_price), digits);
       double r = NormalizeDouble(NkRMultiple(t.side, t.entry, price, t.initial_sl), 3);
       NkClosed c;
@@ -630,9 +631,9 @@ public:
             continue;
          NkManagement mgmt;
          NkManagementOff(mgmt);
-         int engine = m_ctx.trades[i].engine;
-         if(engine >= 0 && engine < m_ctx.engine_count)
-            mgmt = m_ctx.engines[engine].mgmt;
+         CNkEngine *impl = m_ctx.ImplFor(m_ctx.trades[i].engine, m_ctx.trades[i].base);
+         if(impl != NULL)
+            mgmt = impl.mgmt;
          string label = "";
          double price = 0.0;
          datetime when = now;
@@ -649,7 +650,7 @@ public:
               {
                CBarCtx tfx;
                double atr[];
-               bool have_atr = (mgmt.trail_atr_mult > 0) && EngineAtr(engine, spec.name, tfx, atr);
+               bool have_atr = (mgmt.trail_atr_mult > 0) && EngineAtr(impl, spec.name, tfx, atr);
                for(int k = 0; k < m1.n && !closed; k++)
                  {
                   double spread = m1.spread[k] * spec.point;
@@ -967,7 +968,8 @@ public:
          int engine = m_ctx.trades[i].engine;
          if(engine < 0 || engine >= m_ctx.engine_count)
             continue;                              // its engine is switched off: SL, TP and the time exit remain
-         NkManagement mgmt = m_ctx.engines[engine].mgmt;
+         CNkEngine *impl = m_ctx.ImplFor(engine, m_ctx.trades[i].base);
+         NkManagement mgmt = impl.mgmt;
          if(!NkManagementEnabled(mgmt))
             continue;
          //--- partial take-profit, every second (EA-FR-32): once, while the position still has its full size
@@ -1020,7 +1022,7 @@ public:
               {
                CBarCtx tfx;
                double atr[];
-               bool have_atr = (mgmt.trail_atr_mult > 0) && EngineAtr(engine, spec.name, tfx, atr);
+               bool have_atr = (mgmt.trail_atr_mult > 0) && EngineAtr(impl, spec.name, tfx, atr);
                bool stale = false;
                //--- the manager works on the fill price and the position's own open time
                NkTrade view = m_ctx.trades[i];

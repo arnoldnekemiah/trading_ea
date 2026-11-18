@@ -21,7 +21,9 @@
 //--- one engine on one symbol (EA-FR-10)
 struct NkPair
   {
-   int               engine;
+   int               engine;          // the slot (magic number, name, label)
+   CNkEngine        *impl;            // the engine this pair runs: the slot's settings or the pair's own (owned)
+   bool              builtin;         // its settings are the pair's built-in ones
    string            base;
    NkSpec            spec;
    bool              switch_on;
@@ -129,6 +131,9 @@ public:
    //    from the inputs of now and reads the state file again.
    void              Reset(void)
      {
+      for(int i = 0; i < pair_count; i++)
+         if(CheckPointer(pairs[i].impl) == POINTER_DYNAMIC)
+            delete pairs[i].impl;
       for(int i = 0; i < engine_count; i++)
          if(CheckPointer(engines[i]) == POINTER_DYNAMIC)
             delete engines[i];
@@ -162,10 +167,13 @@ public:
       return(engine_count++);
      }
 
-   int               AddPair(const int engine, const string base, const NkSpec &spec)
+   //--- `impl`: the engine this pair runs; the context owns it from here
+   int               AddPair(const int engine, const string base, const NkSpec &spec, CNkEngine *impl, const bool builtin)
      {
       ArrayResize(pairs, pair_count + 1);
       pairs[pair_count].engine = engine;
+      pairs[pair_count].impl = impl;
+      pairs[pair_count].builtin = builtin;
       pairs[pair_count].base = base;
       pairs[pair_count].spec = spec;
       pairs[pair_count].switch_on = true;
@@ -186,6 +194,17 @@ public:
          if(pairs[i].engine == engine && pairs[i].base == base)
             return(i);
       return(-1);
+     }
+
+   //--- the engine a slot runs on a symbol: the pair's own, else the slot's (an open trade whose pair is gone)
+   CNkEngine        *ImplFor(const int engine, const string base) const
+     {
+      for(int i = 0; i < pair_count; i++)
+         if(pairs[i].engine == engine && pairs[i].base == base)
+            return(pairs[i].impl);
+      if(engine >= 0 && engine < engine_count)
+         return(engines[engine]);
+      return(NULL);
      }
 
    int               EngineByMagic(const long magic) const

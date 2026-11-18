@@ -33,9 +33,11 @@ struct NkRiskConfig
    double            max_open_risk_pct;          // 0 = off
    int               max_same_currency_direction; // 0 = off
    int               spread_breach_seconds;
-   bool              weekend_rule;
+   bool              weekend_rule;               // forex only: crypto trades every day
    int               friday_cutoff_min;          // minutes of the UTC day
    int               sunday_open_min;
+   bool              crypto_block_over_rollover; // no crypto entry whose time exit crosses the rollover (swap)
+   int               rollover_utc_min;           // the broker's rollover, minutes of the UTC day; -1 = unknown
    bool              news_enabled;
    int               news_minutes_before;
    int               news_minutes_after;
@@ -67,6 +69,8 @@ void NkRiskDefaults(NkRiskConfig &c)
    c.weekend_rule = true;
    c.friday_cutoff_min = 20 * 60;
    c.sunday_open_min = 22 * 60;
+   c.crypto_block_over_rollover = true;
+   c.rollover_utc_min = 21 * 60;
    c.news_enabled = true;
    c.news_minutes_before = 30;
    c.news_minutes_after = 30;
@@ -360,6 +364,15 @@ string NkExposureBlock(const string base, const int side, const NkAccountState &
    return("");
   }
 
+//--- does holding from `now` to `until` cross the next rollover (reference: bot/risk.py crosses_rollover)
+bool NkCrossesRollover(const datetime now_utc, const datetime until_utc, const int rollover_utc_min)
+  {
+   datetime next = now_utc - (now_utc % 86400) + rollover_utc_min * 60;
+   if(next <= now_utc)
+      next += 86400;
+   return(next <= until_utc);
+  }
+
 //--- price drift since the signal (Entry::Decide step 4; reference: entry_drift). "" when inside the cap.
 string NkEntryDrift(const NkSignal &signal, const NkSpec &spec, const NkTick &tick, const NkRiskConfig &c,
                     double &moved_points)
@@ -464,9 +477,15 @@ void NkCheckEntry(const NkSignal &signal, const NkSpec &spec, const NkTick &tick
       NkRiskRefuse(d, NK_BLOCK, StringFormat("spread %s pts > max %s", NkNum(spread, 1), NkNum(spec.max_spread_points, 1)));
       return;
      }
-   if(c.weekend_rule && NkWeekendBlocked(now_utc, c.friday_cutoff_min, c.sunday_open_min))
+   if(c.weekend_rule && !spec.crypto && NkWeekendBlocked(now_utc, c.friday_cutoff_min, c.sunday_open_min))
      {
       NkRiskRefuse(d, NK_BLOCK, "forex weekend rule");
+      return;
+     }
+   if(spec.crypto && c.crypto_block_over_rollover && signal.expires > 0 && c.rollover_utc_min >= 0
+      && NkCrossesRollover(now_utc, signal.expires, c.rollover_utc_min))
+     {
+      NkRiskRefuse(d, NK_BLOCK, "crypto trade would be held over rollover (swap)");
       return;
      }
    if(c.news_enabled && news != NULL)

@@ -4,7 +4,8 @@
 //| them. Shared by the EA and the DecisionDump script, so both      |
 //| always run the same settings.                                    |
 //|                                                                  |
-//| The defaults are the gold presets of the PRD (section 7.2).      |
+//| The defaults of E1 and E2 are the gold presets of the PRD (7.2); |
+//| other pairs run trading_bot's own settings (PairSettings.mqh).   |
 //| Every engine ships switched OFF and is labelled experimental:    |
 //| none has passed the validation gate (PRD 9.3, principle 8).      |
 //+------------------------------------------------------------------+
@@ -13,11 +14,14 @@
 
 #include "Engines\RangeBreakout.mqh"
 #include "Engines\Zones.mqh"
+#include "Engines\VolumeProfile.mqh"
+#include "PairSettings.mqh"
 
 //--- E1, London-open preset ------------------------------------------------
 input group "Engine E1: range breakout, London open (EXPERIMENTAL: has not passed the validation gate)"
 input bool            E1L_Enable            = false;            // E1L Enable: trade this engine (off until it passes the gate)
-input string          E1L_Symbols           = "XAUUSD";         // E1L Symbols: comma-separated, our names (XAUUSD)
+input string          E1L_Symbols           = "XAUUSD";         // E1L Symbols: comma-separated, our names (XAUUSD, EURUSD, ...)
+input ENUM_NK_PAIR_SETTINGS E1L_PairSettings = NK_PAIRS_BUILTIN;  // E1L PairSettings: EURUSD, GBPUSD, USDJPY use their own built-in settings
 input ENUM_TIMEFRAMES E1L_Timeframe         = PERIOD_M15;       // E1L Timeframe
 input ENUM_NK_TZ      E1L_Tz                = NK_TZ_LONDON;     // E1L Tz: the clock the times below are read on
 input string          E1L_RangeStart        = "00:00";          // E1L RangeStart: the range begins (HH:MM)
@@ -55,7 +59,8 @@ input double          E1L_MinStepR          = 0.0;              // E1L MinStepR:
 //--- E1, US-open preset ----------------------------------------------------
 input group "Engine E1: range breakout, US open (EXPERIMENTAL: has not passed the validation gate)"
 input bool            E1U_Enable            = false;            // E1U Enable: trade this engine (off until it passes the gate)
-input string          E1U_Symbols           = "XAUUSD";         // E1U Symbols
+input string          E1U_Symbols           = "XAUUSD";         // E1U Symbols (BTCUSD is the one crypto pair allowed)
+input ENUM_NK_PAIR_SETTINGS E1U_PairSettings = NK_PAIRS_BUILTIN;  // E1U PairSettings: BTCUSD uses its own built-in settings
 input ENUM_TIMEFRAMES E1U_Timeframe         = PERIOD_M5;        // E1U Timeframe
 input ENUM_NK_TZ      E1U_Tz                = NK_TZ_UTC;        // E1U Tz
 input string          E1U_RangeStart        = "13:30";          // E1U RangeStart
@@ -94,6 +99,7 @@ input double          E1U_MinStepR          = 0.0;              // E1U MinStepR 
 input group "Engine E2: order block (EXPERIMENTAL: has not passed the validation gate)"
 input bool            E2_Enable             = false;            // E2 Enable: trade this engine (off until it passes the gate)
 input string          E2_Symbols            = "XAUUSD";         // E2 Symbols
+input ENUM_NK_PAIR_SETTINGS E2_PairSettings  = NK_PAIRS_BUILTIN;  // E2 PairSettings: EURUSD, GBPUSD, USDJPY use their own built-in settings
 input ENUM_TIMEFRAMES E2_Timeframe          = PERIOD_M15;       // E2 Timeframe
 input int             E2_AtrPeriod          = 14;               // E2 AtrPeriod
 input double          E2_DisplacementAtr    = 1.5;              // E2 DisplacementAtr: impulse candle body in ATR
@@ -129,6 +135,90 @@ input double          E2_PartialFraction    = 0.5;              // E2 PartialFra
 input int             E2_StaleAfterBars     = 0;                // E2 StaleAfterBars (0 = off)
 input double          E2_StaleMinR          = 0.3;              // E2 StaleMinR
 input double          E2_MinStepR           = 0.0;              // E2 MinStepR (0 = any)
+
+//--- E3, supply/demand (the inputs are trading_bot's config defaults; XAUUSD, EURUSD, GBPUSD, USDJPY have
+//    their own built-in settings) ---------------------------------------------
+input group "Engine E3: supply/demand (EXPERIMENTAL: has not passed the validation gate)"
+input bool            E3_Enable             = false;            // E3 Enable: trade this engine (off until it passes the gate)
+input string          E3_Symbols            = "XAUUSD";         // E3 Symbols
+input ENUM_NK_PAIR_SETTINGS E3_PairSettings  = NK_PAIRS_BUILTIN;  // E3 PairSettings: XAUUSD, EURUSD, GBPUSD, USDJPY use their own
+input ENUM_TIMEFRAMES E3_Timeframe          = PERIOD_M15;       // E3 Timeframe
+input int             E3_AtrPeriod          = 14;               // E3 AtrPeriod
+input double          E3_DisplacementAtr    = 1.5;              // E3 DisplacementAtr: leg-out candle body in ATR
+input int             E3_BaseMaxCandles     = 3;                // E3 BaseMaxCandles: candles in the base
+input double          E3_BaseMaxRangeAtr    = 0.8;              // E3 BaseMaxRangeAtr: each base candle's range in ATR
+input int             E3_SwingLen           = 3;                // E3 SwingLen: half-width of a swing (structure target)
+input int             E3_MaxZoneAgeBars     = 96;               // E3 MaxZoneAgeBars
+input ENUM_NK_CONFIRM E3_Confirm            = NK_CONFIRM_TOUCH; // E3 Confirm
+input ENUM_NK_TZ      E3_SessionTz          = NK_TZ_UTC;        // E3 SessionTz
+input string          E3_SessionStart       = "07:00";          // E3 SessionStart (HH:MM)
+input string          E3_SessionEnd         = "17:00";          // E3 SessionEnd
+input ENUM_NK_TREND   E3_TrendFilter        = NK_TREND_EMA;     // E3 TrendFilter
+input int             E3_EmaPeriod          = 200;              // E3 EmaPeriod
+input ENUM_NK_HTF     E3_HtfTrend           = NK_HTF_NONE;      // E3 HtfTrend
+input double          E3_SlBufferAtr        = 0.2;              // E3 SlBufferAtr
+input double          E3_MinStopAtr         = 0.0;              // E3 MinStopAtr (0 = off)
+input double          E3_MaxStopAtr         = 0.0;              // E3 MaxStopAtr (0 = off)
+input double          E3_RR                 = 2.0;              // E3 RR
+input bool            E3_TargetStructure    = false;            // E3 TargetStructure
+input double          E3_MinTargetR         = 1.0;              // E3 MinTargetR
+input int             E3_MaxHoldMinutes     = 480;              // E3 MaxHoldMinutes
+input bool            E3_ExitBeforeRollover = true;             // E3 ExitBeforeRollover
+input string          E3_RolloverUtc        = "21:00";          // E3 RolloverUtc (HH:MM)
+input long            E3_Magic              = 270104;           // E3 Magic
+input double          E3_BreakevenAtR       = 0.0;              // E3 BreakevenAtR (0 = off)
+input double          E3_TrailAtrMult       = 0.0;              // E3 TrailAtrMult (0 = off)
+input double          E3_TrailAfterR        = 0.0;              // E3 TrailAfterR (0 = at once)
+input double          E3_PartialTpR         = 0.0;              // E3 PartialTpR (0 = off)
+input double          E3_PartialFraction    = 0.5;              // E3 PartialFraction
+input int             E3_StaleAfterBars     = 0;                // E3 StaleAfterBars (0 = off)
+input double          E3_StaleMinR          = 0.3;              // E3 StaleMinR
+input double          E3_MinStepR           = 0.0;              // E3 MinStepR (0 = any)
+
+//--- E5, volume profile (the inputs are trading_bot's config defaults; USDJPY runs the settings it ran live,
+//    XAUUSD, EURUSD, GBPUSD the lab's) ----------------------------------------
+input group "Engine E5: volume profile (EXPERIMENTAL: has not passed the validation gate)"
+input bool            E5_Enable             = false;            // E5 Enable: trade this engine (off until it passes the gate)
+input string          E5_Symbols            = "USDJPY";         // E5 Symbols
+input ENUM_NK_PAIR_SETTINGS E5_PairSettings  = NK_PAIRS_BUILTIN;  // E5 PairSettings: USDJPY, XAUUSD, EURUSD, GBPUSD use their own
+input ENUM_TIMEFRAMES E5_Timeframe          = PERIOD_M15;       // E5 Timeframe
+input int             E5_AtrPeriod          = 14;               // E5 AtrPeriod
+input ENUM_NK_TZ      E5_Tz                 = NK_TZ_UTC;        // E5 Tz: the clock of the profile window
+input string          E5_ProfileStart       = "00:00";          // E5 ProfileStart: the profile window (HH:MM)
+input string          E5_ProfileEnd         = "00:00";          // E5 ProfileEnd (equal to the start: the whole day)
+input double          E5_MinProfileFill     = 0.6;              // E5 MinProfileFill: skip windows with fewer bars
+input int             E5_Rows               = 400;              // E5 Rows: price rows of the profile
+input double          E5_ValueAreaPct       = 0.7;              // E5 ValueAreaPct
+input double          E5_HvnPct             = 0.5;              // E5 HvnPct: the POC zone's share of the POC row
+input string          E5_Setups             = "breakout,va_reversal,poc_bounce"; // E5 Setups: checked in this order
+input double          E5_WickFrac           = 0.4;              // E5 WickFrac: POC bounce rejection wick
+input double          E5_MinExcursionAtr    = 0.5;              // E5 MinExcursionAtr: value-area reversal
+input double          E5_MinTargetR         = 1.0;              // E5 MinTargetR: value-area reversal target
+input double          E5_BreakoutVolumeMult = 1.5;              // E5 BreakoutVolumeMult (0 = no volume test)
+input int             E5_VolumeLookback     = 20;               // E5 VolumeLookback
+input double          E5_RetestAtr          = 0.3;              // E5 RetestAtr
+input int             E5_MaxSetupBars       = 32;               // E5 MaxSetupBars
+input bool            E5_PocSequence        = false;            // E5 PocSequence: follow the last three POCs
+input ENUM_NK_HTF     E5_HtfTrend           = NK_HTF_NONE;      // E5 HtfTrend
+input ENUM_NK_TZ      E5_SessionTz          = NK_TZ_UTC;        // E5 SessionTz
+input string          E5_SessionStart       = "07:00";          // E5 SessionStart (HH:MM)
+input string          E5_SessionEnd         = "17:00";          // E5 SessionEnd
+input double          E5_RR                 = 2.0;              // E5 RR
+input double          E5_SlBufferAtr        = 0.2;              // E5 SlBufferAtr
+input double          E5_MinStopAtr         = 0.0;              // E5 MinStopAtr (0 = off)
+input double          E5_MaxStopAtr         = 0.0;              // E5 MaxStopAtr (0 = off)
+input int             E5_MaxHoldMinutes     = 480;              // E5 MaxHoldMinutes
+input bool            E5_ExitBeforeRollover = true;             // E5 ExitBeforeRollover
+input string          E5_RolloverUtc        = "21:00";          // E5 RolloverUtc (HH:MM)
+input long            E5_Magic              = 270105;           // E5 Magic
+input double          E5_BreakevenAtR       = 0.0;              // E5 BreakevenAtR (0 = off)
+input double          E5_TrailAtrMult       = 0.0;              // E5 TrailAtrMult (0 = off)
+input double          E5_TrailAfterR        = 0.0;              // E5 TrailAfterR (0 = at once)
+input double          E5_PartialTpR         = 0.0;              // E5 PartialTpR (0 = off)
+input double          E5_PartialFraction    = 0.5;              // E5 PartialFraction
+input int             E5_StaleAfterBars     = 0;                // E5 StaleAfterBars (0 = off)
+input double          E5_StaleMinR          = 0.3;              // E5 StaleMinR
+input double          E5_MinStepR           = 0.0;              // E5 MinStepR (0 = any)
 
 //+------------------------------------------------------------------+
 void NkSetManagement(NkManagement &m, const double breakeven_at_r, const double trail_atr_mult,
@@ -269,27 +359,167 @@ CNkOrderBlock *NkMakeE2(void)
    return(e);
   }
 
-//--- the engines the inputs describe. `only_enabled` = false gives all three (DecisionDump of a chosen engine).
+CNkSupplyDemand *NkMakeE3(void)
+  {
+   CNkSupplyDemand *e = new CNkSupplyDemand();
+   e.name = "supply_demand";
+   e.label = "E3 Supply/demand";
+   e.code = "E3";
+   e.magic = E3_Magic;
+   e.tf = E3_Timeframe;
+   e.atr_period = E3_AtrPeriod;
+   e.p.lookback_bars = 300;
+   e.p.max_zone_age_bars = E3_MaxZoneAgeBars;
+   e.p.displacement_atr = E3_DisplacementAtr;
+   e.p.base_max_candles = E3_BaseMaxCandles;
+   e.p.base_max_range_atr = E3_BaseMaxRangeAtr;
+   e.p.swing_len = E3_SwingLen;
+   e.p.confirm = E3_Confirm;
+   e.p.trend = E3_TrendFilter;
+   e.p.ema_period = E3_EmaPeriod;
+   e.p.htf = E3_HtfTrend;
+   e.p.session_tz = E3_SessionTz;
+   e.p.session_start = NkParseHHMM(E3_SessionStart);
+   e.p.session_end = NkParseHHMM(E3_SessionEnd);
+   e.p.vol_band = false;
+   e.p.rr = E3_RR;
+   e.p.target = E3_TargetStructure ? NK_TARGET_STRUCTURE : NK_TARGET_RR;
+   e.p.min_target_r = E3_MinTargetR;
+   e.p.sl_buffer_atr = E3_SlBufferAtr;
+   e.p.min_stop_atr = MathMax(0.0, E3_MinStopAtr);
+   e.p.max_stop_atr = MathMax(0.0, E3_MaxStopAtr);
+   e.p.max_hold_minutes = E3_MaxHoldMinutes;
+   e.p.exit_before_rollover = E3_ExitBeforeRollover;
+   e.p.rollover_utc = NkParseHHMM(E3_RolloverUtc);
+   NkSetManagement(e.mgmt, E3_BreakevenAtR, E3_TrailAtrMult, E3_TrailAfterR, E3_PartialTpR, E3_PartialFraction,
+                   E3_StaleAfterBars, E3_StaleMinR, E3_MinStepR);
+   return(e);
+  }
+
+CNkVolumeProfile *NkMakeE5(void)
+  {
+   CNkVolumeProfile *e = new CNkVolumeProfile();
+   e.name = "volume_profile";
+   e.label = "E5 Volume profile";
+   e.code = "E5";
+   e.magic = E5_Magic;
+   e.tf = E5_Timeframe;
+   e.atr_period = E5_AtrPeriod;
+   e.p.tz = E5_Tz;
+   e.p.profile_start = NkParseHHMM(E5_ProfileStart);
+   e.p.profile_end = NkParseHHMM(E5_ProfileEnd);
+   e.p.min_profile_fill = E5_MinProfileFill;
+   e.p.rows = E5_Rows;
+   e.p.value_area_pct = E5_ValueAreaPct;
+   e.p.hvn_pct = E5_HvnPct;
+   if(!e.SetSetups(E5_Setups))
+      e.p.setup_count = 0;                  // Validate() names the input
+   e.p.wick_frac = E5_WickFrac;
+   e.p.min_excursion_atr = E5_MinExcursionAtr;
+   e.p.min_target_r = E5_MinTargetR;
+   e.p.breakout_volume_mult = MathMax(0.0, E5_BreakoutVolumeMult);
+   e.p.volume_lookback = E5_VolumeLookback;
+   e.p.retest_atr = E5_RetestAtr;
+   e.p.max_setup_bars = E5_MaxSetupBars;
+   e.p.poc_sequence = E5_PocSequence;
+   e.p.htf = E5_HtfTrend;
+   e.p.session_tz = E5_SessionTz;
+   e.p.session_start = NkParseHHMM(E5_SessionStart);
+   e.p.session_end = NkParseHHMM(E5_SessionEnd);
+   e.p.rr = E5_RR;
+   e.p.sl_buffer_atr = E5_SlBufferAtr;
+   e.p.min_stop_atr = MathMax(0.0, E5_MinStopAtr);
+   e.p.max_stop_atr = MathMax(0.0, E5_MaxStopAtr);
+   e.p.max_hold_minutes = E5_MaxHoldMinutes;
+   e.p.exit_before_rollover = E5_ExitBeforeRollover;
+   e.p.rollover_utc = NkParseHHMM(E5_RolloverUtc);
+   NkSetManagement(e.mgmt, E5_BreakevenAtR, E5_TrailAtrMult, E5_TrailAfterR, E5_PartialTpR, E5_PartialFraction,
+                   E5_StaleAfterBars, E5_StaleMinR, E5_MinStepR);
+   return(e);
+  }
+
+//--- a fresh engine of a slot ("E1L", "E1U", "E2", "E3", "E5") from the inputs; NULL for an unknown slot
+CNkEngine *NkMakeSlot(const string code)
+  {
+   if(code == "E1L")
+      return(NkMakeE1L());
+   if(code == "E1U")
+      return(NkMakeE1U());
+   if(code == "E2")
+      return(NkMakeE2());
+   if(code == "E3")
+      return(NkMakeE3());
+   if(code == "E5")
+      return(NkMakeE5());
+   return(NULL);
+  }
+
+ENUM_NK_PAIR_SETTINGS NkPairSettingsMode(const string code)
+  {
+   if(code == "E1L")
+      return(E1L_PairSettings);
+   if(code == "E1U")
+      return(E1U_PairSettings);
+   if(code == "E2")
+      return(E2_PairSettings);
+   if(code == "E3")
+      return(E3_PairSettings);
+   return(E5_PairSettings);
+  }
+
+bool NkPairSettingsE1(CNkRangeBreakout *e, const string code, const string base)
+  {
+   return(code == "E1L" ? NkPairSettingsE1L(e, base) : NkPairSettingsE1U(e, base));
+  }
+
+//--- the engine one engine-symbol pair runs: the slot's inputs, then that pair's built-in settings when it has
+//    some and the slot's PairSettings input says Built-in. `builtin` tells which. The caller owns the object.
+CNkEngine *NkMakePairEngine(const string code, const string base, bool &builtin)
+  {
+   builtin = false;
+   CNkEngine *e = NkMakeSlot(code);
+   if(e == NULL || NkPairSettingsMode(code) != NK_PAIRS_BUILTIN)
+      return(e);
+   if(code == "E1L" || code == "E1U")
+      builtin = NkPairSettingsE1(dynamic_cast<CNkRangeBreakout *>(e), code, base);
+   else
+      if(code == "E2")
+         builtin = NkPairSettingsE2(dynamic_cast<CNkOrderBlock *>(e), base);
+      else
+         if(code == "E3")
+            builtin = NkPairSettingsE3(dynamic_cast<CNkSupplyDemand *>(e), base);
+         else
+            if(code == "E5")
+               builtin = NkPairSettingsE5(dynamic_cast<CNkVolumeProfile *>(e), base);
+   return(e);
+  }
+
+//--- the engines the inputs describe. `only_enabled` = false gives all of them (DecisionDump of a chosen engine).
 //    `symbols[k]` is the Symbols input of engines[k]. The caller owns the objects.
 int NkBuildEngines(const bool only_enabled, CNkEngine *&engines[], string &symbols[])
   {
+   string codes[5] = {"E1L", "E1U", "E2", "E3", "E5"};
+   bool enabled[5];
+   enabled[0] = E1L_Enable;
+   enabled[1] = E1U_Enable;
+   enabled[2] = E2_Enable;
+   enabled[3] = E3_Enable;
+   enabled[4] = E5_Enable;
+   string lists[5];
+   lists[0] = E1L_Symbols;
+   lists[1] = E1U_Symbols;
+   lists[2] = E2_Symbols;
+   lists[3] = E3_Symbols;
+   lists[4] = E5_Symbols;
    int n = 0;
-   ArrayResize(engines, 3);
-   ArrayResize(symbols, 3);
-   if(E1L_Enable || !only_enabled)
+   ArrayResize(engines, 5);
+   ArrayResize(symbols, 5);
+   for(int k = 0; k < 5; k++)
      {
-      engines[n] = NkMakeE1L();
-      symbols[n++] = E1L_Symbols;
-     }
-   if(E1U_Enable || !only_enabled)
-     {
-      engines[n] = NkMakeE1U();
-      symbols[n++] = E1U_Symbols;
-     }
-   if(E2_Enable || !only_enabled)
-     {
-      engines[n] = NkMakeE2();
-      symbols[n++] = E2_Symbols;
+      if(!enabled[k] && only_enabled)
+         continue;
+      engines[n] = NkMakeSlot(codes[k]);
+      symbols[n++] = lists[k];
      }
    ArrayResize(engines, n);
    ArrayResize(symbols, n);

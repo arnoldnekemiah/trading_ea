@@ -9,6 +9,27 @@
 
 #define NK_DAY_S_SYM 86400
 
+//--- a pair whose base is a crypto coin: BTCUSD, ETHUSD, ... (reference: bot/instruments.py is_crypto)
+bool NkIsCryptoBase(const string base)
+  {
+   string codes[] = {"BTC", "ETH", "LTC", "XRP", "BCH", "SOL", "ADA", "DOGE", "DOT", "BNB"};
+   string s = base;
+   StringToUpper(s);
+   for(int i = 0; i < ArraySize(codes); i++)
+      if(StringFind(s, codes[i]) == 0)
+         return(true);
+   return(false);
+  }
+
+//--- the one crypto pair the EA trades is BTCUSD (owner decision 2026-11-18, PRD section 16 B28); "" when the
+//    symbol may be traded, else why not
+string NkCryptoRefused(const string base)
+  {
+   if(!NkIsCryptoBase(base) || base == "BTCUSD")
+      return("");
+   return(base + ": the EA trades no crypto other than BTCUSD");
+  }
+
 //--- "XAUUSD=XAUUSDm, EURUSD=EURUSD.r" -> the broker name for `base`, "" when the list does not name it
 string NkMappedName(const string mapping, const string base)
   {
@@ -88,6 +109,7 @@ bool NkReadSpec(const string symbol, const string base, NkSpec &spec)
    spec.name = symbol;
    spec.base = base;
    spec.ok = false;
+   spec.crypto = NkIsCryptoBase(base);
    spec.max_spread_points = 0.0;
    spec.deviation_points = 10;
    if(StringLen(symbol) == 0 || !SymbolInfoInteger(symbol, SYMBOL_EXIST))
