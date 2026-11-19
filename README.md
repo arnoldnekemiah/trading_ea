@@ -50,6 +50,7 @@ This compiles the EA and writes `dist/NeketraderEA-<version>.zip`. Send that zip
 |---|---|
 | `NeketraderEA.ex5` | The EA, with the licence key and address compiled in. No source code is shipped |
 | `Presets/exness-standard.set` | Settings for Exness Standard accounts (symbol names, spread limits); every engine off |
+| `Presets/exness-low-balance.set` | The same for small balances from $10: the minimum lot up to 20% risk, loss limits 40% a day and 60% drawdown, more trades a day; every engine off |
 | `Install guide.html`, `Risk disclosure.html` | For the customer, from `docs/` |
 | `READ ME FIRST.txt` | The install steps in short, and the licence address to allow |
 | `SHA256SUMS.txt` | Checksums of the files |
@@ -70,7 +71,7 @@ The same steps on Windows and on a Mac. Start on a **demo account**: it needs no
 **Install the files**
 
 1. In MetaTrader 5 choose **File > Open Data Folder**.
-2. Copy `NeketraderEA.ex5` into `MQL5/Experts` and `exness-standard.set` into `MQL5/Presets`. Copy the files,
+2. Copy `NeketraderEA.ex5` into `MQL5/Experts` and the `.set` files into `MQL5/Presets`. Copy the files,
    not the package folder. (From this repository on your own Mac, `scripts/install_to_mt5.sh` copies them into
    `MQL5/Experts/Neke` and `MQL5/Presets/Neke`, with the test scripts.)
 3. In the **Navigator** (View > Navigator), right-click **Expert Advisors** and choose **Refresh**.
@@ -90,7 +91,8 @@ The same steps on Windows and on a Mac. Start on a **demo account**: it needs no
    A second copy on the same account refuses to start.
 8. Drag **NeketraderEA** from the Navigator onto the chart.
    - **Common** tab: tick **Allow Algo Trading**.
-   - **Inputs** tab: click **Load** and choose `exness-standard.set`. On a real account type the key into
+   - **Inputs** tab: click **Load** and choose `exness-standard.set` (or `exness-low-balance.set` for a small
+     balance; the install guide's section 6 says what it risks). On a real account type the key into
      **LicenceKey**. Leave **LicenceServerUrl** empty.
    - Click **OK**. The panel appears on the chart, in mode **Off**.
 
@@ -141,7 +143,7 @@ version picks up the old one's saved state and open trades.
    - `MQL5/Experts/NeketraderEA.ex5` (or the folder `MQL5/Experts/Neke` if it was installed with
      `scripts/install_to_mt5.sh`, which also used `MQL5/Scripts/Neke`, `MQL5/Presets/Neke`, `MQL5/Files/NekeTest`
      and `MQL5/Profiles/Tester/neke-tester-*.set`);
-   - `MQL5/Presets/exness-standard.set`;
+   - `MQL5/Presets/exness-standard.set` and `MQL5/Presets/exness-low-balance.set`;
    - `MQL5/Files/Neke` only if you no longer need the trade journals: it also holds the saved state and the stored
      licence answer.
 3. In the Navigator right-click **Expert Advisors** > **Refresh**.

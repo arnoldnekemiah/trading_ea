@@ -7,6 +7,7 @@ defaults (PRD 7.2 and 7.4) read from the input declarations, so a preset can nev
 broker's part (symbol names, spread caps) is added here. Every engine stays switched OFF until it passes the
 gate of PRD 9.3.
 
+VARIANTS are shipped presets too: a broker preset with other risk settings (PRD 16 B33), engines still off.
 The owner's own presets (PERSONAL, engines on) go to build/presets/ and never ship.
 """
 
@@ -102,19 +103,15 @@ NOT_IN_PRESETS = ("InpLicenceKey", "InpLicenceServerUrl")
 # to build/ (never committed, never shipped): a shipped preset keeps every engine off until it passes the gate.
 TESTER_ENGINES = {"e1u": "E1U_Enable", "e1l": "E1L_Enable", "e2": "E2_Enable"}
 
-# The owner's own presets (owner's choice of 2026-11-19: low balances from $10, as many trades as the engines find,
-# scalping included). Like the tester sets they are written to build/ only, never committed, never shipped: they
-# switch engines on, and none has passed the gate. Each is a broker preset with these values changed.
-PERSONAL = {
+ENGINES = ("E1L", "E1U", "E2", "E3", "E5")
+
+# Shipped variants of a broker preset (PRD 16 B33): other risk and count settings, every engine still OFF (a shipped
+# preset never switches one on; the packager refuses it too). The customer switches on the engines they choose.
+VARIANTS = {
+    # owner's choice of 2026-11-19: low balances from $10, as many trades as the engines find, scalping included
     "exness-low-balance": (
         "exness-standard",
         {
-            # every engine on its shipped symbol list; E1U on XAUUSD is trading_bot's gold scalper
-            "E1L_Enable": "true",
-            "E1U_Enable": "true",
-            "E2_Enable": "true",
-            "E3_Enable": "true",
-            "E5_Enable": "true",
             # how often: each engine counts its own trades per pair (trading_bot's more_trades profile, 2026-11-13)
             "InpMaxTradesPerSymbolPerDay": "5",
             "InpTradesPerDayScope": str(ENUMS["NK_SCOPE_ENGINE_PAIR"]),
@@ -132,29 +129,57 @@ PERSONAL = {
     ),
 }
 
+# what each shipped preset is for (the package's READ ME FIRST.txt)
+PURPOSE = {
+    "exness-standard": "Exness Standard accounts",
+    "exness-low-balance": "Exness Standard, small balances from 10 USD: larger risks, read the install guide first",
+}
 
-def personal_inputs(name: str) -> dict:
-    broker, changes = PERSONAL[name]
-    inputs = {k: v for k, v in default_inputs().items() if k not in NOT_IN_PRESETS}
-    inputs.update(BROKERS[broker])
+# The owner's own presets: a shipped preset with engines switched on. Like the tester sets they are written to
+# build/ only, never committed, never shipped: none of the engines has passed the gate.
+PERSONAL = {
+    # the low-balance preset with every engine on its shipped symbol list (E1U on XAUUSD is trading_bot's gold
+    # scalper): what the owner runs on the demo since 2026-11-19
+    "exness-low-balance": ("exness-low-balance", {f"{e}_Enable": "true" for e in ENGINES}),
+}
+
+
+def changed(name: str, inputs: dict, changes: dict) -> dict:
     unknown = sorted(set(changes) - set(inputs))
     if unknown:
         raise KeyError(f"{name}: not an input of the EA: {', '.join(unknown)}")
-    inputs.update(changes)
-    return inputs
+    return {**inputs, **changes}
+
+
+def shipped_inputs(name: str) -> dict:
+    """A shipped preset: a broker's, or a variant of one. It never switches an engine on."""
+    if name in BROKERS:
+        inputs = {k: v for k, v in default_inputs().items() if k not in NOT_IN_PRESETS}
+        return changed(name, inputs, BROKERS[name])
+    broker, changes = VARIANTS[name]
+    on = sorted(k for k, v in changes.items() if k.endswith("_Enable") and str(v).lower() == "true")
+    if on:
+        raise ValueError(f"{name}: a shipped preset keeps every engine off, not {', '.join(on)}")
+    return changed(name, shipped_inputs(broker), changes)
+
+
+def personal_inputs(name: str) -> dict:
+    base, changes = PERSONAL[name]
+    return changed(name, shipped_inputs(base), changes)
 
 
 def main() -> int:
-    for broker, extra in BROKERS.items():
-        inputs = {k: v for k, v in default_inputs().items() if k not in NOT_IN_PRESETS}
-        inputs.update(extra)
-        target = ROOT / "mql5" / "Presets" / "Neke" / f"{broker}.set"
+    for name in [*BROKERS, *VARIANTS]:
+        inputs = shipped_inputs(name)
+        target = ROOT / "mql5" / "Presets" / "Neke" / f"{name}.set"
         write_set_file(target, inputs)
         print(f"{target.relative_to(ROOT)}: {len(inputs)} inputs")
+        if name not in BROKERS:
+            continue
         for short, enable in TESTER_ENGINES.items():
             tester = dict(inputs)
             tester[enable] = "true"
-            target = ROOT / "build" / "tester-sets" / f"neke-tester-{short}-{broker}.set"
+            target = ROOT / "build" / "tester-sets" / f"neke-tester-{short}-{name}.set"
             write_set_file(target, tester)
             print(f"{target.relative_to(ROOT)}: {enable} on (Strategy Tester only)")
     for name in PERSONAL:

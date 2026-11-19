@@ -40,6 +40,17 @@ def test_a_preset_that_switches_an_engine_on_is_refused(tmp_path):
     pk.check_presets([preset])
 
 
+def test_a_preset_that_carries_a_licence_key_is_refused(tmp_path):
+    """MetaTrader's Save writes the key into the .set file; such a file must never be packaged."""
+    preset = tmp_path / "saved-in-metatrader.set"
+    write_set_file(preset, {"E1U_Enable": "false", "InpLicenceKey": "NK-AAAA-BBBB-CCCC-DDDD"})
+    with pytest.raises(pk.PackageError, match="InpLicenceKey"):
+        pk.check_presets([preset])
+    write_set_file(preset, {"E1U_Enable": "false", "InpLicenceKey": ""})  # even an empty one would wipe the key
+    with pytest.raises(pk.PackageError, match="InpLicenceKey"):
+        pk.check_presets([preset])
+
+
 def test_the_shipped_presets_pass():
     pk.check_presets(sorted(pk.PRESETS.glob("*.set")))
 

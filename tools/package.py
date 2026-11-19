@@ -11,7 +11,8 @@ the install guide and the risk disclosure (as HTML when pandoc is installed, as 
 It refuses to build when:
   - LicenceKey.mqh is the placeholder, or its address is not https (tools/licence/gen_mqh.py makes it);
   - the compiled EA is older than any of its sources;
-  - a shipped preset switches an engine on (no preset ships switched on unless it passed the gate, CLAUDE.md).
+  - a shipped preset switches an engine on (no preset ships switched on unless it passed the gate, CLAUDE.md), or
+    carries a licence key line (a preset saved from MetaTrader holds the owner's key).
 It warns, and still builds, when a customer document still has TODO notes, placeholders or missing screenshots.
 """
 
@@ -28,6 +29,8 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from tools.presets import NOT_IN_PRESETS
+from tools.presets import PURPOSE as PRESET_PURPOSE
 from tools.tester.run import read_set
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,6 +118,10 @@ def check_presets(presets: list[Path]) -> None:
         on = sorted(k for k, v in values.items() if k.endswith("_Enable") and v.strip().lower() == "true")
         if on:
             raise PackageError(f"{preset.name} switches {', '.join(on)} on: a shipped preset keeps every engine off")
+        # a preset saved from MetaTrader holds the owner's licence key: it must never reach a customer
+        licence_lines = sorted(set(values) & set(NOT_IN_PRESETS))
+        if licence_lines:
+            raise PackageError(f"{preset.name} carries {', '.join(licence_lines)}: a shipped preset holds no licence")
 
 
 def unfinished(text: str) -> list[str]:
@@ -163,6 +170,8 @@ def write_document(text: str, target_stem: Path, title: str) -> Path:
 
 
 def read_me(ver: str, lic: Licence, presets: list[str], docs: list[str]) -> str:
+    names = ["NeketraderEA.ex5", *["Presets/" + p for p in presets], *docs, "SHA256SUMS.txt"]
+    w = max(30, max(len(n) for n in names) + 2)
     lines = [
         f"Neketrader EA {ver} for MetaTrader 5",
         "",
@@ -170,10 +179,13 @@ def read_me(ver: str, lic: Licence, presets: list[str], docs: list[str]) -> str:
         "experimental and arrive switched off. Read the risk disclosure first, and start on a demo account.",
         "",
         "In this folder",
-        f"  {'NeketraderEA.ex5':<30}the Expert Advisor",
-        *[f"  {'Presets/' + p:<30}settings for that broker and account type" for p in presets],
-        *[f"  {d:<30}{DOC_PURPOSE.get(Path(d).stem, '')}" for d in docs],
-        f"  {'SHA256SUMS.txt':<30}checksums of these files",
+        f"  {'NeketraderEA.ex5':<{w}}the Expert Advisor",
+        *[
+            f"  {'Presets/' + p:<{w}}{PRESET_PURPOSE.get(Path(p).stem, 'settings for that broker and account type')}"
+            for p in presets
+        ],
+        *[f"  {d:<{w}}{DOC_PURPOSE.get(Path(d).stem, '')}" for d in docs],
+        f"  {'SHA256SUMS.txt':<{w}}checksums of these files",
         "",
         "Install (the install guide has every step, and what to do when something is wrong)",
         "  1. MetaTrader 5: File > Open Data Folder. Copy NeketraderEA.ex5 into MQL5/Experts and the .set file into",
@@ -182,8 +194,8 @@ def read_me(ver: str, lic: Licence, presets: list[str], docs: list[str]) -> str:
         "  3. Tools > Options > Expert Advisors: tick 'Allow algorithmic trading'.",
         "     Real accounts: also tick 'Allow WebRequest for listed URL' and add exactly",
         f"     {lic.url}",
-        "  4. Drag NeketraderEA onto ONE chart. Common tab: tick 'Allow Algo Trading'. Inputs tab: Load the preset;",
-        "     real accounts type the licence key into LicenceKey. OK.",
+        "  4. Drag NeketraderEA onto ONE chart. Common tab: tick 'Allow Algo Trading'. Inputs tab: Load the preset",
+        "     for your account (see the list above); real accounts type the licence key into LicenceKey. OK.",
         "  5. The panel appears in Off. Choose Watch to see what it would do without trading.",
         "",
         "A demo account needs no licence key. On a real account without a valid key the EA runs in Watch only.",

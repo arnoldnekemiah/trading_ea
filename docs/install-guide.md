@@ -12,7 +12,8 @@ For MetaTrader 5 on Windows and on a Mac. You do not need to be a programmer. Al
 
 - MetaTrader 5 for Windows or for Mac, logged in to your broker account.
 - A **hedging** account (most MT5 accounts, including Exness, are). The EA refuses to start on a netting account.
-- The files you received: `NeketraderEA.ex5` and a preset for your broker, for example `exness-standard.set`.
+- The files you received: `NeketraderEA.ex5` and the presets for your broker, for example `exness-standard.set`
+  (and `exness-low-balance.set` for a small balance, section 6).
 - For a real account: your licence key (it looks like `NK-XXXX-XXXX-XXXX-XXXX`). A demo account needs none.
 
 The EA runs only while MetaTrader 5 is open on a computer. The MetaTrader phone app cannot run it.
@@ -43,8 +44,9 @@ On a Mac the steps are the same: File -> Open Data Folder opens the folder in Fi
 1. Open any one chart (the symbol and timeframe do not matter: one EA trades all its symbols from one chart).
 2. Drag **NeketraderEA** from the Navigator onto the chart. A window with settings opens.
 3. On the **Common** tab tick **Allow Algo Trading**.
-4. On the **Inputs** tab click **Load** and choose your preset (`exness-standard.set`). The preset sets your
-   broker's symbol names and the largest spread the EA accepts.
+4. On the **Inputs** tab click **Load** and choose your preset (`exness-standard.set`; for a small balance
+   `exness-low-balance.set`, but read section 6 first). The preset sets your broker's symbol names and the largest
+   spread the EA accepts. No preset switches an engine on.
 5. Real accounts: type your licence key into **LicenceKey**. Leave **LicenceServerUrl** empty: the address is
    built into the EA.
 6. Click **OK**. A panel appears on the chart. *[screenshot]*
@@ -140,6 +142,25 @@ minute and switched the EA Off (it stays Off until you switch it on again), even
 its target. With the default
 limits such an account cannot trade; raising the limits to fit the smallest lot means accepting losses of 10% or
 more per trade.
+
+### The low-balance preset
+
+`exness-low-balance.set` is `exness-standard.set` with the limits raised so that a balance from 10 USD can trade:
+
+| Setting | exness-standard | exness-low-balance |
+|---|---|---|
+| MinLotMaxRiskPct | 0 (off) | 20: the smallest lot while it risks at most 20% of equity |
+| MaxDailyLossPct | 2 | 40 |
+| MaxDrawdownPct | 10 | 60 |
+| MaxTradesPerSymbolPerDay | 1, shared by the engines | 5 for each engine (TradesPerDayScope: engine and pair) |
+| MaxOpenTradesPerSymbol / MaxOpenTradesTotal | 1 / 4 | 2 / 8 |
+| News pause | 30 minutes before and after | 15 minutes before and after |
+
+What this means in money: one losing trade can cost up to a fifth of the account, and the EA switches itself Off
+only after the day's losses reach 40%. Several trades can be open at once, and they can all lose together: on a
+95 USD demo account, four trades open at the same time risked 43% of the account. Gold's smallest lot usually
+risks more than the whole of a 10 USD account (12 to 17 USD at its stop), so the EA refuses gold trades there. Use this preset only with money you can
+afford to lose entirely. Like every preset, it switches no engine on.
 
 ## 7. Notifications on your phone
 

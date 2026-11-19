@@ -11,11 +11,12 @@ and the Strategy Tester scenarios (see `docs/verification.md`).
 
 Added 2026-11-19:
 
-- The owner's own preset `exness-low-balance` (`python -m tools.presets` writes it to `build/presets/`; never
-  committed, never shipped). Owner's choice: low balances from $10, as many trades as the engines find, scalping
-  included. Every engine on its shipped symbols; each engine counts its own trades, 5 a day per pair, 2 open per
+- A second shipped preset, `exness-low-balance.set` (PRD 16 B33; owner's choice: low balances from $10, as many
+  trades as the engines find, scalping included): each engine counts its own trades, 5 a day per pair, 2 open per
   pair, 8 in total; the minimum lot while it risks at most 20%; loss limits 40% a day and 60% drawdown; news pause
-  15/15 minutes. No change to the EA; the shipped presets and defaults are unchanged.
+  15/15 minutes. Every engine off, as in every shipped preset; the install guide (section 6) states the risk.
+  The owner's own copy with every engine on is written to `build/presets/` (never committed, never shipped). The
+  package's READ ME FIRST.txt says what each preset is for. No change to the EA or its defaults.
 
 Fixed 2026-11-19:
 
