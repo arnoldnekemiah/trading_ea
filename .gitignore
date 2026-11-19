@@ -19,3 +19,5 @@ out/
 
 # generated test fixtures for MetaTrader (python -m tools.fixtures mql5)
 mql5/Files/NekeTest/
+# customer packages (python -m tools.package)
+dist/

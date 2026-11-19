@@ -17,6 +17,8 @@ the broker (CLAUDE.md): the Strategy Tester trades a simulated account on the br
 | Parity on the broker's own bars (DecisionDump + `tools.parity.compare`), 2025-06 to 2026-11 | 18 of 18 identical |
 | Strategy Tester scenarios (`python -m tools.tester.e2e`, out/e2e/summary.md) | 19 of 19 pass; see "Strategy Tester" below |
 | Licence check over WebRequest inside MetaTrader (`python -m tools.licence.mt5_e2e`) | not run: needs the owner step below |
+| The live licence server `https://trader.ikondesoft.com` against the EA's compiled key (`LicenceKey.mqh`) | `/health` ok; a check with an unknown key answered `unknown_key`, and its signature verifies with the key compiled into the EA (EA's verifier mirror); a changed answer is refused |
+| Customer package (`python -m tools.package`, `dist/NeketraderEA-0.9.0.zip`) | built; checksums verify; the packaged `.ex5` is the one the Strategy Tester ran |
 
 The table "First runs" further down is the owner's own first session; the sections after it describe how the
 logic was checked before MetaTrader was available.
@@ -110,7 +112,7 @@ close that gap for the pure code. Nothing closes it yet for orders, positions, f
 | Check | Result |
 |---|---|
 | `scripts/compile.sh`: both EA builds and all 9 scripts (and the generated `Test_LicenceLive`) | 0 errors, 0 warnings |
-| `pytest` (tools, mirror, MQL5 results read back from the lab terminal) | 377 passed, 4 skipped (the 4 volume-profile cases: E5 has no Python mirror and is checked in MetaTrader) |
+| `pytest` (tools, mirror, MQL5 results read back from the lab terminal) | 383 passed, 4 skipped (the 4 volume-profile cases: E5 has no Python mirror and is checked in MetaTrader) |
 | `ruff check .` | clean |
 | `licence-server/` (the local stand-in): `pytest`, `ruff` | 95 passed; clean |
 | `../neketrader-licence` (the Next.js + Firebase licence site): `vitest` with the Firestore and Auth emulators, ESLint, `tsc`, `next build` | 273 passed; clean; clean; builds |
@@ -138,8 +140,13 @@ standard-library sources where it relied on them. It found real defects; all of 
 Also found by the author on re-reading: after the first start, changed inputs were ignored (MetaTrader keeps an
 EA's globals across an input change). Fixed: every start rebuilds from the inputs and the state file.
 
-Two things the reviewer raised stay open, for the first sessions in a terminal:
-- whether MetaTrader cuts a panel line longer than 63 characters (lines run to 92);
+Two things the reviewer raised were left for the first sessions in a terminal:
+- whether MetaTrader cuts a panel line longer than 63 characters (lines ran to 92). **Answered 2026-11-19: it
+  does**, without a sign (the owner's demo, 15 engine-symbol pairs: the equity line stopped at
+  "Drawdown 0.00% (", exactly 63 characters). Fixed: every panel line is cut to 63 with "..." or made to fit (the
+  equity line in two labels, the engine's code instead of its name, a wider panel with two columns, shorter click
+  messages); `test_panel_lines_fit_a_chart_label` keeps the fixed messages within 63. Compiled; the new layout
+  has not yet been seen on a chart;
 - on a live terminal the conversion of old bars to UTC uses today's server offset, so `DecisionDump` on a broker
   whose server changes its clock is an hour off in the other season (use the script's `ServerDst` input there);
   no effect on a UTC+0 server such as Exness.

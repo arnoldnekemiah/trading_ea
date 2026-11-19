@@ -268,3 +268,20 @@ def test_every_pair_runs_its_own_engine_instance():
     assert "m_ctx.engines[m_ctx.pairs[i].engine]" not in trader
     ea = code(MQL / "Experts" / "Neke" / "NeketraderEA.mq5")
     assert "NkMakePairEngine(engines[i].code, bases[s], builtin)" in ea
+
+
+def test_panel_lines_fit_a_chart_label():
+    """MetaTrader draws at most 63 characters of a chart label and drops the rest without a sign (seen on the owner's
+    terminal, 2026-11-19). The panel cuts every line to NK_PANEL_CHARS; its fixed messages must fit whole."""
+    panel = (MQL / "Include" / "Neke" / "Panel.mqh").read_text()
+    limit = 63
+    defines = dict(re.findall(r"#define\s+(NK_PANEL_CHARS\w*)\s+(\d+)", panel))
+    assert int(defines["NK_PANEL_CHARS"]) == limit
+    assert int(defines["NK_PANEL_CHARS_HALF"]) <= limit
+    messages = re.findall(r'Say\("([^"]*)"\)', panel)
+    assert messages, "no fixed panel message found"
+    for message in messages:
+        assert len(message) <= limit, message
+    longest_mode = "Mode: Approve"
+    for added in re.findall(r'status \+= "([^"]*)"', panel):
+        assert len(longest_mode + added) <= limit, added

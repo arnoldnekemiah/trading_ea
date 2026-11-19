@@ -1,95 +1,150 @@
 # Neketrader EA
 
-A standalone Expert Advisor for MetaTrader 5: the trading bot rebuilt to run inside the customer's own terminal.
-"Neketrader EA" is a working name. The spec and workplan are `docs/PRD.md`; the rules every coding session
-follows are `CLAUDE.md`.
+An Expert Advisor for MetaTrader 5. Licence server: `https://trader.ikondesoft.com` (keys are issued at
+`https://trader.ikondesoft.com/admin`).
 
-**Status, 2026-11-18 (version 0.9.0):** built, and tested inside MetaTrader in a lab terminal: the MQL5 test
-suites (22,332 checks), bar-by-bar parity with the old bot on recorded and broker bars (18 of 18), and 19 Strategy
-Tester scenarios (all pass). **Not ready for sale:** no trading engine has passed the validation gate, the licence
-server is not deployed, and the demo-chart, live-licence and legal steps are open. `docs/verification.md` says
-exactly what was verified, what was not, and the owner steps that remain.
+## 1. Compile
 
-## What is here
+You need MetaTrader 5 installed on this computer (on a Mac, the `MetaTrader 5.app` from metatrader5.com) and
+Python 3.11 for the packaging tool.
 
-| Path | What |
-|---|---|
-| `mql5/Experts/Neke/NeketraderEA.mq5` | The EA (direct-sale build). `NeketraderEA_Market.mq5` is the MQL5 Market build |
-| `mql5/Include/Neke/` | The modules of PRD 6.3, plus `Context`, `Trader`, `Dump`, `EngineInputs`, `LicenceKey` |
-| `mql5/Scripts/Neke/` | `Test_All` and the single test suites, `DecisionDump`, `ExportBars` |
-| `mql5/Presets/Neke/` | Preset per broker and account type (Exness Standard) |
-| `tools/` | Python 3.11 tooling: `mirror/`, `parity/`, `tester/`, `reports/`, `licence/`, `fixtures.py`, `presets.py` |
-| `tests/` | `pytest`; `fixtures/` holds recorded bars and the reference's expected values |
-| `licence-server/` | FastAPI licence server: the local stand-in for tests. Production: `../neketrader-licence` (Next.js + Firebase) |
-| `site/` | Static website: product page, install guide, risk disclosure, purchase |
-| `docs/` | PRD, install guide, risk disclosure, licence protocol, validation, verification, changelog |
-| `scripts/` | `compile.sh` / `compile.ps1`, `install_to_mt5.sh`, `collect_mt5_output.sh`, `lab_terminal.sh` |
-
-## Build and test
+**Once, after cloning:**
 
 ```sh
 python3.11 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/pytest                 # 381 tests, about 4 minutes: the slow ones run the engines over the whole recorded history
-.venv/bin/ruff check .
-scripts/compile.sh               # MetaEditor from the command line; any warning fails the build
 ```
 
-`scripts/compile.sh` uses the MetaEditor of the MetaTrader 5 installed on this Mac, through the Wine bundled in
-`MetaTrader 5.app`. It mirrors the sources and the standard library into `build/MQL5/` and compiles there, so it
-writes nothing into the MetaTrader installation and works while MetaTrader is open. The `.ex5` files land in
-`build/ex5/`. On Windows use `scripts/compile.ps1`.
-
-Tests marked `reference` import the old Python bot from `~/Documents/projects/trading_bot` (set
-`NEKE_REFERENCE_REPO` to move it) and are skipped where it is absent; CI then relies on the recorded fixtures.
-
-## Testing inside MetaTrader (the lab terminal)
-
-`scripts/lab_terminal.sh` keeps a separate, portable MetaTrader 5 under `build/lab/` that uses your saved demo
-login, with algorithmic trading switched off on charts. It runs the MQL5 tests, DecisionDump and the Strategy
-Tester without touching your own MetaTrader or its charts:
+**The licence key and address.** The EA trusts only answers signed by the licence server, so the server's public
+key and address are compiled into it. `mql5/Include/Neke/LicenceKey.mqh` already holds them for
+`https://trader.ikondesoft.com`. Make it again only if the server gets a new key pair:
 
 ```sh
-scripts/compile.sh && scripts/lab_terminal.sh setup
-scripts/lab_terminal.sh script Test_All             # every MQL5 suite, parity on recorded bars included
-.venv/bin/python -m tools.tester.e2e                 # the Strategy Tester scenarios (out/e2e/summary.md)
-.venv/bin/python -m tools.licence.mt5_e2e            # the licence check over WebRequest (one owner step first)
-scripts/lab_terminal.sh remove                       # deletes the lab, including the copied login
+.venv/bin/python -m tools.licence.gen_mqh public.pem --url https://trader.ikondesoft.com
 ```
 
-## How the port is checked
+`public.pem` is the server's public key (`secrets/public.pem` in the licence server project). Never put the
+private key here: the tool refuses it.
 
-The logic is checked in three layers:
+**Compile:**
 
-1. **A Python mirror** (`tools/mirror/`, `tools/licence/rsa_ref.py`) repeats the pure MQL5 code statement for
-   statement: clocks, indicators, the engines E1 to E3, sizing and the checks before an order, the loss-limit
-   arithmetic, stop management, the licence signature check. `pytest` runs the mirror against the reference bot
-   and against Python's `zoneinfo` and `cryptography`. A change to one of those `.mqh` files is made in its mirror
-   in the same commit. The volume-profile engine (E5) has no mirror.
-2. **MQL5 test scripts** (`mql5/Scripts/Neke/Test_*.mq5`) run the same cases, with the same expected values, on
-   the real MQL5 code inside a terminal, and compare every engine (E5 included) with the reference bar by bar on
-   recorded bars; `DecisionDump` + `tools.parity.compare` do the same on the broker's own bars.
-3. **The Strategy Tester** (`tools.tester.e2e`) runs the whole EA, orders, positions, management, loss limits,
-   restarts and modes, on the broker's history, and audits every order and trade it produced.
+```sh
+scripts/compile.sh                                      # the EA and every test script
+scripts/compile.sh mql5/Experts/Neke/NeketraderEA.mq5   # the EA only
+```
 
-All three have run in the lab terminal; `docs/verification.md` has the results. What none of them covers: the
-panel's clicks, a live chart on a broker account, and the licence check against the real server.
+It uses MetaTrader's own compiler (MetaEditor) without touching your MetaTrader installation, and it works while
+MetaTrader is open. The result is `build/ex5/NeketraderEA.ex5`. Any compiler warning fails the build. On Windows
+use `scripts\compile.ps1`.
 
-## Owner steps to finish verification
+The version shown on the EA's panel is `NK_VERSION` in `mql5/Include/Neke/Types.mqh`.
 
-Nothing in this list places an order unless it says so. The full list, in order, is in `docs/verification.md`.
+**Package it for customers:**
 
-1. The licence check over WebRequest: allow `http://127.0.0.1:18765` once in the lab terminal
-   (`scripts/lab_terminal.sh open`, Tools > Options > Expert Advisors), close it, then
-   `.venv/bin/python -m tools.licence.mt5_e2e`.
-2. The demo-chart checks of Phases 4 and 7 (these do place demo orders).
-3. The walk-forward and the gate tables (`docs/validation.md`), then the 8-week demo forward test.
+```sh
+.venv/bin/python -m tools.package
+```
 
-## Rules of this repo
+This compiles the EA and writes `dist/NeketraderEA-<version>.zip`. Send that zip to your customers. It holds:
 
-`CLAUDE.md` is binding. In short: Claude never attaches the EA to a chart, switches a mode or runs anything that
-places an order; every order carries SL and TP; size comes only from `Risk.mqh`; every entry goes through
-`Entry::Decide`; the EA touches only positions with its own magic numbers; first attach starts in Off; no DLLs;
-no network call except the licence check; no preset ships switched on unless it passed the gate.
-`tests/test_repo_rules.py` checks most of these on the sources.
+| File | What |
+|---|---|
+| `NeketraderEA.ex5` | The EA, with the licence key and address compiled in. No source code is shipped |
+| `Presets/exness-standard.set` | Settings for Exness Standard accounts (symbol names, spread limits); every engine off |
+| `Install guide.html`, `Risk disclosure.html` | For the customer, from `docs/` |
+| `READ ME FIRST.txt` | The install steps in short, and the licence address to allow |
+| `SHA256SUMS.txt` | Checksums of the files |
 
-Commits are made only when the owner asks. Cite `EA-FR` numbers in commit messages.
+The tool refuses to package when the EA has no licence key, when the address is not `https`, when the compiled
+EA is older than its sources, or when a preset switches an engine on. It lists any TODO notes or missing
+screenshots left in the customer documents; those ship as they are written.
+
+**Issuing a licence.** Sign in at `https://trader.ikondesoft.com/admin`, issue a key (it looks like
+`NK-XXXX-XXXX-XXXX-XXXX`) with an expiry date and the number of trading accounts it may run on, and send it to the
+customer. The first account that checks in with the key is bound to it. To move a key to another account, remove
+that activation in the admin page.
+
+## 2. Use it in MetaTrader 5
+
+The same steps on Windows and on a Mac. Start on a **demo account**: it needs no licence key.
+
+**Install the files**
+
+1. In MetaTrader 5 choose **File > Open Data Folder**.
+2. Copy `NeketraderEA.ex5` into `MQL5/Experts` and `exness-standard.set` into `MQL5/Presets`. Copy the files,
+   not the package folder. (From this repository on your own Mac, `scripts/install_to_mt5.sh` copies them into
+   `MQL5/Experts/Neke` and `MQL5/Presets/Neke`, with the test scripts.)
+3. In the **Navigator** (View > Navigator), right-click **Expert Advisors** and choose **Refresh**.
+   `NeketraderEA` appears.
+
+**Allow it to trade**
+
+4. **Tools > Options > Expert Advisors**: tick **Allow algorithmic trading**. Leave DLL imports off (the EA uses
+   none).
+5. Real accounts only, in the same window: tick **Allow WebRequest for listed URL** and add exactly
+   `https://trader.ikondesoft.com` (no path, no `/` at the end). This is the only address the EA contacts.
+6. The **Algo Trading** button in the toolbar must be green.
+
+**Attach it to one chart**
+
+7. Open any one chart. The symbol and timeframe do not matter: one copy trades all its symbols from one chart.
+   A second copy on the same account refuses to start.
+8. Drag **NeketraderEA** from the Navigator onto the chart.
+   - **Common** tab: tick **Allow Algo Trading**.
+   - **Inputs** tab: click **Load** and choose `exness-standard.set`. On a real account type the key into
+     **LicenceKey**. Leave **LicenceServerUrl** empty.
+   - Click **OK**. The panel appears on the chart, in mode **Off**.
+
+**Run it**
+
+9. Every engine arrives switched off. Right-click the chart > **Expert List** > **Properties** > **Inputs**, set one
+   engine's **Enable** to `true` (E1L London open, E1U US open, E2 order block, E3 supply/demand, E5 volume
+   profile), and adjust its **Symbols** if needed. BTCUSD is the only crypto pair the EA trades.
+10. Choose the mode on the panel:
+
+    | Mode | What happens to a signal |
+    |---|---|
+    | **Off** | Nothing; it is only written to the journal |
+    | **Watch** | A paper trade: no order, no money at risk |
+    | **Approve** | You answer Yes or No on the panel (your phone gets a notification); no answer in 5 minutes means No |
+    | **Auto** | The order is sent by itself. Choosing Auto asks for a second click |
+
+    Start with **Watch** for some days, then **Approve** on demo, and only then decide about Auto.
+11. Every order carries a stop loss and a take profit. If a loss limit is reached (2% a day, 10% drawdown by
+    default) the EA switches itself to Off and stays Off until you switch it back. In every mode it keeps looking
+    after the trades it opened.
+
+**Licence behaviour:** demo accounts need no key. On a real account without a valid key the EA runs in Watch only,
+and the panel says why. The EA checks the key at start and every 12 hours; it keeps working for up to 72 hours
+when the server cannot be reached. An expired or revoked key stops new trades but never abandons open ones.
+
+**Where to look:** the panel; the **Experts** tab of the Toolbox (View > Toolbox); and the journals in the data
+folder under `MQL5/Files/Neke/<account number>/` (`decisions.csv`, `orders.csv`, `trades.csv`, reports).
+
+**Updating:** close MetaTrader, replace `NeketraderEA.ex5` with the new file, start MetaTrader again. The new
+version picks up the old one's saved state and open trades.
+
+## 3. Remove it from MetaTrader 5
+
+**Stop it on a chart** (it stays installed):
+
+1. Right-click the chart > **Expert List**, select **NeketraderEA**, click **Remove**. Closing the chart
+   removes it too. (The **X** on the panel does not remove the EA.)
+2. Open positions stay open at the broker with their stop loss and take profit. While the EA is removed nothing
+   closes them at their set time or moves their stops: close them yourself if you want them closed
+   (Toolbox > **Trade** tab).
+3. If you attach it again later it starts in **Off**, as on the first day.
+
+**Uninstall it completely:**
+
+1. Remove it from every chart as above.
+2. **File > Open Data Folder**, then delete:
+   - `MQL5/Experts/NeketraderEA.ex5` (or the folder `MQL5/Experts/Neke` if it was installed with
+     `scripts/install_to_mt5.sh`, which also used `MQL5/Scripts/Neke`, `MQL5/Presets/Neke`, `MQL5/Files/NekeTest`
+     and `MQL5/Profiles/Tester/neke-tester-*.set`);
+   - `MQL5/Presets/exness-standard.set`;
+   - `MQL5/Files/Neke` only if you no longer need the trade journals: it also holds the saved state and the stored
+     licence answer.
+3. In the Navigator right-click **Expert Advisors** > **Refresh**.
+4. Optional: **Tools > Options > Expert Advisors**, remove `https://trader.ikondesoft.com` from the WebRequest
+   list.
+5. To free the licence for another account, remove that account's activation in the admin page.

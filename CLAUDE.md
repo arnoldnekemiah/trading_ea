@@ -44,4 +44,6 @@ added as a second directory; Appendix A of the PRD maps rules to files.
 - Fixtures: `python -m tools.fixtures reference` (needs the old bot) recomputes expected values;
   `python -m tools.fixtures mql5` regenerates `mql5/Scripts/Neke/cases/*.mqh` from them. Never edit a case file.
 - Presets: `python -m tools.presets` writes `mql5/Presets/Neke/*.set` from the EA's own input defaults.
+- Customer package: `python -m tools.package` -> `dist/NeketraderEA-<version>.zip` (the direct-sale `.ex5`, presets,
+  install guide, risk disclosure). Licence server: `https://trader.ikondesoft.com` (`LicenceKey.mqh`).
 - What was verified and what was not: `docs/verification.md`. Build decisions: PRD section 16.

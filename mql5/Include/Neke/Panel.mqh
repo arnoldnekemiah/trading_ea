@@ -22,9 +22,13 @@
 #define NK_PANEL_TRADES     3
 #define NK_PANEL_APPROVALS  2
 #define NK_PANEL_WIDTH      600
+#define NK_PANEL_WIDTH_WIDE 720            // with two columns of engine-symbol lines
 #define NK_PANEL_ROW        18
 #define NK_PANEL_MARGIN     8
-#define NK_PANEL_CHARS      92
+//--- MetaTrader draws at most 63 characters of a chart label and drops the rest without a sign (seen on the
+//    owner's terminal, 2026-11-19), so every line is cut here, with "...", or made to fit
+#define NK_PANEL_CHARS      63
+#define NK_PANEL_CHARS_HALF 50             // a line in one of two columns (its pixel width, 8-point text)
 #define NK_CONFIRM_MS       6000
 
 class CNkPanel : public CAppDialog
@@ -35,7 +39,8 @@ private:
    bool              m_created;
    CButton           m_mode[4];
    CLabel            m_status;
-   CLabel            m_account;
+   CLabel            m_account;          // equity and today's result
+   CLabel            m_account2;         // drawdown (and the week): one label holds only 63 characters
    CButton           m_pair_btn[NK_PANEL_PAIRS];
    CLabel            m_pair_lbl[NK_PANEL_PAIRS];
    CLabel            m_trade_lbl[NK_PANEL_TRADES];
@@ -117,7 +122,7 @@ private:
            {
             if(m_confirm_auto == 0 || now - m_confirm_auto > NK_CONFIRM_MS)
                m_confirm_auto = now;
-            Say("Auto places orders by itself. Click Auto once more (within 6 seconds) to confirm.");
+            Say("Auto trades by itself: click Auto again within 6 s to confirm.");
             return;
            }
         }
@@ -148,7 +153,7 @@ private:
         {
          if(m_confirm_close == 0 || now - m_confirm_close > NK_CONFIRM_MS)
             m_confirm_close = now;
-         Say("Close ALL positions the EA opened? Click Close all once more (within 6 seconds) to confirm.");
+         Say("Close ALL EA positions? Click Close all again within 6 s.");
          return;
         }
       m_confirm_close = 0;
@@ -189,7 +194,7 @@ public:
    //    ask twice. Here the X does nothing but say how the panel is folded and how the EA is removed.
    virtual void      OnClickButtonClose(void)
      {
-      Say("The EA keeps running. Fold the panel with the button beside the X; remove the EA with right-click -> Expert List.");
+      Say("The EA keeps running. Remove it: chart > Expert List > Remove.");
       Refresh();
      }
 
@@ -233,7 +238,7 @@ public:
       m_pairs_shown = MathMin(m_ctx.pair_count, NK_PANEL_PAIRS);
       m_scale = (scale_pct > 0) ? scale_pct / 100.0 : TerminalInfoInteger(TERMINAL_SCREEN_DPI) / 96.0;
       m_scale = MathMax(0.75, MathMin(4.0, m_scale));
-      m_width = S(NK_PANEL_WIDTH);
+      m_width = S(PairColumns() == 2 ? NK_PANEL_WIDTH_WIDE : NK_PANEL_WIDTH);
       m_row = S(NK_PANEL_ROW);
       m_margin = S(NK_PANEL_MARGIN);
       int height = PanelHeight();
@@ -253,7 +258,9 @@ public:
       if(!MakeLabel(m_status, "Status", left, top, inner))
          return(false);
       top += m_row;
-      if(!MakeLabel(m_account, "Account", left, top, inner))
+      if(!MakeLabel(m_account, "Account", left, top, inner / 2))
+         return(false);
+      if(!MakeLabel(m_account2, "Account2", left + inner / 2, top, inner - inner / 2))
          return(false);
       top += m_row + S(2);
       //--- one line per engine-symbol pair (two columns when there are many)
@@ -386,9 +393,10 @@ public:
       m_close_all.Text(confirming_close ? "Confirm?" : "Close all");
       if(!confirming_close)
          m_confirm_close = 0;
+      bool switched_off = (m_ctx.mode == NK_MODE_OFF && StringLen(m_ctx.off_reason) > 0);
       string status = "Mode: " + NkModeName(m_ctx.mode);
-      if(m_ctx.mode == NK_MODE_OFF && StringLen(m_ctx.off_reason) > 0)
-         status += ". Switched off: " + m_ctx.off_reason;
+      if(switched_off)
+         status += ". The EA switched itself off; why is in red below.";
       else
          if(m_ctx.mode == NK_MODE_OFF)
             status += ". No new trades; open EA trades are still managed.";
@@ -396,24 +404,33 @@ public:
             if(m_ctx.mode == NK_MODE_WATCH)
                status += ". Paper trades only; no orders.";
       m_status.Text(Cut(status));
-      string limits = StringFormat("Equity %.2f %s | Today %+.2f%% (limit -%s%%) | Drawdown %.2f%% (limit %s%%)",
-                                   m_ctx.equity, m_ctx.currency, m_ctx.result.day_pct, NkNum(m_ctx.risk.max_daily_loss_pct),
-                                   m_ctx.result.drawdown_pct, NkNum(m_ctx.risk.max_drawdown_pct));
+      m_account.Text(Cut(StringFormat("Equity %.2f %s | Today %+.2f%% (limit -%s%%)", m_ctx.equity, m_ctx.currency,
+                                      m_ctx.result.day_pct, NkNum(m_ctx.risk.max_daily_loss_pct)), NK_PANEL_CHARS_HALF));
+      string limits = StringFormat("Drawdown %.2f%% (limit %s%%)", m_ctx.result.drawdown_pct,
+                                   NkNum(m_ctx.risk.max_drawdown_pct));
       if(m_ctx.risk.max_weekly_loss_pct > 0)
          limits += StringFormat(" | Week %+.2f%% (limit -%s%%)", m_ctx.week_pct, NkNum(m_ctx.risk.max_weekly_loss_pct));
-      m_account.Text(Cut(limits));
+      m_account2.Text(Cut(limits, NK_PANEL_CHARS_HALF));
       //--- pairs
       for(int i = 0; i < m_pairs_shown; i++)
         {
          bool on = m_ctx.pairs[i].switch_on;
          m_pair_btn[i].Text(on ? "ON" : "OFF");
          m_pair_btn[i].ColorBackground(on ? clrLightGreen : clrGainsboro);
-         string line = m_ctx.EngineLabel(m_ctx.pairs[i].engine) + " " + m_ctx.pairs[i].base + ": ";
+         //--- the engine's code as the Inputs tab names it (E1L, E1U, E2, E3, E5): the reason gets the room
+         int engine = m_ctx.pairs[i].engine;
+         string code = (engine >= 0 && engine < m_ctx.engine_count) ? m_ctx.engines[engine].code : "adopted";
+         string line = code + " " + m_ctx.pairs[i].base + ": ";
+         bool two = (PairColumns() == 2);
          if(StringLen(m_ctx.pairs[i].last_reason) > 0)
-            line += m_ctx.pairs[i].last_reason + " (" + TimeToString(m_ctx.pairs[i].last_reason_bar, TIME_MINUTES) + " UTC)";
+           {
+            line += m_ctx.pairs[i].last_reason;
+            if(!two)
+               line += " (" + TimeToString(m_ctx.pairs[i].last_reason_bar, TIME_MINUTES) + " UTC)";
+           }
          else
             line += "waiting for its next closed bar";
-         int chars = (PairColumns() == 2) ? NK_PANEL_CHARS / 2 - 6 : NK_PANEL_CHARS;
+         int chars = two ? NK_PANEL_CHARS_HALF : NK_PANEL_CHARS;
          string tail = StringFormat(" | %d today", m_ctx.PairTradesToday(i, now));
          if(m_ctx.pairs[i].spread_paused)
             tail += " | SPREAD";
@@ -431,7 +448,7 @@ public:
          if(have_spec && NkGetTick(spec.name, m_ctx.clock, tick))
             r = NkProfitR(m_ctx.trades[i].side, m_ctx.trades[i].entry, m_ctx.trades[i].initial_sl,
                           (m_ctx.trades[i].side == NK_BUY ? tick.bid : tick.ask));
-         string line = StringFormat("%s %s %s %s @ %s  SL %s  TP %s  %+.2fR", (m_ctx.trades[i].paper ? "PAPER" : "OPEN"),
+         string line = StringFormat("%s %s %s %s @ %s SL %s TP %s %+.2fR", (m_ctx.trades[i].paper ? "PAPER" : "OPEN"),
                                     NkSideName(m_ctx.trades[i].side), NkNum(m_ctx.trades[i].volume, 8), m_ctx.trades[i].base,
                                     DoubleToString(m_ctx.trades[i].entry, digits), DoubleToString(m_ctx.trades[i].sl, digits),
                                     DoubleToString(m_ctx.trades[i].tp, digits), r);
@@ -455,7 +472,7 @@ public:
             string line = StringFormat("%s %s %s lots, SL %s, TP %s  (%d s left)", NkSideName(m_ctx.approvals[i].signal.side),
                                        m_ctx.approvals[i].signal.base, NkNum(m_ctx.approvals[i].volume, 8),
                                        NkNum(m_ctx.approvals[i].signal.sl, 8), NkNum(m_ctx.approvals[i].signal.tp, 8), left_s);
-            m_appr_lbl[i].Text(Cut(line, NK_PANEL_CHARS - 16));
+            m_appr_lbl[i].Text(Cut(line));
             m_yes[i].ColorBackground(clrLightGreen);
             m_no[i].ColorBackground(clrLightSalmon);
             m_yes[i].Show();
@@ -477,6 +494,8 @@ public:
          w1 = m_message;
       if(!m_ctx.licensed)
          w0 = "Licence: " + m_ctx.licence_note + ". Watch mode only." + (StringLen(w0) > 0 ? " | " + w0 : "");
+      if(switched_off)
+         w0 = "Switched off: " + m_ctx.off_reason + (StringLen(w0) > 0 ? " | " + w0 : "");
       m_warn[0].Text(Cut(w0));
       m_warn[1].Text(Cut(w1));
       m_version.Text(Cut(StringFormat("Account %I64d %s | news: %s", m_ctx.login, (m_ctx.demo ? "(demo)" : "(real)"),

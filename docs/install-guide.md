@@ -13,7 +13,7 @@ For MetaTrader 5 on Windows and on a Mac. You do not need to be a programmer. Al
 - MetaTrader 5 for Windows or for Mac, logged in to your broker account.
 - A **hedging** account (most MT5 accounts, including Exness, are). The EA refuses to start on a netting account.
 - The files you received: `NeketraderEA.ex5` and a preset for your broker, for example `exness-standard.set`.
-- For a real account: your licence key and the licence server address. A demo account needs neither.
+- For a real account: your licence key (it looks like `NK-XXXX-XXXX-XXXX-XXXX`). A demo account needs none.
 
 The EA runs only while MetaTrader 5 is open on a computer. The MetaTrader phone app cannot run it.
 
@@ -31,9 +31,10 @@ On a Mac the steps are the same: File -> Open Data Folder opens the folder in Fi
 
 1. **Tools -> Options -> Expert Advisors**: tick **Allow algorithmic trading**. Leave "Allow DLL imports"
    unticked: the EA uses no DLL.
-2. Real accounts only: in the same window tick **Allow WebRequest for listed URL** and add the licence server
-   address you were given, exactly as written (it starts with `https://`). The EA contacts this one address to
-   check your licence and nothing else. If you forget this step, the panel shows the address to add.
+2. Real accounts only: in the same window tick **Allow WebRequest for listed URL** and add the licence server's
+   address exactly as written here, with no path and no `/` at the end: `https://trader.ikondesoft.com`. The EA
+   contacts this one address to check your licence and nothing else. If you forget this step, the panel shows the
+   address to add.
 3. In the toolbar, the **Algo Trading** button must be green. It is the master switch: when it is off, no EA can
    trade. *[screenshot]*
 
@@ -58,12 +59,12 @@ to the trade server". The EA starts by itself once MetaTrader is connected.
 | Part | What it shows |
 |---|---|
 | **Off / Watch / Approve / Auto** | The mode. The EA starts in **Off** |
-| Mode line | The mode, and when the EA switched itself off, why |
+| Mode line | The mode, and whether the EA switched itself off (the red line says why) |
 | Equity line | Equity, the EA's own result today and its drawdown, each against your limit |
-| One line per engine and symbol | An ON/OFF switch, the last decision with its reason, trades today |
+| One line per engine and symbol | An ON/OFF switch, the engine's code (E1L, E1U, E2, E3, E5, as in the Inputs tab), the last decision with its reason, trades today |
 | Open trades | Each open EA trade with its stop, target and result so far in R |
 | Yes / No | A signal waiting for your answer in Approve mode, with a countdown |
-| Red lines | Warnings: a paused spread, no news data, a licence problem |
+| Red lines | Warnings: why the EA switched itself off, a paused spread, no news data, a licence problem |
 | **Close all**, **Report** | Close every position the EA opened; write a summary of results |
 
 R is a trade's result divided by the amount it risked. +2R means it made twice what it risked.
@@ -98,8 +99,8 @@ R is a trade's result divided by the amount it risked. +2R means it made twice w
 
 | Engine | What it trades | Symbols in the Exness preset |
 |---|---|---|
-| E1 London open | The first close beyond the overnight range | XAUUSD, EURUSD, GBPUSD, USDJPY |
-| E1 US open | The first close beyond the 13:30-14:00 UTC range | XAUUSD, BTCUSD |
+| E1L London open | The first close beyond the overnight range | XAUUSD, EURUSD, GBPUSD, USDJPY |
+| E1U US open | The first close beyond the 13:30-14:00 UTC range | XAUUSD, BTCUSD |
 | E2 Order block | The first return to a fresh order block | XAUUSD, EURUSD, GBPUSD, USDJPY |
 | E3 Supply/demand | The first return to a fresh supply or demand zone | XAUUSD, EURUSD, GBPUSD, USDJPY |
 | E5 Volume profile | Breakouts and reversals around the previous session's value area | USDJPY |

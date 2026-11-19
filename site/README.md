@@ -63,7 +63,7 @@ all: search the folder for `data-todo`.
       report and its method.
 - [ ] **Screenshots** (`data-todo="screenshot"`, `install.html`, 10 boxes): replace each box with an image
       (`<img src="..." alt="...">` with a real description), ideally one for Windows and one for Mac.
-- [ ] **Licence server URL** (`data-todo="licence-server-url"`, `install.html` step 7).
+- [x] **Licence server URL**: `https://trader.ikondesoft.com` (`install.html` step 7).
 - [ ] **Support contact** (`data-todo="support-contact"`, `install.html` and `risk.html`).
 - [ ] **Pricing** (`data-todo="pricing"`, `buy.html`): marked "pricing to be decided" (PRD open decision D3
       recommends a subscription).

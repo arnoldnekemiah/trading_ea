@@ -9,6 +9,23 @@ The first build of the EA from the PRD. Compiled; its logic checked against the 
 mirror, then (2026-11-18) inside MetaTrader: the MQL5 test suites, bar-by-bar parity on recorded and broker bars,
 and the Strategy Tester scenarios (see `docs/verification.md`).
 
+Added 2026-11-19:
+
+- The owner's own preset `exness-low-balance` (`python -m tools.presets` writes it to `build/presets/`; never
+  committed, never shipped). Owner's choice: low balances from $10, as many trades as the engines find, scalping
+  included. Every engine on its shipped symbols; each engine counts its own trades, 5 a day per pair, 2 open per
+  pair, 8 in total; the minimum lot while it risks at most 20%; loss limits 40% a day and 60% drawdown; news pause
+  15/15 minutes. No change to the EA; the shipped presets and defaults are unchanged.
+
+Fixed 2026-11-19:
+
+- Panel lines were cut without a sign: MetaTrader draws at most 63 characters of a chart label, and the panel's
+  lines ran to 92 (the equity line lost its drawdown limit; with two columns the reasons were unreadable). Every
+  line is now cut to 63 with "..." or made to fit: equity and drawdown in two labels; the engine's code (E1L, E1U,
+  E2, E3, E5, as in the Inputs tab) instead of its name; with more than 6 engine-symbol pairs a wider panel (720
+  instead of 600 at 96 DPI) and no bar time on the line; the reason the EA switched itself off on the red line;
+  shorter confirmation messages.
+
 Added 2026-11-18:
 
 - Forex as the old bot traded it: EURUSD, GBPUSD and USDJPY on the engines and settings its live config and lab
