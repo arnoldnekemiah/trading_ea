@@ -294,19 +294,35 @@ def prepare_news(kind: str = "history") -> None:
 
 
 def run(s: Scenario) -> Path:
-    out = OUT / s.name
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True)
     inputs = read_set(PRESET) if PRESET.exists() else {k: str(v) for k, v in default_inputs().items()}
     inputs.update(BASE)
     inputs.update(s.inputs)
-    set_name = f"neke-e2e-{s.name}.set"
+    return run_tester(
+        s.name, s.symbol, inputs, s.date_from, s.date_to, OUT / s.name, model=s.model, deposit=s.deposit, news=s.news
+    )
+
+
+def run_tester(
+    name: str,
+    symbol: str,
+    inputs: dict,
+    date_from: date,
+    date_to: date,
+    out: Path,
+    model: int = MODEL_OHLC_M1,
+    deposit: float = 10_000.0,
+    news: str = "history",
+    prefix: str = "neke-e2e",
+) -> Path:
+    """One tester run of the EA in the lab terminal with these inputs; its journals, the agent's log and the
+    report are collected into `out` (emptied first). Runs must go one at a time: they share the journal folder."""
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    set_name = f"{prefix}-{name}.set"
     write_set_file(LAB / "MQL5" / "Profiles" / "Tester" / set_name, inputs)
     write_set_file(out / set_name, inputs)
-    prepare_news(s.news)
-    ini = tester_ini(
-        s.symbol, "M5", s.date_from, s.date_to, set_name, f"neke-e2e-{s.name}", deposit=s.deposit, model=s.model
-    )
+    prepare_news(news)
+    ini = tester_ini(symbol, "M5", date_from, date_to, set_name, f"{prefix}-{name}", deposit=deposit, model=model)
     (out / "tester.ini").write_text(ini)
     journal = common_files() / "Neke" / "tester"
     shutil.rmtree(journal, ignore_errors=True)
@@ -326,7 +342,7 @@ def run(s: Scenario) -> Path:
             shutil.copy2(f, out / f.name)
     for log in agent_logs.glob("Agent-*/logs/*.log"):
         (out / "agent.log").write_text(re.sub(r"\d{8,}", "<n>", log.read_bytes().decode("utf-16", "replace")))
-    for report in LAB.glob(f"neke-e2e-{s.name}*"):
+    for report in LAB.glob(f"{prefix}-{name}*"):
         shutil.move(str(report), out / report.name)
     return out
 
@@ -388,12 +404,38 @@ def opened_in_window(t: pd.Timestamp, slot: str, window: tuple[str, int, int]) -
     return start <= minute <= end
 
 
-def audit(s: Scenario, out: Path) -> dict:
-    problems: list[str] = []
-    facts: dict = {"scenario": s.name, "purpose": s.purpose, "seconds": int((out / "seconds.txt").read_text())}
-    log = (out / "agent.log").read_text() if (out / "agent.log").exists() else ""
+RUNTIME_ERROR = re.compile(r"(critical|array out of range|zero divide|invalid pointer|stack overflow)", re.I)
+
+
+def log_problems(log: str) -> list[str]:
+    """The tester agent's log: the run finished, and without a runtime error."""
+    problems = []
     if "test" not in log or "thread finished" not in log:
         problems.append("the tester run did not finish (see agent.log)")
+    for line in log.splitlines():
+        if RUNTIME_ERROR.search(line):
+            problems.append("runtime error: " + line.strip()[-160:])
+    return problems
+
+
+def order_problems(orders: pd.DataFrame) -> list[str]:
+    """Every filled open carries a stop loss and a take profit on the correct side of its fill (principle 1)."""
+    problems = []
+    if not len(orders):
+        return problems
+    filled = orders[(orders["action"] == "open") & (orders["retcode"] == "10009")]
+    for row in filled.itertuples():
+        sl, tp, price = float(row.sl), float(row.tp), float(row.fill_price or row.price)
+        ok = sl > 0 and tp > 0 and ((row.side == "buy" and sl < price < tp) or (row.side == "sell" and tp < price < sl))
+        if not ok:
+            problems.append(f"order without a valid SL/TP: {row.signal_id} {row.side} {price} sl {sl} tp {tp}")
+    return problems
+
+
+def audit(s: Scenario, out: Path) -> dict:
+    facts: dict = {"scenario": s.name, "purpose": s.purpose, "seconds": int((out / "seconds.txt").read_text())}
+    log = (out / "agent.log").read_text() if (out / "agent.log").exists() else ""
+    problems = log_problems(log)
     m = re.search(r"final balance ([0-9.]+)", log)
     facts["final_balance"] = float(m.group(1)) if m else None
     if "SIMULATED RESTART MISMATCH" in log:
@@ -407,9 +449,6 @@ def audit(s: Scenario, out: Path) -> dict:
             problems.append("no simulated restart happened")
         elif int(m.group(2)) > 0:
             problems.append(f"{m.group(2)} of {m.group(1)} simulated restarts did not rebuild the same book")
-    for line in log.splitlines():
-        if re.search(r"(critical|array out of range|zero divide|invalid pointer|stack overflow)", line, re.I):
-            problems.append("runtime error: " + line.strip()[-160:])
 
     orders, trades, decisions = (
         read_csv(out / "orders.csv"),
@@ -418,20 +457,11 @@ def audit(s: Scenario, out: Path) -> dict:
     )
     facts["orders_rows"] = len(orders)
     # --- every filled open carries SL and TP on the correct side (principle 1)
+    problems += order_problems(orders)
     if len(orders):
         opens = orders[(orders["action"] == "open")]
         facts["retcodes"] = opens["retcode_name"].value_counts().to_dict()
-        filled = opens[opens["retcode"] == "10009"]
-        facts["orders_opened"] = len(filled)
-        for row in filled.itertuples():
-            sl, tp, price = float(row.sl), float(row.tp), float(row.fill_price or row.price)
-            ok = (
-                sl > 0
-                and tp > 0
-                and ((row.side == "buy" and sl < price < tp) or (row.side == "sell" and tp < price < sl))
-            )
-            if not ok:
-                problems.append(f"order without a valid SL/TP: {row.signal_id} {row.side} {price} sl {sl} tp {tp}")
+        facts["orders_opened"] = int((opens["retcode"] == "10009").sum())
         facts["modifies"] = int((orders["action"] == "modify").sum())
         closes = orders[orders["action"] == "close"]
         facts["closes_sent"] = len(closes)

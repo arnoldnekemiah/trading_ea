@@ -9,6 +9,21 @@ The first build of the EA from the PRD. Compiled; its logic checked against the 
 mirror, then (2026-11-18) inside MetaTrader: the MQL5 test suites, bar-by-bar parity on recorded and broker bars,
 and the Strategy Tester scenarios (see `docs/verification.md`).
 
+Added 2026-11-20:
+
+- Tools: `python -m tools.tester.hours` checks in the Strategy Tester whether an engine keeps its quality when it
+  trades more of the forex day (owner's request): each engine-pair's current hours against blocks of new hours
+  (Asia, London, New York, late New York), judged by the numbers of the PRD 9.3 gate on 2023-01 to 2025-10, then
+  once on the holdout. A pair's built-in settings are typed in as inputs for these runs, after a check that both
+  ways trade the same. Results: `docs/hours-check.md`. No change to the EA or its presets.
+- Tools: `python -m tools.tester.basket replay` replays the owner's trades minute by minute with a rule that closes
+  every trade at a collective profit or loss (owner's idea). It does not improve the results, so it was not added
+  to the EA. Results: `docs/basket-check.md`.
+- Tools: `python -m tools.research.lab` tests candidate strategies for the whole forex day on the old bot's
+  backtester (walk-forward, the PRD 9.3 numbers, a holdout run once). Four families were tested: trend, trend
+  pullback, Asian-hours fade and previous-day breakout. None passed, and none was added to the EA. Results:
+  `docs/strategy-search.md`.
+
 Added 2026-11-19:
 
 - A second shipped preset, `exness-low-balance.set` (PRD 16 B33; owner's choice: low balances from $10, as many

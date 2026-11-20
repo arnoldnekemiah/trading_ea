@@ -18,6 +18,9 @@ the broker (CLAUDE.md): the Strategy Tester trades a simulated account on the br
 | Strategy Tester scenarios (`python -m tools.tester.e2e`, out/e2e/summary.md) | 19 of 19 pass; see "Strategy Tester" below |
 | Licence check over WebRequest inside MetaTrader (`python -m tools.licence.mt5_e2e`) | not run: needs the owner step below |
 | The live licence server `https://trader.ikondesoft.com` against the EA's compiled key (`LicenceKey.mqh`) | `/health` ok; a check with an unknown key answered `unknown_key`, and its signature verifies with the key compiled into the EA (EA's verifier mirror); a changed answer is refused |
+| More forex hours (`python -m tools.tester.hours`, 2026-11-20; `docs/hours-check.md`) | 11 of 11 built-in pair settings trade the same when typed in as inputs; 41 choosing-period runs and 15 holdout runs, all clean (every order with SL and TP). No block of new hours passed both periods; no window changed |
+| Closing the book at a collective profit or loss (`python -m tools.tester.basket`, 2026-11-20; `docs/basket-check.md`) | The owner's low-balance settings from 100 USD in the tester (410 and 749 trades, clean), replayed on M1 bars that match the tester's entries to 0.5-0.7% of the stop; no rule better in both periods; not added to the EA |
+| Strategy search for all forex hours (`python -m tools.research.lab`, 2026-11-20; `docs/strategy-search.md`) | 4 families, 160 backtests on 2023-01 to 2025-10, walk-forward out of sample 2024-01 to 2025-10: all four lose (profit factor 0.78-0.87), about zero before costs; holdout untouched |
 | Customer package (`python -m tools.package`, `dist/NeketraderEA-0.9.0.zip`) | built; checksums verify; the packaged `.ex5` is the one the Strategy Tester ran |
 
 The table "First runs" further down is the owner's own first session; the sections after it describe how the

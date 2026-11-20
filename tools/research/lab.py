@@ -1,0 +1,372 @@
+"""Find a strategy that holds up across the forex day (owner's request, 2026-11-20), research only.
+
+    python -m tools.research.lab select     # every family, pair and setting on 2023-01-02 to 2025-10-15
+    python -m tools.research.lab holdout    # the families that passed: once, on 2025-10-16 to 2026-10-15
+    python -m tools.research.lab report     # out/research/report.md
+
+The candidates and their settings are fixed in GRIDS before anything is run (tools/research/strategies.py says
+why each family is there). Each (family, pair, setting) is backtested with the old bot's backtester (fills on the
+recorded bid/ask, stop and target resolved on M1 bars, slippage, swaps; Exness Standard, no commission) at 0.5%
+risk on 10,000 USD, with the EA's spread caps and weekend rule, two trades a pair a day, one open at a time. The
+holdout's bars are cut off before the choosing period is run.
+
+Walk-forward: in each 3-month test window from 2024-01 on, each pair trades the setting that made the most R in the
+12 months before it; the test windows' trades, put together, are the out-of-sample result. A family passes when
+that result, over its four pairs together, meets the PRD 9.3 numbers (tools/reports/gate.py): profit factor after
+costs >= 1.3, at least 100 trades, t >= 1.64, still profitable with the spread 1.5 times wider, drawdown <= 15%
+at 0.5% risk. Then, once: each pair's setting chosen on the 12 months before the holdout must make money on it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from datetime import UTC, datetime
+
+import pandas as pd
+
+from tools.presets import ROOT
+from tools.reports import gate
+from tools.research import strategies as st
+
+OUT = ROOT / "out" / "research"
+SYMBOLS = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY"]
+IS_START = datetime(2023, 1, 2, tzinfo=UTC)
+HOLDOUT_START = datetime(2025, 10, 16, tzinfo=UTC)
+HOLDOUT_END = datetime(2026, 10, 15, tzinfo=UTC)
+WARMUP_DAYS = 30
+TRAIN_MONTHS = 12
+MIN_TRAIN_TRADES = 10
+EQUITY = 10_000.0
+RISK_PCT = 0.5
+TRADES_PER_DAY = 2
+SLIPPAGE = {"XAUUSD": 30, "EURUSD": 2, "GBPUSD": 3, "USDJPY": 3}  # points, the old lab's Exness Standard figures
+SPREAD_CAP = {"XAUUSD": 300, "EURUSD": 15, "GBPUSD": 18, "USDJPY": 17}  # the EA's InpMaxSpreadPoints
+MIN_OOS_TRADES = gate.GATE_TRADES
+
+
+def trail() -> st.Management:
+    return st.Management(trail_atr_mult=3.0, trail_after_r=1.0)
+
+
+GRIDS: dict[str, list[st.Params]] = {
+    "donchian": [
+        st.Params(
+            "donchian",
+            tf=tf,
+            n=n,
+            sl_atr=k,
+            target=t,
+            rr=3.0,
+            max_hold_h=120.0 if t == "rr" else 240.0,
+            management=trail() if t == "trail" else None,
+        )
+        for tf in ("H1", "H4")
+        for n in (20, 50)
+        for k in (2.0, 3.0)
+        for t in ("rr", "trail")
+    ],
+    "pullback": [
+        st.Params("pullback", tf="H1", lo=lo, sl_atr=k, rr=rr, max_hold_h=48.0)
+        for lo in (30.0, 35.0)
+        for k in (1.5, 2.5)
+        for rr in (2.0, 3.0)
+    ],
+    "asian_fade": [
+        st.Params("asian_fade", tf="M15", band_k=b, sl_atr=k, target=t, rr=1.0)
+        for b in (2.0, 2.5)
+        for k in (1.0, 1.5)
+        for t in ("mid", "rr")
+    ],
+    "pdh_break": [
+        st.Params("pdh_break", tf="M15", buffer_atr=b, sl_atr=k, rr=rr)
+        for b in (0.0, 0.25)
+        for k in (1.5, 3.0)
+        for rr in (1.5, 2.5)
+    ],
+}
+
+
+# ----------------------------------------------------------------------------- one backtest
+
+_CACHE: dict = {}
+
+
+def _data(symbol: str, tf: str, first: datetime | None, last: datetime):
+    from bot.synthetic import resample  # noqa: PLC0415
+    from research.backtest.engine import SymbolData  # noqa: PLC0415
+    from research.data_io import load_bars, load_spec  # noqa: PLC0415
+
+    key = (symbol, tf, first, last)
+    if key not in _CACHE:
+        if (symbol, "M1", first, last) not in _CACHE:
+            m1 = load_bars(symbol, "M1")
+            m1 = m1[m1.index < pd.Timestamp(last)]  # nothing after the period is ever loaded
+            if first is not None:
+                m1 = m1[m1.index >= pd.Timestamp(first)]
+            _CACHE[(symbol, "M1", first, last)] = m1
+        m1 = _CACHE[(symbol, "M1", first, last)]
+        bars = resample(m1, st.TF_SECONDS[tf])
+        _CACHE[key] = (SymbolData(bars, m1), load_spec(symbol))
+    return _CACHE[key]
+
+
+def risk_config(symbol: str):
+    from bot.config import RiskConfig, load_risk_config  # noqa: PLC0415
+    from research.backtest.engine import research_risk_config  # noqa: PLC0415
+
+    data = research_risk_config(load_risk_config(), RISK_PCT, [symbol], TRADES_PER_DAY).model_dump()
+    data["symbols"][symbol]["max_spread_points"] = SPREAD_CAP[symbol]
+    return RiskConfig.model_validate(data)
+
+
+def backtest(p: st.Params, symbol: str, start: datetime, end: datetime, data_from: datetime | None) -> pd.DataFrame:
+    from research.backtest.costs import CostModel  # noqa: PLC0415
+    from research.backtest.engine import Backtester  # noqa: PLC0415
+
+    data, spec = _data(symbol, p.tf, data_from, end)
+    costs = CostModel(commission_per_lot_side=0.0, slippage_points=SLIPPAGE[symbol], rollover_utc="21:00")
+    bt = Backtester(st.make(p), st.Config(p.family, symbol, p), risk_config(symbol), {symbol: spec}, costs, EQUITY)
+    res = bt.run({symbol: data}, start=start, end=end)
+    t = res.trades.copy()
+    if t.empty:
+        return t
+    risk = (t["open_price"] - t["sl"]).abs() / spec.tick_size * spec.tick_value * t["volume"]
+    t["net"] = t["profit"] + t["commission"] + t["swap"]
+    t["r_net"] = t["net"] / risk  # R after every cost, swaps included
+    t["stop_dist"] = (t["open_price"] - t["sl"]).abs()
+    t["point"] = spec.point
+    t["symbol"] = symbol
+    t["key"] = p.key()
+    return t
+
+
+def _task(args) -> pd.DataFrame:
+    family, symbol, i, period = args
+    p = GRIDS[family][i]
+    if period == "choose":
+        start = datetime.fromtimestamp(IS_START.timestamp() + WARMUP_DAYS * 86400, UTC)
+        return backtest(p, symbol, start, HOLDOUT_START, None)
+    return backtest(
+        p, symbol, HOLDOUT_START, HOLDOUT_END, datetime.fromtimestamp(HOLDOUT_START.timestamp() - 120 * 86400, UTC)
+    )
+
+
+# ----------------------------------------------------------------------------- walk-forward and the gate
+
+
+def fold_windows() -> list[tuple[pd.Timestamp, pd.Timestamp]]:
+    from research.evidence import fold_windows as fw  # noqa: PLC0415
+
+    return fw(IS_START, HOLDOUT_START, TRAIN_MONTHS, 3)
+
+
+def pick(trades: pd.DataFrame, a: pd.Timestamp, b: pd.Timestamp) -> str | None:
+    """The setting with the most R after costs in [a, b), among those with enough trades there."""
+    t = trades[(trades["open_time"] >= a) & (trades["open_time"] < b)]
+    if t.empty:
+        return None
+    g = t.groupby("key")["r_net"].agg(["sum", "size"])
+    g = g[g["size"] >= MIN_TRAIN_TRADES]
+    return None if g.empty else str(g["sum"].idxmax())
+
+
+def walk_forward(trades: pd.DataFrame) -> pd.DataFrame:
+    parts = []
+    for a, b in fold_windows():
+        key = pick(trades, a - pd.DateOffset(months=TRAIN_MONTHS), a)
+        if key is None:
+            continue
+        t = trades[(trades["key"] == key) & (trades["open_time"] >= a) & (trades["open_time"] < b)]
+        parts.append(t.assign(fold=str(a.date())))
+    return pd.concat(parts) if parts else trades.iloc[0:0]
+
+
+def stressed(t: pd.DataFrame) -> pd.Series:
+    extra = (gate.SPREAD_STRESS - 1.0) * t["spread_at_entry"].astype(float) * t["point"]
+    return t["r_net"] - extra / t["stop_dist"].where(t["stop_dist"] > 0)
+
+
+def score(t: pd.DataFrame) -> dict:
+    if t.empty:
+        return {"trades": 0, "pf": 0.0, "avg_r": 0.0, "sum_r": 0.0, "t": 0.0, "stressed_r": 0.0, "dd": 0.0, "win": 0.0}
+    t = t.sort_values("close_time")
+    r = t["r_net"].astype(float)
+    return {
+        "trades": int(len(t)),
+        "pf": gate.profit_factor(t["net"].astype(float)),
+        "avg_r": float(r.mean()),
+        "sum_r": float(r.sum()),
+        "t": gate.t_statistic(r),
+        "stressed_r": float(stressed(t).sum()),
+        "dd": gate.max_drawdown_pct(r),
+        "win": float((r > 0).mean()),
+    }
+
+
+def fails(s: dict) -> list[str]:
+    out = []
+    if s["trades"] < MIN_OOS_TRADES:
+        out.append(f"{s['trades']} trades (< {MIN_OOS_TRADES})")
+    if s["pf"] < gate.GATE_PROFIT_FACTOR:
+        out.append(f"profit factor {s['pf']:.2f}")
+    if s["t"] < gate.GATE_T_STAT:
+        out.append(f"t {s['t']:.2f}")
+    if s["stressed_r"] <= 0:
+        out.append(f"{s['stressed_r']:+.1f}R at 1.5x spread")
+    if s["dd"] > gate.GATE_MAX_DRAWDOWN_PCT:
+        out.append(f"drawdown {s['dd']:.1f}%")
+    return out
+
+
+# ----------------------------------------------------------------------------- stages
+
+
+def run_all(period: str, families: list[str], workers: int) -> None:
+    folder = OUT / period
+    folder.mkdir(parents=True, exist_ok=True)
+    tasks = [(f, s, i, period) for f in families for s in SYMBOLS for i in range(len(GRIDS[f]))]
+    by_pair: dict[tuple[str, str], list[pd.DataFrame]] = {}
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for (f, s, i, _), t in zip(tasks, pool.map(_task, tasks, chunksize=1), strict=True):
+            by_pair.setdefault((f, s), []).append(t)
+            done = sum(len(v) for v in by_pair.values())
+            print(f"{done:4d}/{len(tasks)} {f:10s} {s} #{i:2d} {len(t):5d} trades", flush=True)
+    for (f, s), parts in by_pair.items():
+        df = pd.concat([p for p in parts if not p.empty]) if any(not p.empty for p in parts) else pd.DataFrame()
+        df.to_parquet(folder / f"{f}-{s}.parquet")
+
+
+def load(period: str, family: str, symbol: str) -> pd.DataFrame:
+    path = OUT / period / f"{family}-{symbol}.parquet"
+    return pd.read_parquet(path) if path.exists() else pd.DataFrame()
+
+
+def chosen_for_holdout(family: str, symbol: str) -> int | None:
+    trades = load("choose", family, symbol)
+    if trades.empty:
+        return None
+    a = pd.Timestamp(HOLDOUT_START)
+    key = pick(trades, a - pd.DateOffset(months=TRAIN_MONTHS), a)
+    return None if key is None else next(i for i, p in enumerate(GRIDS[family]) if p.key() == key)
+
+
+def select_results() -> dict:
+    out = {}
+    for f, grid in GRIDS.items():
+        oos = []
+        per = {}
+        for s in SYMBOLS:
+            t = load("choose", f, s)
+            if t.empty:
+                continue
+            w = walk_forward(t)
+            per[s] = score(w)
+            oos.append(w)
+        pooled = pd.concat(oos) if oos else pd.DataFrame()
+        s = score(pooled)
+        hours = pooled["open_time"].dt.hour.value_counts().sort_index().to_dict() if len(pooled) else {}
+        out[f] = {"pooled": s, "fails": fails(s), "per_symbol": per, "hours": hours, "settings": len(grid)}
+    return out
+
+
+def fmt(s: dict) -> str:
+    pf = "inf" if math.isinf(s["pf"]) else f"{s['pf']:.2f}"
+    return (
+        f"{s['trades']} | {s['win'] * 100:.0f}% | {pf} | {s['avg_r']:+.3f} | {s['sum_r']:+.1f} | {s['t']:.2f} | "
+        f"{s['stressed_r']:+.1f} | {s['dd']:.1f}%"
+    )
+
+
+HEAD = [
+    "| | Trades | Win | PF | Avg R | Total R | t | R at 1.5x spread | Drawdown |",
+    "|---|---|---|---|---|---|---|---|---|",
+]
+
+
+def report() -> str:
+    res = select_results()
+    lines = ["# Strategies for more of the forex day: walk-forward and holdout", "", __doc__.split("\n\n", 2)[2], ""]
+    lines += ["## Walk-forward (out of sample, 2024-01 to 2025-10)", ""]
+    for f, r in res.items():
+        verdict = "**passes**" if not r["fails"] else "fails: " + "; ".join(r["fails"])
+        lines += [
+            f"### {f} ({r['settings']} settings per pair): {verdict}",
+            "",
+            *HEAD,
+            f"| all four pairs | {fmt(r['pooled'])} |",
+        ]
+        lines += [f"| {s} | {fmt(v)} |" for s, v in r["per_symbol"].items()]
+        if r["hours"]:
+            lines += ["", "Entries by UTC hour: " + ", ".join(f"{h:02d}h {n}" for h, n in r["hours"].items())]
+        lines.append("")
+    held = [
+        f
+        for f in GRIDS
+        if (OUT / "holdout" / f"{f}-{SYMBOLS[0]}.parquet").exists()
+        or any((OUT / "holdout" / f"{f}-{s}.parquet").exists() for s in SYMBOLS)
+    ]
+    lines += ["## Holdout (2025-10-16 to 2026-10-15, run once)", ""]
+    if not held:
+        lines += [
+            "Not run: no family passed the walk-forward."
+            if not any(not r["fails"] for r in res.values())
+            else "Not run yet.",
+            "",
+        ]
+    for f in held:
+        parts = []
+        lines += [f"### {f}", "", *HEAD]
+        for s in SYMBOLS:
+            i = chosen_for_holdout(f, s)
+            t = load("holdout", f, s)
+            if i is None or t.empty:
+                continue
+            t = t[t["key"] == GRIDS[f][i].key()]
+            parts.append(t)
+            lines.append(f"| {s} | {fmt(score(t))} |")
+        pooled = pd.concat(parts) if parts else pd.DataFrame()
+        sc = score(pooled)
+        lines += [
+            f"| all four pairs | {fmt(sc)} |",
+            "",
+            f"Holdout: {'**profitable**' if sc['trades'] and pooled['net'].sum() > 0 else 'not profitable'}.",
+            "",
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("stage", choices=["select", "holdout", "report"])
+    parser.add_argument("--family", action="append", default=[])
+    parser.add_argument("--workers", type=int, default=12)
+    args = parser.parse_args(argv)
+    OUT.mkdir(parents=True, exist_ok=True)
+    if args.stage == "select":
+        run_all("choose", args.family or list(GRIDS), args.workers)
+    elif args.stage == "holdout":
+        res = select_results()
+        passed = [f for f, r in res.items() if not r["fails"] and (not args.family or f in args.family)]
+        if not passed:
+            print("no family passed the walk-forward: the holdout stays untouched")
+            return 0
+        for f in passed:  # only the setting chosen for each pair is run
+            for s in SYMBOLS:
+                i = chosen_for_holdout(f, s)
+                if i is not None:
+                    t = _task((f, s, i, "holdout"))
+                    (OUT / "holdout").mkdir(parents=True, exist_ok=True)
+                    t.to_parquet(OUT / "holdout" / f"{f}-{s}.parquet")
+                    print(f"holdout {f} {s}: {len(t)} trades", flush=True)
+    (OUT / "report.md").write_text(report())
+    (OUT / "results.json").write_text(json.dumps(select_results(), indent=1, default=str))
+    print(OUT / "report.md")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
