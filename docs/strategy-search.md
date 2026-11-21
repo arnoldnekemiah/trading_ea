@@ -61,3 +61,116 @@ The engines the EA has are near zero after costs as well (`docs/hours-check.md`,
 - No machine-learned or discretionary signals.
 - The news calendar was not applied in the research runs.
 - The holdout was kept for a family that passes, and none did.
+
+## Second search (2026-11-20)
+
+The owner asked for another try. Three candidates, fixed before any run and aimed at what had not been tested.
+The old bot's lab and the first search had already covered about 12 families.
+
+**None passed.** The holdout year is still untouched, and nothing was added to the EA.
+
+### The candidates
+
+| # | Candidate | Why it was worth a test |
+|---|---|---|
+| A | The US-open breakout (13:30-14:00 UTC range) on EURUSD, GBPUSD and USDJPY | It is the one rule with evidence on gold, US data at 13:30 UTC moves the dollar pairs too, and it had never been run on them |
+| B | The gold US-open breakout with no target (held to the 19:30 UTC exit), and with one trade a day | On the two days of real use the price ran far past the 2R target, and the repeat entry doubled the risk |
+| C | A time-of-day study on gold, the three pairs and BTCUSD | The direct test of "trade all hours": does any hour or block drift one way by more than it costs? |
+
+A and B run the reference's own breakout class (`bot/strategies/scalp_breakout.py`), so the rule tested is the
+rule the EA's E1U runs. The method is the first search's: same backtester, costs, periods and walk-forward.
+A: stop at the other side or the middle of the range, target 1.5R, 2R or 3R (6 settings a pair). B: target 2R or
+none, 1 or 2 trades a day (4 settings).
+
+### A and B: walk-forward, out of sample (2024-01 to 2025-10)
+
+| Candidate | Trades | Win | Profit factor | Avg R | Total R | t | Drawdown | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| A, three pairs together | 1722 | 43% | 0.96 | -0.016 | -27.6 | -0.62 | 29.0% | fails |
+| A, EURUSD | 591 | 41% | 0.94 | -0.021 | -12.6 | -0.45 | 18.3% | |
+| A, GBPUSD | 562 | 45% | 1.02 | +0.013 | +7.3 | 0.29 | 14.9% | |
+| A, USDJPY | 569 | 44% | 0.92 | -0.039 | -22.3 | -0.91 | 15.9% | |
+| B, gold | 474 | 47% | 1.13 | +0.051 | +24.2 | 1.09 | 12.3% | fails: profit factor below 1.3, t below 1.64 |
+
+B's four settings on the whole choosing period (in sample, so to read and not to choose from):
+
+| Setting | Trades | Profit factor | Total R | t | Drawdown |
+|---|---|---|---|---|---|
+| target 2R, 1 a day | 630 | 1.16 | +40.0 | 1.62 | 10.5% |
+| target 2R, 2 a day | 750 | 1.12 | +38.2 | 1.43 | 11.7% |
+| no target, 1 a day | 630 | 1.16 | +41.9 | 1.55 | 10.7% |
+| no target, 2 a day | 749 | 1.14 | +41.6 | 1.41 | 12.3% |
+
+- **A:** the rule does not carry over to the dollar pairs. No pair and no setting is clearly positive.
+- **B:** gold's breakout stays where it was: a small positive result that does not reach the bar. Dropping the
+  target changes almost nothing (+41.9R against +40.0R).
+- **One useful finding in B:** the second trade of a day adds nothing. The 120 repeat entries made -1.8R with the
+  2R target and -0.3R without it, and they raise the drawdown. This supports one trade a pair a day, which the
+  shipped standard preset already has.
+
+### C: time of day
+
+`python -m tools.research.hours_study` (full tables: `out/research/hours-study.md`). For every UTC hour and for
+four blocks of the day (Asia, London, New York, late New York) it measures the move from the slot's open to its
+close, against the symbol's average hour so that a rising market does not count as a pattern. Two periods:
+2023-01 to 2024-02 and 2024-02 to 2025-10. A slot counts only with the same sign in both, a t of at least 2 in
+each, and a move larger than one round trip's cost.
+
+**No slot on any of the five symbols meets the rule.** 140 slots were measured.
+
+The nearest is EURUSD in the hour from 22:00 UTC: it rose in both periods (+1.13 and +1.21 basis points, t 5.2
+and 4.5). That is 1.2 pips on average, less than the spread and slippage at that hour (1.29 basis points on the
+median spread, and the spread is at its widest right after the rollover). The other patterns change sign from
+one period to the next.
+
+### What the two searches say together
+
+- The gold US-open breakout is the only rule with a positive result, and it is too weak to pass.
+- Nothing else has an edge on these symbols at these costs, at any hour.
+- The remaining route to a rule that passes is other markets (stock indices), kept for the future by the owner.
+
+## Third search: a scalping mode (2026-11-21)
+
+The owner asked for a scalping mode on volatile symbols that enters and exits fast. The volatile symbols in scope
+are gold and BTCUSD, the only crypto pair the EA trades (PRD 16 B28).
+
+**It does not pass, on any account type.** The holdout is still untouched, and nothing was added to the EA.
+
+### The candidate (fixed before any run)
+
+The US-open breakout, the one rule with a positive record, with a quick exit: a target of 1R or 1.5R, and out
+30 or 60 minutes after the entry at the latest (4 settings per symbol). It runs the reference's own class with
+each symbol's own E1U settings. Priced three ways: Exness Standard (the recorded spread), and the old lab's
+figures for Raw (0.4 times the spread, 7 USD a lot round trip) and Zero (0.2 times, 11 USD). On each account type
+the walk-forward chooses on that account's own costs.
+
+### Walk-forward, out of sample (2024-01 to 2025-10)
+
+| Account | Trades | Win | Profit factor | Total R | t | Drawdown | Verdict |
+|---|---|---|---|---|---|---|---|
+| Standard | 1538 | 46% | 0.91 | -42.9 | -1.64 | 25.9% | fails |
+| Raw | 1538 | 47% | 0.96 | -18.6 | -0.71 | 17.9% | fails |
+| Zero | 1538 | 47% | 0.97 | -14.9 | -0.57 | 16.4% | fails |
+
+By symbol on Standard: gold +7.5R in 592 trades (profit factor 1.06, t 0.49), BTCUSD -50.3R in 946 (0.81,
+t -2.37).
+
+### What it shows
+
+- **A quick exit makes the breakout worse.** On gold over the whole choosing period the 4 quick-exit settings
+  made between -13.7R and +2.7R. The same rule held to its target or the time exit made +38R to +42R (second
+  search). The breakout's winners need hours to pay; cutting them at 30 or 60 minutes leaves the costs.
+- **The shorter the hold, the worse.** Every 30-minute setting lost more than its 60-minute twin, on both symbols.
+- **BTCUSD loses clearly** (t -2.37 on Standard), as the old bot's BTC scalpers did.
+- **A cheaper account helps but does not rescue it.** Raw and Zero cut the loss by about half and two thirds;
+  the result stays below zero.
+
+### All the scalpers tested on these symbols
+
+| Scalper | Where | Trades | Result |
+|---|---|---|---|
+| Gold, fade the band | old bot's lab | 438 | -119.3R |
+| BTCUSD, fast breakout | old bot's lab | 777 | -60.5R |
+| BTCUSD, fade the band | old bot's lab | 191 | -28.7R |
+| Night fade, four pairs | first search | 1722 | -218.2R |
+| Gold and BTCUSD, breakout with a quick exit | this search | 1538 | -42.9R |

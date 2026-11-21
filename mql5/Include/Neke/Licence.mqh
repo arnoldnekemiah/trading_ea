@@ -25,6 +25,7 @@
 #define NK_LIC_GRACE_S      (72 * 3600) // EA-FR-52: up to 72 hours without reaching the server
 #define NK_LIC_RECHECK_S    (12 * 3600)
 #define NK_LIC_RETRY_S      600
+#define NK_LIC_TIMEOUT_MS   15000       // a licence server that was asleep answers its first request slowly
 #define NK_LIC_WARN_DAYS    7
 
 //+------------------------------------------------------------------+
@@ -448,16 +449,24 @@ public:
       uchar answer[];
       string answer_headers;
       ResetLastError();
-      int code = WebRequest("POST", m_url + "/v1/licence/check", "Content-Type: application/json\r\n", 5000, post,
-                            answer, answer_headers);
+      int code = WebRequest("POST", m_url + "/v1/licence/check", "Content-Type: application/json\r\n",
+                            NK_LIC_TIMEOUT_MS, post, answer, answer_headers);
       int err = GetLastError();
       if(code != 200)
         {
-         //--- the server was not reached: the stored answer keeps entries allowed for up to 72 hours
-         string why = (code == -1) ? ((err == 4014) ? "add " + m_url + " under Tools -> Options -> Expert Advisors -> "
-                                      "Allow WebRequest for listed URL"
-                                      : StringFormat("the licence server could not be reached (error %d)", err))
-                      : StringFormat("the licence server answered HTTP %d", code);
+         //--- the server was not reached: the stored answer keeps entries allowed for up to 72 hours.
+         //    A code outside 100..599 is not an HTTP status: MetaTrader returns its own code (1001 and up) when
+         //    the connection failed or timed out
+         string why;
+         if(code == -1)
+            why = (err == 4014) ? "add " + m_url + " under Tools -> Options -> Expert Advisors -> "
+                  "Allow WebRequest for listed URL"
+                  : StringFormat("the licence server could not be reached (error %d)", err);
+         else
+            if(code >= 100 && code <= 599)
+               why = StringFormat("the licence server answered HTTP %d", code);
+            else
+               why = StringFormat("the licence server could not be reached (MetaTrader code %d)", code);
          datetime cached_expiry = 0;
          if(CacheValid(now_utc, cached_expiry))
             Set(true, "licence valid (stored answer; " + why + ")", cached_expiry, now_utc + NK_LIC_RETRY_S);

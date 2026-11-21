@@ -122,7 +122,7 @@ class _Mgmt:
     atr_period: int = 14
 
 
-TF_SECONDS = {"M15": 900, "H1": 3600, "H4": 14400}
+TF_SECONDS = {"M5": 300, "M15": 900, "H1": 3600, "H4": 14400}
 
 
 class Candidate:
@@ -296,3 +296,73 @@ FAMILIES = {"donchian": Donchian, "pullback": Pullback, "asian_fade": AsianFade,
 
 def make(p: Params) -> Candidate:
     return FAMILIES[p.family](p)
+
+
+# ----------------------------------------------------------------------------- the second batch (2026-11-20)
+#
+# The US-open breakout is the one rule with evidence (gold: 660 trades, profit factor 1.24, t 2.19 on 2023-01 to
+# 2025-10 in the EA's own tester runs, flat on the holdout). These families run the reference's own class
+# (bot/strategies/scalp_breakout.py), so the rule tested is the rule the EA's E1U runs:
+#
+#   us_open_fx    the same rule on EURUSD, GBPUSD and USDJPY, where it was never tested
+#   us_open_gold  gold with two changes that were never tested: no target (held to the time exit) and one trade a day
+
+NO_TARGET = 20.0  # a target in R that a session never reaches: the time exit closes the trade
+
+US_OPEN = {  # gold's settings in the reference (research/grids.py, FR-59) and in the EA (E1U)
+    "tz": None,
+    "range_start_utc": "13:30",
+    "range_end_utc": "14:00",
+    "entry_end_utc": "16:30",
+    "exit_utc": "19:30",
+    "buffer_atr": 0.0,
+    "min_range_atr": 0.5,
+    "max_hold_minutes": None,
+    "max_spread_stop_frac": 0.25,
+}
+
+
+@dataclass
+class RefParams:
+    """One grid point of a family that runs the reference's US-open breakout."""
+
+    family: str
+    tf: str = "M5"
+    sl: str = "range_opposite"  # or "range_mid"
+    rr: float = 2.0  # NO_TARGET = none
+    per_day: int = 2  # trades a pair a day (one open at a time)
+    hold_min: int | None = None  # scalp_quick: out this many minutes after the entry at the latest
+
+    def key(self) -> str:
+        import json
+
+        d = {k: v for k, v in self.__dict__.items() if not (k == "hold_min" and v is None)}
+        return json.dumps(d, sort_keys=True)
+
+    def label(self) -> str:
+        stop = {"range_opposite": "other side", "range_mid": "middle"}[self.sl]
+        target = "none" if self.rr >= NO_TARGET else f"{self.rr:g}R"
+        hold = "" if self.hold_min is None else f", out within {self.hold_min} min"
+        return f"stop {stop}, target {target}{hold}, {self.per_day} a day"
+
+
+# The third batch (2026-11-21, owner's request): a scalping mode on the volatile symbols in scope (gold and BTCUSD,
+# the only crypto pair, PRD 16 B28). The same US-open breakout with a quick exit: a small target and a short hold.
+# Each symbol starts from its own E1U settings (gold: US_OPEN; BTCUSD: its built-in settings from trading_bot's
+# scalp_btc lab, tests/fixtures/pair_settings.json).
+US_OPEN_BY_SYMBOL = {"BTCUSD": {**US_OPEN, "entry_end_utc": "17:00", "exit_utc": "20:00"}}
+
+
+def build(p, symbol: str):
+    """(strategy, config) for the backtester."""
+    if isinstance(p, RefParams):
+        from bot.config import StrategyConfig  # noqa: PLC0415
+        from bot.strategies.scalp_breakout import ScalpBreakout  # noqa: PLC0415
+
+        defaults = {**US_OPEN_BY_SYMBOL.get(symbol, US_OPEN), "sl": p.sl, "rr": p.rr}
+        if p.hold_min is not None:
+            defaults["max_hold_minutes"] = p.hold_min
+        return ScalpBreakout(), StrategyConfig(
+            name="scalp_breakout", version=0, magic=1, timeframe=p.tf, symbols=[symbol], defaults=defaults
+        )
+    return make(p), Config(p.family, symbol, p)

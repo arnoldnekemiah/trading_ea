@@ -12,7 +12,7 @@ holdout's bars are cut off before the choosing period is run.
 
 Walk-forward: in each 3-month test window from 2024-01 on, each pair trades the setting that made the most R in the
 12 months before it; the test windows' trades, put together, are the out-of-sample result. A family passes when
-that result, over its four pairs together, meets the PRD 9.3 numbers (tools/reports/gate.py): profit factor after
+that result, over its pairs together, meets the PRD 9.3 numbers (tools/reports/gate.py): profit factor after
 costs >= 1.3, at least 100 trades, t >= 1.64, still profitable with the spread 1.5 times wider, drawdown <= 15%
 at 0.5% risk. Then, once: each pair's setting chosen on the 12 months before the holdout must make money on it.
 """
@@ -43,16 +43,29 @@ MIN_TRAIN_TRADES = 10
 EQUITY = 10_000.0
 RISK_PCT = 0.5
 TRADES_PER_DAY = 2
-SLIPPAGE = {"XAUUSD": 30, "EURUSD": 2, "GBPUSD": 3, "USDJPY": 3}  # points, the old lab's Exness Standard figures
-SPREAD_CAP = {"XAUUSD": 300, "EURUSD": 15, "GBPUSD": 18, "USDJPY": 17}  # the EA's InpMaxSpreadPoints
+SLIPPAGE = {"XAUUSD": 30, "EURUSD": 2, "GBPUSD": 3, "USDJPY": 3, "BTCUSD": 300}  # points, the old lab's figures
+SPREAD_CAP = {"XAUUSD": 300, "EURUSD": 15, "GBPUSD": 18, "USDJPY": 17, "BTCUSD": 7704}  # the EA's InpMaxSpreadPoints
 MIN_OOS_TRADES = gate.GATE_TRADES
+FAMILY_SYMBOLS = {
+    "us_open_fx": ["EURUSD", "GBPUSD", "USDJPY"],
+    "us_open_gold": ["XAUUSD"],
+    "scalp_quick": ["XAUUSD", "BTCUSD"],
+}
+# Families also judged on the cheaper Exness account types: the old lab's figures (research/evidence.py
+# COST_SCENARIOS: Raw spread 0.4x Standard's and 7 USD a lot round trip; Zero 0.2x and 11 USD). The same trades,
+# re-priced; the walk-forward chooses on each account type's own costs.
+PRICED = {"scalp_quick"}
+
+
+def symbols_of(family: str) -> list[str]:
+    return FAMILY_SYMBOLS.get(family, SYMBOLS)
 
 
 def trail() -> st.Management:
     return st.Management(trail_atr_mult=3.0, trail_after_r=1.0)
 
 
-GRIDS: dict[str, list[st.Params]] = {
+GRIDS: dict[str, list] = {
     "donchian": [
         st.Params(
             "donchian",
@@ -87,6 +100,13 @@ GRIDS: dict[str, list[st.Params]] = {
         for k in (1.5, 3.0)
         for rr in (1.5, 2.5)
     ],
+    # the second batch (2026-11-20): the reference's own US-open breakout, see tools/research/strategies.py
+    "us_open_fx": [
+        st.RefParams("us_open_fx", sl=sl, rr=rr) for sl in ("range_opposite", "range_mid") for rr in (1.5, 2.0, 3.0)
+    ],
+    "us_open_gold": [st.RefParams("us_open_gold", rr=rr, per_day=n) for rr in (2.0, st.NO_TARGET) for n in (1, 2)],
+    # the third batch (2026-11-21): a scalping mode, the same breakout with a quick exit
+    "scalp_quick": [st.RefParams("scalp_quick", rr=rr, hold_min=m) for rr in (1.0, 1.5) for m in (30, 60)],
 }
 
 
@@ -114,22 +134,24 @@ def _data(symbol: str, tf: str, first: datetime | None, last: datetime):
     return _CACHE[key]
 
 
-def risk_config(symbol: str):
+def risk_config(symbol: str, per_day: int = TRADES_PER_DAY):
     from bot.config import RiskConfig, load_risk_config  # noqa: PLC0415
     from research.backtest.engine import research_risk_config  # noqa: PLC0415
 
-    data = research_risk_config(load_risk_config(), RISK_PCT, [symbol], TRADES_PER_DAY).model_dump()
+    data = research_risk_config(load_risk_config(), RISK_PCT, [symbol], per_day).model_dump()
     data["symbols"][symbol]["max_spread_points"] = SPREAD_CAP[symbol]
     return RiskConfig.model_validate(data)
 
 
-def backtest(p: st.Params, symbol: str, start: datetime, end: datetime, data_from: datetime | None) -> pd.DataFrame:
+def backtest(p, symbol: str, start: datetime, end: datetime, data_from: datetime | None) -> pd.DataFrame:
     from research.backtest.costs import CostModel  # noqa: PLC0415
     from research.backtest.engine import Backtester  # noqa: PLC0415
 
     data, spec = _data(symbol, p.tf, data_from, end)
     costs = CostModel(commission_per_lot_side=0.0, slippage_points=SLIPPAGE[symbol], rollover_utc="21:00")
-    bt = Backtester(st.make(p), st.Config(p.family, symbol, p), risk_config(symbol), {symbol: spec}, costs, EQUITY)
+    strategy, config = st.build(p, symbol)
+    risk = risk_config(symbol, getattr(p, "per_day", TRADES_PER_DAY))
+    bt = Backtester(strategy, config, risk, {symbol: spec}, costs, EQUITY)
     res = bt.run({symbol: data}, start=start, end=end)
     t = res.trades.copy()
     if t.empty:
@@ -139,6 +161,8 @@ def backtest(p: st.Params, symbol: str, start: datetime, end: datetime, data_fro
     t["r_net"] = t["net"] / risk  # R after every cost, swaps included
     t["stop_dist"] = (t["open_price"] - t["sl"]).abs()
     t["point"] = spec.point
+    t["risk_money"] = risk
+    t["lot_price"] = spec.tick_size / spec.tick_value  # the price distance that costs 1 USD on one lot
     t["symbol"] = symbol
     t["key"] = p.key()
     return t
@@ -185,6 +209,28 @@ def walk_forward(trades: pd.DataFrame) -> pd.DataFrame:
     return pd.concat(parts) if parts else trades.iloc[0:0]
 
 
+def cost_scenarios() -> dict[str, dict[str, float]]:
+    from research.evidence import COST_SCENARIOS  # noqa: PLC0415
+
+    return COST_SCENARIOS
+
+
+def priced(t: pd.DataFrame, spread_x: float, commission_rt: float) -> pd.DataFrame:
+    """The same trades on a cheaper account type: the spread `spread_x` times the recorded one (paid once a round
+    trip, as research.evidence.cost_scenario_r prices it) plus `commission_rt` USD a lot for the round trip. Each
+    trade's R and money result change; its spread at entry is scaled too, so the 1.5x-spread check reads the
+    account's own spread."""
+    if t.empty:
+        return t
+    out = t.copy()
+    spread_price = out["spread_at_entry"].astype(float) * out["point"]
+    commission_price = commission_rt * out["lot_price"]
+    out["r_net"] = out["r_net"] + ((1.0 - spread_x) * spread_price - commission_price) / out["stop_dist"]
+    out["net"] = out["r_net"] * out["risk_money"]
+    out["spread_at_entry"] = out["spread_at_entry"].astype(float) * spread_x
+    return out
+
+
 def stressed(t: pd.DataFrame) -> pd.Series:
     extra = (gate.SPREAD_STRESS - 1.0) * t["spread_at_entry"].astype(float) * t["point"]
     return t["r_net"] - extra / t["stop_dist"].where(t["stop_dist"] > 0)
@@ -228,7 +274,7 @@ def fails(s: dict) -> list[str]:
 def run_all(period: str, families: list[str], workers: int) -> None:
     folder = OUT / period
     folder.mkdir(parents=True, exist_ok=True)
-    tasks = [(f, s, i, period) for f in families for s in SYMBOLS for i in range(len(GRIDS[f]))]
+    tasks = [(f, s, i, period) for f in families for s in symbols_of(f) for i in range(len(GRIDS[f]))]
     by_pair: dict[tuple[str, str], list[pd.DataFrame]] = {}
     with ProcessPoolExecutor(max_workers=workers) as pool:
         for (f, s, i, _), t in zip(tasks, pool.map(_task, tasks, chunksize=1), strict=True):
@@ -259,17 +305,40 @@ def select_results() -> dict:
     for f, grid in GRIDS.items():
         oos = []
         per = {}
-        for s in SYMBOLS:
+        whole = {}
+        for s in symbols_of(f):
             t = load("choose", f, s)
             if t.empty:
                 continue
             w = walk_forward(t)
             per[s] = score(w)
             oos.append(w)
+            if isinstance(grid[0], st.RefParams):  # each setting on the whole choosing period (in sample)
+                whole[s] = {p.label(): score(t[t["key"] == p.key()]) for p in grid}
         pooled = pd.concat(oos) if oos else pd.DataFrame()
         s = score(pooled)
         hours = pooled["open_time"].dt.hour.value_counts().sort_index().to_dict() if len(pooled) else {}
-        out[f] = {"pooled": s, "fails": fails(s), "per_symbol": per, "hours": hours, "settings": len(grid)}
+        accounts = {}
+        if f in PRICED:
+            for name, sc in cost_scenarios().items():
+                parts = {x: walk_forward(priced(load("choose", f, x), **sc)) for x in symbols_of(f)}
+                parts = {x: w for x, w in parts.items() if len(w)}
+                both = pd.concat(parts.values()) if parts else pd.DataFrame()
+                sa = score(both)
+                accounts[name] = {
+                    "pooled": sa,
+                    "fails": fails(sa),
+                    "per_symbol": {x: score(w) for x, w in parts.items()},
+                }
+        out[f] = {
+            "pooled": s,
+            "fails": fails(s),
+            "per_symbol": per,
+            "hours": hours,
+            "settings": len(grid),
+            "whole": whole,
+            "accounts": accounts,
+        }
     return out
 
 
@@ -297,18 +366,23 @@ def report() -> str:
             f"### {f} ({r['settings']} settings per pair): {verdict}",
             "",
             *HEAD,
-            f"| all four pairs | {fmt(r['pooled'])} |",
+            f"| all its pairs | {fmt(r['pooled'])} |",
         ]
         lines += [f"| {s} | {fmt(v)} |" for s, v in r["per_symbol"].items()]
         if r["hours"]:
             lines += ["", "Entries by UTC hour: " + ", ".join(f"{h:02d}h {n}" for h, n in r["hours"].items())]
+        for name, a in r.get("accounts", {}).items():
+            verdict_a = "**passes**" if not a["fails"] else "fails: " + "; ".join(a["fails"])
+            lines += ["", f"On an Exness {name.title()} account (re-priced, chosen on its own costs): {verdict_a}", ""]
+            lines += HEAD
+            lines += [f"| all its pairs | {fmt(a['pooled'])} |"]
+            lines += [f"| {x} | {fmt(v)} |" for x, v in a["per_symbol"].items()]
+        if r["whole"]:
+            lines += ["", "Each setting on the whole choosing period (in sample: to read, not to choose from):", ""]
+            lines += HEAD
+            lines += [f"| {s}: {k} | {fmt(v)} |" for s, per in r["whole"].items() for k, v in per.items()]
         lines.append("")
-    held = [
-        f
-        for f in GRIDS
-        if (OUT / "holdout" / f"{f}-{SYMBOLS[0]}.parquet").exists()
-        or any((OUT / "holdout" / f"{f}-{s}.parquet").exists() for s in SYMBOLS)
-    ]
+    held = [f for f in GRIDS if any((OUT / "holdout" / f"{f}-{s}.parquet").exists() for s in symbols_of(f))]
     lines += ["## Holdout (2025-10-16 to 2026-10-15, run once)", ""]
     if not held:
         lines += [
@@ -320,7 +394,7 @@ def report() -> str:
     for f in held:
         parts = []
         lines += [f"### {f}", "", *HEAD]
-        for s in SYMBOLS:
+        for s in symbols_of(f):
             i = chosen_for_holdout(f, s)
             t = load("holdout", f, s)
             if i is None or t.empty:
@@ -331,7 +405,7 @@ def report() -> str:
         pooled = pd.concat(parts) if parts else pd.DataFrame()
         sc = score(pooled)
         lines += [
-            f"| all four pairs | {fmt(sc)} |",
+            f"| all its pairs | {fmt(sc)} |",
             "",
             f"Holdout: {'**profitable**' if sc['trades'] and pooled['net'].sum() > 0 else 'not profitable'}.",
             "",
@@ -355,7 +429,7 @@ def main(argv: list[str] | None = None) -> int:
             print("no family passed the walk-forward: the holdout stays untouched")
             return 0
         for f in passed:  # only the setting chosen for each pair is run
-            for s in SYMBOLS:
+            for s in symbols_of(f):
                 i = chosen_for_holdout(f, s)
                 if i is not None:
                     t = _task((f, s, i, "holdout"))

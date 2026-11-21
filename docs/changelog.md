@@ -3,13 +3,28 @@
 Every release has an entry (EA-FR-55). The version is `NK_VERSION` in `mql5/Include/Neke/Types.mqh` and is shown
 in the panel's title. The state file format is `NK_STATE_VERSION`; a newer EA reads an older file.
 
-## 0.9.0 (2026-11-17), not released
+## 0.9.1 (2026-11-20), not released
 
-The first build of the EA from the PRD. Compiled; its logic checked against the old Python bot through a Python
-mirror, then (2026-11-18) inside MetaTrader: the MQL5 test suites, bar-by-bar parity on recorded and broker bars,
-and the Strategy Tester scenarios (see `docs/verification.md`).
+Fixes from the first two days of use on a demo account and one evening on a real account. No trading rule
+changed: no engine, no risk rule and no preset is different from 0.9.0.
 
-Added 2026-11-20:
+Fixed:
+
+- The licence check waits 15 seconds for the server (was 5): a licence server that has been idle answers its
+  first request slowly, and the first check on a real account failed for that reason. The message then said "the
+  licence server answered HTTP 1001"; 1001 is MetaTrader's own code for a connection that failed, so it now says
+  "the licence server could not be reached (MetaTrader code 1001)".
+- A panel that could not be drawn stayed away until the EA was attached again, and without it the mode cannot
+  be changed. The EA now removes what was half-built and tries again every 5 seconds.
+
+Changed papers:
+
+- `docs/validation.md` has the EA's own Strategy Tester numbers for every preset and built-in pair (all fail the
+  gate; every engine stays off and experimental).
+- Install guide: a new section "Why is it not trading?" (mode, hours, engines, licence, balance against the
+  smallest lot, closing by hand).
+
+Tools and checks (no change to the EA):
 
 - Tools: `python -m tools.tester.hours` checks in the Strategy Tester whether an engine keeps its quality when it
   trades more of the forex day (owner's request): each engine-pair's current hours against blocks of new hours
@@ -23,6 +38,23 @@ Added 2026-11-20:
   backtester (walk-forward, the PRD 9.3 numbers, a holdout run once). Four families were tested: trend, trend
   pullback, Asian-hours fade and previous-day breakout. None passed, and none was added to the EA. Results:
   `docs/strategy-search.md`.
+- Tools: a second search on the owner's request (`docs/strategy-search.md`, second section): the US-open
+  breakout on EURUSD, GBPUSD and USDJPY, the gold US-open breakout without a target and with one trade a day
+  (both through the reference's own class), and `python -m tools.research.hours_study`, which measures every
+  hour and block of the day against its cost. None passed, and nothing was added to the EA.
+- Tools: `python -m tools.tester.lowbalance` runs the low-balance preset and three safer variants from 100 USD in
+  the Strategy Tester. Results: `docs/low-balance-check.md`.
+- Tools: a scalping mode tested on the owner's request (`docs/strategy-search.md`, third section): the US-open
+  breakout on gold and BTCUSD with a quick exit, priced on Exness Standard, Raw and Zero. It failed on all three
+  and was not added to the EA.
+- Tools: `python -m tools.tester.cent` runs the standard preset on the equivalent of a 10 USD cent account
+  (owner's request: small accounts with sound risk rules). Results: `docs/small-accounts.md`.
+
+## 0.9.0 (2026-11-17), not released
+
+The first build of the EA from the PRD. Compiled; its logic checked against the old Python bot through a Python
+mirror, then (2026-11-18) inside MetaTrader: the MQL5 test suites, bar-by-bar parity on recorded and broker bars,
+and the Strategy Tester scenarios (see `docs/verification.md`).
 
 Added 2026-11-19:
 

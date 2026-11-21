@@ -113,6 +113,8 @@ datetime   g_minute_seen = 0;
 bool       g_tick_seen = false;      // a tick of the chart's symbol arrived since the last loop (Strategy Tester)
 datetime   g_last_loop = 0;          // UTC of the last full loop (Strategy Tester)
 string     g_start_note = "";
+int        g_panel_tries = 0;        // panel builds that failed in a row
+uint       g_panel_try_at = 0;       // GetTickCount of the last one
 
 //+------------------------------------------------------------------+
 //| A refusal on start: on the chart and in the Experts log (EA-FR-5)|
@@ -318,6 +320,29 @@ string BuildPairs(void)
         }
      }
    return(problem);
+  }
+
+//--- the panel (not in non-visual tester runs, EA-NFR-4). Without it the customer cannot change the mode, so a
+//    build that fails is tried again every 5 seconds from the timer; the Experts log says so once
+void EnsurePanel(void)
+  {
+   if(!InpShowPanel || g_panel.IsCreated() || (g_ctx.tester && !g_ctx.visual))
+      return;
+   uint ticks = GetTickCount();
+   if(g_panel_tries > 0 && ticks - g_panel_try_at < 5000)
+      return;
+   g_panel_try_at = ticks;
+   if(g_panel.Build(GetPointer(g_ctx), GetPointer(g_trader), InpPanelX, InpPanelY, InpPanelScalePct))
+     {
+      g_panel.Run();
+      if(g_panel_tries > 0)
+         Print(NK_PRODUCT, ": the panel was created on try ", g_panel_tries + 1);
+      g_panel_tries = 0;
+      return;
+     }
+   if(g_panel_tries == 0)
+      Print(NK_PRODUCT, ": the panel could not be created; the EA runs and tries again every 5 seconds");
+   g_panel_tries++;
   }
 
 //--- warnings the panel shows: no spread cap, news unavailable, nothing enabled
@@ -549,14 +574,8 @@ int Start(void)
    g_trader.Reconcile(now);
    g_trader.CheckLimits(now);
    RefreshWarnings();
-   //--- panel (not in non-visual tester runs, EA-NFR-4)
-   if(InpShowPanel && !g_panel.IsCreated() && (!g_ctx.tester || g_ctx.visual))
-     {
-      if(!g_panel.Build(GetPointer(g_ctx), GetPointer(g_trader), InpPanelX, InpPanelY, InpPanelScalePct))
-         Print(NK_PRODUCT, ": the panel could not be created; the EA runs without it");
-      else
-         g_panel.Run();
-     }
+   g_panel_tries = 0;
+   EnsurePanel();
    if(!EventSetTimer(1))
       return(Refuse("the 1-second timer could not be started"));
    g_ready = true;
@@ -670,6 +689,7 @@ void OnTimer()
       else
          GlobalVariableSet(BeatName(), (double)TimeLocal());
      }
+   EnsurePanel();
    if(!Connected())
      {
       //--- without the trade server the terminal's positions, quotes and bars are not to be trusted: nothing is

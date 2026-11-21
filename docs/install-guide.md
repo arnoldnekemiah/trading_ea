@@ -159,7 +159,7 @@ more per trade.
 What this means in money: one losing trade can cost up to a fifth of the account, and the EA switches itself Off
 only after the day's losses reach 40%. Several trades can be open at once, and they can all lose together: on a
 95 USD demo account, four trades open at the same time risked 43% of the account. Gold's smallest lot usually
-risks more than the whole of a 10 USD account (12 to 17 USD at its stop), so the EA refuses gold trades there. Use this preset only with money you can
+risks more than the whole of a 10 USD account (15 to 25 USD at its stop), so the EA refuses gold trades there. Use this preset only with money you can
 afford to lose entirely. Like every preset, it switches no engine on.
 
 ## 7. Notifications on your phone
@@ -206,6 +206,45 @@ They open in Excel or any spreadsheet. Times are UTC.
 - **Switching an engine off in the inputs while it has an open trade:** the trade keeps its stop, target and time
   exit, and the panel says so. Its break-even, trailing and stale rules stop.
 
+## Why is it not trading?
+
+Most of the time the EA is waiting, and that is correct. Check these in order:
+
+1. **The mode.** The EA starts in **Off** the first time it is attached to an account. Click **Auto** (or
+   **Approve**) on the panel. After MetaTrader restarts the EA resumes the mode it had; after it was removed from
+   the chart and attached again it starts in Off.
+2. **The hours.** Each engine enters only in its own hours, on weekdays (BTCUSD also at weekends). Outside them
+   the Experts tab says "outside entry window" or "outside session", and nothing is wrong.
+
+   | Engine | Enters (UTC) | In East Africa (UTC+3) |
+   |---|---|---|
+   | E1L London open | 08:00-09:00 London time (USDJPY 07:00-09:00 UTC) | about 10:00-12:00 |
+   | E1U US open | 14:00-16:30 | 17:00-19:30 |
+   | E2 Order block | 07:00-12:00 (GBPUSD 12:00-17:00) | 10:00-15:00 (GBPUSD 15:00-20:00) |
+   | E3 Supply/demand, E5 Volume profile | 07:00-17:00 | 10:00-20:00 |
+
+   An EA attached in the evening has nothing to do until the next morning. Many days pass with no signal at all.
+3. **The engines.** Every preset arrives with all engines off. Set **Enable** to `true` for at least one
+   (section 5).
+4. **The licence (real accounts).** Without a valid licence check the EA allows only Off and Watch. The panel
+   and the Experts tab say why. "could not be reached" means the internet connection or the allowed address
+   (section 2): the EA tries again every 10 minutes, or at once when you attach it again.
+5. **The balance against the smallest lot.** The EA never risks more than your settings allow. When even the
+   smallest lot (0.01) would risk more, the signal is refused and the Experts tab says "blocked (risk): size ...
+   is below the minimum". Rough figures on Exness Standard in November 2026:
+
+   | Symbol | What 0.01 lot risks at the stop | `exness-standard` (0.5% a trade) needs about | `exness-low-balance` (up to 20%) needs about |
+   |---|---|---|---|
+   | XAUUSD | 15 to 25 USD | 3,000 to 5,000 USD | 85 to 125 USD |
+   | BTCUSD | 4 to 8 USD | 800 to 1,700 USD | 20 to 45 USD |
+   | EURUSD, GBPUSD, USDJPY | 1 to 2 USD | 200 to 400 USD | 5 to 10 USD |
+
+6. **Algo Trading** is switched off in the toolbar, or the computer is asleep or MetaTrader is closed
+   (section 8).
+
+**Closing trades by hand.** You can close any trade yourself, and the EA records it as "manual". Know that this
+changes the results: the tests in `validation.md` let every trade run to its stop, target or time exit.
+
 ## If something is wrong
 
 | What you see | What to do |
@@ -217,7 +256,7 @@ They open in Excel or any spreadsheet. Times are UTC.
 | "Algo Trading is switched off in the terminal" | Click the Algo Trading button in the toolbar |
 | "Licence: ... Watch mode only" | Check the key, and that the licence address is in the allowed list (section 2). The message names the address and the reason |
 | "news calendar unavailable" | MetaTrader has no calendar data yet. The EA keeps working without the news pause |
-| No panel | Input **ShowPanel** must be `true`; remove the EA and attach it again |
+| No panel | Input **ShowPanel** must be `true`. When the panel cannot be drawn the EA tries again every 5 seconds and says so in the Experts tab; if it stays away, remove the EA and attach it again |
 | The panel is too small or too large, or its lines overlap | Set **PanelScalePct** (100 = normal size, 200 = double; 0 lets the EA fit your screen) |
 | "No engine is enabled" | This is how the EA arrives. Open its inputs and set **Enable** to `true` for one engine (section 5) |
 | "NOT CONNECTED to the trade server" | MetaTrader lost its connection. The EA waits and decides nothing; open positions keep their stop and target at the broker |

@@ -5,7 +5,7 @@
 #ifndef NEKE_TYPES_MQH
 #define NEKE_TYPES_MQH
 
-#define NK_VERSION        "0.9.0"
+#define NK_VERSION        "0.9.1"
 #define NK_PRODUCT        "Neketrader EA"
 #define NK_DIR            "Neke\\"
 #define NK_NA             EMPTY_VALUE     // "not available" for indicator values (the reference's NaN)

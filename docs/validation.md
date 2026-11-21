@@ -1,52 +1,53 @@
 # Validation: the gate of PRD 9.3, per preset
 
-Last updated 2026-11-17. Owner: the vendor. A preset ships switched **on** only when every row of its table says
-"pass". Today **no preset passes**: all three ship switched off and are labelled experimental in the inputs, the
-install guide and the website.
+Last updated 2026-11-20 (version 0.9.1). Owner: the vendor. A preset ships switched **on** only when every row of
+its table says "pass". Today **no preset passes**: every engine ships switched off and is labelled experimental in
+the inputs, the install guide and the website.
 
 ## Where the numbers stand
 
-No Strategy Tester run of the EA has been made yet: the EA was built on a machine where MetaTrader 5 could not be
-started for testing (it was in use). The only results that exist are those of the Python lab of the old bot (data
-2023-01 to 2026-10, Exness XAUUSD, PRD section 1). They are the starting point, not EA results, and by the lab's
-own verdicts none of them is evidence of an edge.
+The numbers below are the EA's own, from the lab terminal's Strategy Tester on the Exness demo server's history
+(`python -m tools.tester.hours`, 2026-11-20, EA 0.9.0; the trading rules of 0.9.1 are the same). Model "1 minute
+OHLC", 10,000 USD, 0.5% risk, the shipped standard preset's caps, one engine and one pair a run.
 
-| Preset | Lab walk-forward | Lab holdout year | Lab verdict |
-|---|---|---|---|
-| E1 US-open range breakout, XAUUSD M5 | 435 trades, +19.4R (profit factor in R 1.12, t 1.0) | 306 trades, +2.3R | weak evidence |
-| E1 London-open range breakout, XAUUSD M15 | 109 trades, +5.8R | 12 trades, +5.9R | not better than chance |
-| E2 Order block, XAUUSD M15 | 56 trades, +1.2R | 21 trades, +10.7R | not better than chance |
+Two things to know when reading them:
 
-The lab's US-open figures alone already miss two rows of the gate (profit factor >= 1.3, t >= 1.64).
+- **They are not a walk-forward.** Each run uses one fixed group of settings over 2023-01-02 to 2025-10-15. The
+  old bot's lab chose those settings on the same years, so this period flatters them. A true walk-forward would
+  be no better. The row is filled in to show how far each preset is from the bar, and every one misses it even so.
+- **The holdout** (2025-10-16 to 2026-11-01) was run once with the same settings. The old bot's lab had already
+  looked at this year, so it is a check and not a clean test.
+
+Two searches for something better found nothing (`docs/hours-check.md`, `docs/strategy-search.md`): no extra
+hours, no other rule and no time of day passed.
 
 ## Gate tables
-
-"open" = not measured yet.
 
 ### E1 US-open range breakout, XAUUSD M5 (Exness Standard)
 
 | Check | Bar | Result | |
 |---|---|---|---|
-| Walk-forward profit factor, after costs | >= 1.3 | not run in the Strategy Tester (lab: 1.12 in R) | open |
-| Walk-forward trades | >= 100 | not run (lab: 435) | open |
-| t-statistic of the average R | >= 1.64 | not run (lab: 1.0) | open |
-| Still profitable with the spread 1.5 times wider | yes | not run | open |
-| Maximum drawdown at 0.5% risk | <= 15% | not run | open |
-| Holdout year | profitable | not run (lab: +2.3R) | open |
+| Profit factor after costs, 2023-01 to 2025-10 (fixed settings) | >= 1.3 | 1.24 | fail |
+| Trades | >= 100 | 660 | pass |
+| t-statistic of the average R | >= 1.64 | 2.19 | pass |
+| Still profitable with the spread 1.5 times wider | yes | +48.6R | pass |
+| Maximum drawdown at 0.5% risk | <= 15% | 10.2% | pass |
+| Holdout year | profitable | 232 trades, +0.8R, +84 USD, profit factor 1.02: flat | pass, barely |
 | Demo forward test | >= 8 weeks, results inside the backtest's range | not started | open |
 
-**Does not pass the gate: ships switched off, labelled experimental.**
+**Does not pass the gate: ships switched off, labelled experimental.** It is the nearest of all: the old bot's
+walk-forward gave it a profit factor of 1.12 (t 1.0), and the second search's 1.13 (t 1.09).
 
 ### E1 London-open range breakout, XAUUSD M15 (Exness Standard)
 
 | Check | Bar | Result | |
 |---|---|---|---|
-| Walk-forward profit factor, after costs | >= 1.3 | not run | open |
-| Walk-forward trades | >= 100 | not run (lab: 109) | open |
-| t-statistic of the average R | >= 1.64 | not run | open |
-| Still profitable with the spread 1.5 times wider | yes | not run | open |
-| Maximum drawdown at 0.5% risk | <= 15% | not run | open |
-| Holdout year | profitable | not run (lab: +5.9R on 12 trades) | open |
+| Profit factor after costs, 2023-01 to 2025-10 (fixed settings) | >= 1.3 | 0.98 | fail |
+| Trades | >= 100 | 86 | fail |
+| t-statistic of the average R | >= 1.64 | 0.08 | fail |
+| Still profitable with the spread 1.5 times wider | yes | -1.6R | fail |
+| Maximum drawdown at 0.5% risk | <= 15% | 12.3% | pass |
+| Holdout year | profitable | 13 trades, +5.0R: too few to mean anything | pass |
 | Demo forward test | >= 8 weeks, results inside the backtest's range | not started | open |
 
 **Does not pass the gate: ships switched off, labelled experimental.**
@@ -55,17 +56,37 @@ The lab's US-open figures alone already miss two rows of the gate (profit factor
 
 | Check | Bar | Result | |
 |---|---|---|---|
-| Walk-forward profit factor, after costs | >= 1.3 | not run | open |
-| Walk-forward trades | >= 100 | not run (lab: 56, below the bar) | open |
-| t-statistic of the average R | >= 1.64 | not run | open |
-| Still profitable with the spread 1.5 times wider | yes | not run | open |
-| Maximum drawdown at 0.5% risk | <= 15% | not run | open |
-| Holdout year | profitable | not run (lab: +10.7R on 21 trades) | open |
+| Profit factor after costs, 2023-01 to 2025-10 (fixed settings) | >= 1.3 | 1.23 | fail |
+| Trades | >= 100 | 105 | pass |
+| t-statistic of the average R | >= 1.64 | 0.96 | fail |
+| Still profitable with the spread 1.5 times wider | yes | +14.5R | pass |
+| Maximum drawdown at 0.5% risk | <= 15% | 5.4% | pass |
+| Holdout year | profitable | 19 trades, +4.9R: too few to mean anything | pass |
 | Demo forward test | >= 8 weeks, results inside the backtest's range | not started | open |
 
 **Does not pass the gate: ships switched off, labelled experimental.**
 
-## How to fill the tables in (owner steps)
+### The built-in pair settings (forex, and gold on E3)
+
+The same runs for every other engine-pair the EA carries. None has both a profit factor of 1.3 and a t of 1.64.
+
+| Engine, pair | 2023-01 to 2025-10: trades, profit factor, total R, t | R at 1.5x spread | Drawdown | Holdout: trades, profit factor, total R |
+|---|---|---|---|---|
+| E1L EURUSD | 241, 1.05, +7.9R, 0.41 | +1.6R | 11.4% | 71, 1.23, +7.5R |
+| E1L GBPUSD | 218, 1.04, +5.5R, 0.29 | -0.5R | 6.0% | 76, 0.76, -11.2R |
+| E1L USDJPY | 133, 1.20, +14.9R, 1.04 | +10.2R | 5.0% | 64, 1.08, +3.5R |
+| E2 EURUSD | 58, 1.26, +10.2R, 0.76 | +7.1R | 8.0% | 25, 0.93, -1.2R |
+| E2 GBPUSD | 108, 1.07, +4.4R, 0.30 | +0.9R | 7.6% | 35, 0.66, -7.2R |
+| E2 USDJPY | 104, 0.76, -16.8R, -1.06 | -21.3R | 16.9% | 28, 1.12, +2.3R |
+| E3 XAUUSD | 80, 1.29, +11.9R, 1.08 | +9.8R | 4.0% | 17, 1.19, +1.8R |
+| E3 EURUSD | 72, 0.93, -2.9R, -0.29 | -6.0R | 4.6% | 13, 0.14, -9.4R |
+| E3 GBPUSD | 52, 0.81, -5.6R, -0.68 | -7.6R | 5.6% | 14, 0.99, -0.0R |
+| E3 USDJPY | 43, 1.66, +17.1R, 1.40 | +14.2R | 2.0% | 25, 0.50, -9.8R |
+| E5 USDJPY | 56, 1.27, +6.9R, 0.70 | +5.9R | 2.7% | 15, 1.58, +3.7R |
+
+**None passes the gate: all ship switched off, labelled experimental.** BTCUSD was not in these runs.
+
+## How to replace these with a true walk-forward (owner steps)
 
 Close MetaTrader 5 first: the tester tool starts its own terminal and refuses to run while one is open.
 
@@ -93,5 +114,5 @@ the wider-spread row charges every trade half of its entry spread again, and the
 trade's R at 0.5% risk. PRD 9.3 does not say how the wider spread is to be simulated; this is the cheapest honest
 reading, and it cannot find a trade that a wider spread would have stopped out.
 
-`tools/tester/run.py` and the journal-based gate are tested with `pytest`, but **the tester tool has never
-started a real terminal**: its first real run is itself a test (see `docs/verification.md`).
+`tools/tester/run.py` and the journal-based gate are tested with `pytest`. The tester automation has run a real
+terminal since 2026-11-18 (`docs/verification.md`); the manual walk-forward of steps 2 to 5 has not been done.

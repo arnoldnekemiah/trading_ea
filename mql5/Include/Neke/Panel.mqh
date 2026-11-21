@@ -230,8 +230,19 @@ public:
       Destroy(reason);
      }
 
-   //--- `scale_pct`: 100 = the layout as written for a 96 DPI screen; 0 = from this screen's DPI
+   //--- `scale_pct`: 100 = the layout as written for a 96 DPI screen; 0 = from this screen's DPI.
+   //    A build that stops half-way removes what it made, so the EA can try again (it does, from its timer)
    bool              Build(CNkContext *context, CNkTrader *trader_ptr, const int x, const int y, const int scale_pct)
+     {
+      if(BuildControls(context, trader_ptr, x, y, scale_pct))
+         return(true);
+      m_created = false;
+      Destroy(REASON_INITFAILED);       // not REASON_PROGRAM: that one would remove the EA
+      return(false);
+     }
+
+   bool              BuildControls(CNkContext *context, CNkTrader *trader_ptr, const int x, const int y,
+                                   const int scale_pct)
      {
       m_ctx = context;
       m_trader = trader_ptr;

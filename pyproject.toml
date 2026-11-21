@@ -1,6 +1,6 @@
 [project]
 name = "neketrader-ea-tools"
-version = "0.9.0"
+version = "0.9.1"
 description = "Tooling for the Neketrader EA: parity harness, Strategy Tester automation, report parsing. Never runs in production."
 requires-python = ">=3.11"
 dependencies = ["pandas>=2.2", "numpy", "pyarrow", "pydantic>=2", "pydantic-settings", "pyyaml", "loguru", "cryptography"]

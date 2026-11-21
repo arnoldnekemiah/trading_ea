@@ -1,6 +1,6 @@
 # Verification record
 
-Version 0.9.0, updated 2026-11-18. What was verified, by what, and what was not. Written for the owner and for
+Version 0.9.1, updated 2026-11-21. What was verified, by what, and what was not. Written for the owner and for
 whoever continues the build.
 
 ## Since 2026-11-18: tested inside MetaTrader
@@ -12,16 +12,21 @@ the broker (CLAUDE.md): the Strategy Tester trades a simulated account on the br
 
 | Check | Result |
 |---|---|
-| `Test_All` in MetaTrader: clock, indicators, risk, management, licence signature, parity | 22,332 checks, 0 failed |
+| `Test_All` in MetaTrader: clock, indicators, risk, management, licence signature, parity | 22,332 checks, 0 failed (run again on 0.9.1, 2026-11-21) |
 | Parity on recorded bars (Test_Parity): 3 gold presets + 15 built-in pair settings, 14.5 months each | 18 of 18 identical to the reference, bar by bar |
 | Parity on the broker's own bars (DecisionDump + `tools.parity.compare`), 2025-06 to 2026-11 | 18 of 18 identical |
-| Strategy Tester scenarios (`python -m tools.tester.e2e`, out/e2e/summary.md) | 19 of 19 pass; see "Strategy Tester" below |
+| Strategy Tester scenarios (`python -m tools.tester.e2e`, out/e2e/summary.md) | 19 of 19 pass, and again on 0.9.1 (2026-11-21) with the same trade counts; see "Strategy Tester" below |
 | Licence check over WebRequest inside MetaTrader (`python -m tools.licence.mt5_e2e`) | not run: needs the owner step below |
 | The live licence server `https://trader.ikondesoft.com` against the EA's compiled key (`LicenceKey.mqh`) | `/health` ok; a check with an unknown key answered `unknown_key`, and its signature verifies with the key compiled into the EA (EA's verifier mirror); a changed answer is refused |
 | More forex hours (`python -m tools.tester.hours`, 2026-11-20; `docs/hours-check.md`) | 11 of 11 built-in pair settings trade the same when typed in as inputs; 41 choosing-period runs and 15 holdout runs, all clean (every order with SL and TP). No block of new hours passed both periods; no window changed |
 | Closing the book at a collective profit or loss (`python -m tools.tester.basket`, 2026-11-20; `docs/basket-check.md`) | The owner's low-balance settings from 100 USD in the tester (410 and 749 trades, clean), replayed on M1 bars that match the tester's entries to 0.5-0.7% of the stop; no rule better in both periods; not added to the EA |
 | Strategy search for all forex hours (`python -m tools.research.lab`, 2026-11-20; `docs/strategy-search.md`) | 4 families, 160 backtests on 2023-01 to 2025-10, walk-forward out of sample 2024-01 to 2025-10: all four lose (profit factor 0.78-0.87), about zero before costs; holdout untouched |
-| Customer package (`python -m tools.package`, `dist/NeketraderEA-0.9.0.zip`) | built; checksums verify; the packaged `.ex5` is the one the Strategy Tester ran |
+| Second strategy search (`tools.research.lab` families `us_open_fx`, `us_open_gold`; `tools.research.hours_study`, 2026-11-20) | 22 backtests on 2023-01 to 2025-10: the US-open breakout on the three dollar pairs loses out of sample (profit factor 0.96); gold with no target or one trade a day stays below the bar (1.13, t 1.09); of 140 time-of-day slots none beats its cost in both periods; holdout untouched |
+| The low-balance preset against three safer variants (`python -m tools.tester.lowbalance`, 2026-11-20; `docs/low-balance-check.md`) | 8 runs from 100 USD, all clean (every order with SL and TP). On 2023-01 to 2025-10 every variant reached the 60% drawdown limit (as shipped in 16 days, at 3% in 11 to 12 months); no preset changed |
+| A scalping mode (`tools.research.lab` family `scalp_quick`, 2026-11-21; `docs/strategy-search.md`, third section) | 8 backtests on gold and BTCUSD, the breakout with a 1R or 1.5R target and a 30- or 60-minute hold: walk-forward profit factor 0.91 on Standard, 0.96 on Raw, 0.97 on Zero; fails on all three; holdout untouched |
+| A 10 USD account with sound risk rules (`python -m tools.tester.cent`, 2026-11-21; `docs/small-accounts.md`) | 4 runs of the standard preset from the cent equivalent of 10 USD, all clean: every trade at 0.5% (2.45% at most with gold allowed), stopped by the 10% or 20% drawdown limit. **Not verified on a real cent account** |
+| Customer package (`python -m tools.package`, `dist/NeketraderEA-0.9.1.zip`) | built; checksums verify; the packaged `.ex5` is byte for byte the one `Test_All` and the Strategy Tester ran; both presets have every engine off and no licence input |
+| The two fixes of 0.9.1 (licence message and 15-second wait; panel built again after a failure) | compile with zero warnings; **not exercised**: the lab cannot make the licence server slow or a panel fail to draw. The owner sees them on a chart |
 
 The table "First runs" further down is the owner's own first session; the sections after it describe how the
 logic was checked before MetaTrader was available.
