@@ -12,7 +12,9 @@ It refuses to build when:
   - LicenceKey.mqh is the placeholder, or its address is not https (tools/licence/gen_mqh.py makes it);
   - the compiled EA is older than any of its sources;
   - a shipped preset switches an engine on (no preset ships switched on unless it passed the gate, CLAUDE.md), or
-    carries a licence key line (a preset saved from MetaTrader holds the owner's key).
+    carries a licence key line (a preset saved from MetaTrader holds the owner's key), or an input of the owner
+    build's engine E6;
+  - the EA to package is not NeketraderEA.ex5 (the owner build, NeketraderEA_Owner.ex5, never ships: PRD 16 B34).
 It warns, and still builds, when a customer document still has TODO notes, placeholders or missing screenshots.
 """
 
@@ -36,6 +38,7 @@ from tools.tester.run import read_set
 ROOT = Path(__file__).resolve().parents[1]
 EA_SOURCE = ROOT / "mql5" / "Experts" / "Neke" / "NeketraderEA.mq5"
 EA_BUILT = ROOT / "build" / "ex5" / "NeketraderEA.ex5"
+OWNER_PREFIX = "E6_"  # the inputs of the owner build's engine (mql5/Include/Neke/EngineInputsOwner.mqh)
 INCLUDE = ROOT / "mql5" / "Include" / "Neke"
 PRESETS = ROOT / "mql5" / "Presets" / "Neke"
 DIST = ROOT / "dist"
@@ -122,6 +125,15 @@ def check_presets(presets: list[Path]) -> None:
         licence_lines = sorted(set(values) & set(NOT_IN_PRESETS))
         if licence_lines:
             raise PackageError(f"{preset.name} carries {', '.join(licence_lines)}: a shipped preset holds no licence")
+        owner = sorted(k for k in values if k.startswith(OWNER_PREFIX))
+        if owner:
+            raise PackageError(f"{preset.name} carries {owner[0]}: engine E6 is in the owner build only")
+
+
+def check_not_owner_build(ex5: Path) -> None:
+    """Only the customer EA ships; the owner build (engine E6, PRD 16 B34) never does."""
+    if ex5.name != EA_BUILT.name:
+        raise PackageError(f"{ex5.name} is not {EA_BUILT.name}: only the customer EA is packaged")
 
 
 def unfinished(text: str) -> list[str]:
@@ -213,6 +225,7 @@ def assemble(
     ex5: Path, presets: list[Path], docs_dir: Path, lic: Licence, ver: str, dist: Path
 ) -> tuple[Path, list[str]]:
     """Write dist/NeketraderEA-<ver>/ and its zip; return the zip and the warnings."""
+    check_not_owner_build(ex5)
     name = f"NeketraderEA-{ver}"
     folder = dist / name
     if folder.exists():

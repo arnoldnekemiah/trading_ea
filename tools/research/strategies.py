@@ -113,7 +113,7 @@ class Config:
         self.name, self.symbols, self.timeframe, self.version, self.p = name, [symbol], p.tf, 1, p
 
     def params_for(self, symbol: str):
-        return _Mgmt(self.p.management) if self.p.management is not None else _Mgmt(None)
+        return _Mgmt(getattr(self.p, "management", None))
 
 
 @dataclass
@@ -365,4 +365,187 @@ def build(p, symbol: str):
         return ScalpBreakout(), StrategyConfig(
             name="scalp_breakout", version=0, magic=1, timeframe=p.tf, symbols=[symbol], defaults=defaults
         )
+    if isinstance(p, ScalpParams):
+        return OverlapScalp(p), Config(p.family, symbol, p)
     return make(p), Config(p.family, symbol, p)
+
+
+# ----------------------------------------------------------------------------- the fourth batch (2026-11-21)
+#
+# The owner's scalper for the London-New York overlap (owner build only, PRD 7.2 E6 and 16 B34), fixed before any
+# run. Gold on M5: there a round trip costs 9% of a median overlap bar, against 19-24% on forex and BTCUSD.
+# Entries on bars that close after 13:00 and up to 15:45 London; out at the target, the stop, after hold_min
+# minutes, or at 16:00 London. Two rules:
+#
+#   pullback  trend: EMA(20) above EMA(50) and the close above EMA(50); one of the last 3 bars came within 0.2 ATR
+#             of EMA(20); the bar is bullish and closes above EMA(20) and the previous high. Stop 0.2 ATR beyond
+#             the 3 bars' extreme. Sells mirror it
+#   burst     a bar of at least 1.5 times the previous ATR, its body at least 60% of it, closing in its outer
+#             quarter; the stop at the bar's middle
+#
+# Both: the stop from the close is 0.5 to 2 ATR, the spread at most 25% of the stop, at most 4 trades a day.
+# This is a vectorised version written apart from the mirror (tools/mirror/engines.py OverlapScalper, the
+# MQL5's twin); tests/test_research.py checks that the two take the same trades on recorded bars.
+
+SCALP_RULES = ("pullback", "burst")
+
+
+@dataclass
+class ScalpParams:
+    family: str
+    rule: str = "pullback"
+    tf: str = "M5"
+    rr: float = 1.0
+    hold_min: int = 30
+    per_day: int = 4
+    session_start: int = 13 * 60
+    entry_end: int = 15 * 60 + 45
+    exit_time: int = 16 * 60
+    ema_fast: int = 20
+    ema_slow: int = 50
+    pullback_bars: int = 3
+    touch_atr: float = 0.2
+    sl_buffer_atr: float = 0.2
+    burst_range_atr: float = 1.5
+    burst_body_frac: float = 0.6
+    burst_close_frac: float = 0.25
+    min_stop_atr: float = 0.5
+    max_stop_atr: float = 2.0
+    max_spread_stop_frac: float = 0.25
+
+    def key(self) -> str:
+        import json
+
+        return json.dumps(self.__dict__, sort_keys=True)
+
+    def label(self) -> str:
+        return f"{self.rule}, target {self.rr:g}R, out within {self.hold_min} min"
+
+
+LONDON = "Europe/London"
+
+
+def london_minute(close_utc: pd.DatetimeIndex) -> np.ndarray:
+    local = close_utc.tz_convert(LONDON)
+    return (local.hour * 60 + local.minute).to_numpy()
+
+
+def london_exit(close_utc: datetime, minute: int) -> datetime:
+    """`minute` of the London day the bar closed on, in UTC."""
+    local = pd.Timestamp(close_utc).tz_convert(LONDON)
+    out = local.normalize() + pd.Timedelta(minutes=minute)
+    return out.tz_convert("UTC").to_pydatetime()
+
+
+def _ea_indicators(bars: pd.DataFrame, p: ScalpParams) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """ATR(14), EMA(fast) and EMA(slow) as the EA defines them (PRD 7.2), from the mirror's verified indicators."""
+    from tools.mirror import indicators as ind  # noqa: PLC0415
+
+    x = ind.BarCtx(
+        300,
+        [0] * len(bars),
+        bars["open"].tolist(),
+        bars["high"].tolist(),
+        bars["low"].tolist(),
+        bars["close"].tolist(),
+        [0] * len(bars),
+    )
+    return (
+        np.asarray(ind.atr(x, 14), float),
+        np.asarray(ind.ema_of(x.c, p.ema_fast), float),
+        np.asarray(ind.ema_of(x.c, p.ema_slow), float),
+    )
+
+
+def scalp_setups(bars: pd.DataFrame, p: ScalpParams, tf_s: int = 300) -> pd.DataFrame:
+    """For every bar: the side (+1, -1, 0) and the stop level, from bars up to that one only."""
+    o, h, lo, c = (bars[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+    a, ef, es = _ea_indicators(bars, p)
+    n = len(c)
+    m = london_minute(bars.index + pd.Timedelta(seconds=tf_s))
+    window = (m > p.session_start) & (m <= p.entry_end)
+    min_hist = max(3 * 14, 30)  # the EA's MinHistory; the EMAs are NaN while they warm up
+    ok = window & (np.arange(n) + 1 >= min_hist) & np.isfinite(a) & (a > 0)
+    side = np.zeros(n, int)
+    level = np.full(n, np.nan)
+    prev_h = np.concatenate([[np.nan], h[:-1]])
+    prev_l = np.concatenate([[np.nan], lo[:-1]])
+    if p.rule == "pullback":
+        k = p.pullback_bars
+        valid = np.isfinite(ef) & np.isfinite(a)
+        up = (ef > es) & (c > es) & np.isfinite(es)
+        down = (ef < es) & (c < es) & np.isfinite(es)
+        near_up = pd.Series(valid & (lo <= ef + p.touch_atr * a)).rolling(k, min_periods=k).max().to_numpy() > 0
+        near_down = pd.Series(valid & (h >= ef - p.touch_atr * a)).rolling(k, min_periods=k).max().to_numpy() > 0
+        low_k = pd.Series(lo).rolling(k, min_periods=k).min().to_numpy()
+        high_k = pd.Series(h).rolling(k, min_periods=k).max().to_numpy()
+        buy = ok & up & near_up & (c > o) & (c > ef) & (c > prev_h)
+        sell = ok & down & near_down & (c < o) & (c < ef) & (c < prev_l)
+        level = np.where(buy, low_k - p.sl_buffer_atr * a, np.where(sell, high_k + p.sl_buffer_atr * a, np.nan))
+    else:
+        pa = np.concatenate([[np.nan], a[:-1]])
+        rng = h - lo
+        body = np.abs(c - o)
+        big = ok & np.isfinite(pa) & (pa > 0) & (rng >= p.burst_range_atr * pa) & (body >= p.burst_body_frac * rng)
+        buy = big & (c > o) & (c >= h - p.burst_close_frac * rng)
+        sell = big & (c < o) & (c <= lo + p.burst_close_frac * rng)
+        level = np.where(buy | sell, (h + lo) / 2.0, np.nan)
+    side = np.where(buy, 1, np.where(sell, -1, 0))
+    dist = (c - level) * side
+    sized = (dist >= p.min_stop_atr * a) & ((p.max_stop_atr <= 0) | (dist <= p.max_stop_atr * a))
+    side = np.where((side != 0) & sized, side, 0)
+    return pd.DataFrame({"atr": a, "side": side, "level": level}, index=bars.index)
+
+
+class OverlapScalp(Candidate):
+    name = "overlap_scalp"
+
+    def wanted_mask(self, index: pd.DatetimeIndex, config, symbol: str) -> np.ndarray:
+        m = london_minute(index + self.tf)
+        return (m > self.p.session_start) & (m <= self.p.entry_end)
+
+    def prepare(self, bars: pd.DataFrame, config, symbol: str) -> pd.DataFrame:
+        return scalp_setups(bars, self.p, int(self.tf.total_seconds()))
+
+    def history_bars(self, config, symbol: str) -> int:
+        return 600
+
+    def evaluate_at(self, ctx: dict, i: int, symbol: str, spec, tick, config) -> Decision:
+        p = self.p
+        s = int(ctx["side"][i])
+        if s == 0:
+            return Decision(None, "no setup")
+        side = Side.BUY if s > 0 else Side.SELL
+        entry = tick.ask if s > 0 else tick.bid
+        sl = float(ctx["level"][i])
+        risk = (entry - sl) * s
+        if not risk > 0:
+            return Decision(None, "price beyond the stop")
+        tp = entry + s * p.rr * risk
+        if p.max_spread_stop_frac > 0 and tick.ask - tick.bid > p.max_spread_stop_frac * risk:
+            return Decision(None, "spread too wide for the stop")
+        close_t = ctx["index"][i].to_pydatetime() + self.tf
+        expires = london_exit(close_t, p.exit_time)
+        if p.hold_min > 0 and close_t + timedelta(minutes=p.hold_min) < expires:
+            expires = close_t + timedelta(minutes=p.hold_min)
+        if expires <= close_t:
+            return Decision(None, "after the time exit")
+        entry_r, sl_r, tp_r = spec.round_price(entry), spec.round_price(sl), spec.round_price(tp)
+        if (s > 0 and not (sl_r < entry_r < tp_r)) or (s < 0 and not (tp_r < entry_r < sl_r)):
+            return Decision(None, "price beyond levels")
+        if (s < 0 and sl_r <= tick.ask) or (s > 0 and sl_r >= tick.bid):
+            return Decision(None, "SL inside the spread")
+        sig = Signal(
+            strategy=self.name,
+            symbol=symbol,
+            side=side,
+            entry=entry_r,
+            sl=sl_r,
+            tp=tp_r,
+            reason=f"{p.rule} {side.value}",
+            bar_time=ctx["index"][i].to_pydatetime(),
+            expires_at=expires,
+            config_version=1,
+            timeframe=p.tf,
+        )
+        return Decision(sig, sig.reason)

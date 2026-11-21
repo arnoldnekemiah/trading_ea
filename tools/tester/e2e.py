@@ -313,6 +313,7 @@ def run_tester(
     deposit: float = 10_000.0,
     news: str = "history",
     prefix: str = "neke-e2e",
+    expert: str | None = None,
 ) -> Path:
     """One tester run of the EA in the lab terminal with these inputs; its journals, the agent's log and the
     report are collected into `out` (emptied first). Runs must go one at a time: they share the journal folder."""
@@ -322,7 +323,10 @@ def run_tester(
     write_set_file(LAB / "MQL5" / "Profiles" / "Tester" / set_name, inputs)
     write_set_file(out / set_name, inputs)
     prepare_news(news)
-    ini = tester_ini(symbol, "M5", date_from, date_to, set_name, f"{prefix}-{name}", deposit=deposit, model=model)
+    extra = {"expert": expert} if expert else {}
+    ini = tester_ini(
+        symbol, "M5", date_from, date_to, set_name, f"{prefix}-{name}", deposit=deposit, model=model, **extra
+    )
     (out / "tester.ini").write_text(ini)
     journal = common_files() / "Neke" / "tester"
     shutil.rmtree(journal, ignore_errors=True)
@@ -389,8 +393,11 @@ def _entry_window(s: Scenario, slot: str, base: str) -> tuple[str, int, int]:
                 return sess["tz"] or "UTC", hhmm(sess["start_utc"]), hhmm(sess["end_utc"])
     if slot in BREAKOUT_SLOTS:
         return CLOCKS[str(inputs[f"{slot}_Tz"])], hhmm(inputs[f"{slot}_RangeEnd"]), hhmm(inputs[f"{slot}_EntryEnd"])
-    return (CLOCKS[str(inputs[f"{slot}_SessionTz"])], hhmm(inputs[f"{slot}_SessionStart"]),
-            hhmm(inputs[f"{slot}_SessionEnd"]))
+    return (
+        CLOCKS[str(inputs[f"{slot}_SessionTz"])],
+        hhmm(inputs[f"{slot}_SessionStart"]),
+        hhmm(inputs[f"{slot}_SessionEnd"]),
+    )
 
 
 def opened_in_window(t: pd.Timestamp, slot: str, window: tuple[str, int, int]) -> bool:

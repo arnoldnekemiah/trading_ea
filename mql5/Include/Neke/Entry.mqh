@@ -140,7 +140,11 @@ public:
       ctx.AccountStateFor(e.live, paper, now, state);
       double loss_per_lot = NkLossPerLot(spec.name, e.live.side, e.live.entry, e.live.sl);
       NkRiskDecision risk;
-      NkCheckEntry(e.live, spec, tick, ctx.risk, state, now, GetPointer(ctx.news), loss_per_lot, risk);
+      NkRiskConfig limits = ctx.risk;
+      int own_count = ctx.OwnDailyCount(signal.engine);
+      if(own_count > 0)
+         limits.max_trades_per_symbol_per_day = own_count;   // an engine with its own count (PRD 16 B34)
+      NkCheckEntry(e.live, spec, tick, limits, state, now, GetPointer(ctx.news), loss_per_lot, risk);
       if(risk.verdict != NK_ALLOW)
         {
          //--- a loss limit switches real trading off; paper trading has nothing to protect

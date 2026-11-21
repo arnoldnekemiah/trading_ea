@@ -173,4 +173,70 @@ t -2.37).
 | BTCUSD, fast breakout | old bot's lab | 777 | -60.5R |
 | BTCUSD, fade the band | old bot's lab | 191 | -28.7R |
 | Night fade, four pairs | first search | 1722 | -218.2R |
-| Gold and BTCUSD, breakout with a quick exit | this search | 1538 | -42.9R |
+| Gold and BTCUSD, breakout with a quick exit | third search | 1538 | -42.9R |
+| Gold, EURUSD, GBPUSD, overlap pullback and burst | fourth search | 2111 | -311.8R |
+
+## Fourth search: the owner's overlap scalper (2026-11-21)
+
+The owner asked for a scalper that enters and exits fast, trades only in the London-New York overlap, and runs on
+the owner's own demo account only. The owner knows the record above and asked for it anyway. So it is **built**
+whatever the result, as engine E6 in an owner-only build (PRD 7.2 E6, section 16 B34), and starts off.
+
+**It fails the gate.** On gold the chosen setting was about flat on the holdout (profit factor 0.98, -2.8R in 396
+trades). On EURUSD and GBPUSD it loses clearly.
+
+### Where and when (measured before choosing the rule)
+
+Overlap: 13:00-16:00 London, 2023-01 to 2025-10, Exness Standard. Cost = recorded spread plus slippage both ways,
+against the median bar.
+
+| | Gold | EURUSD | GBPUSD | USDJPY | BTCUSD |
+|---|---|---|---|---|---|
+| Cost / median M5 bar | **9%** | 24% | 23% | 19% | 23% |
+| Cost / median M1 bar | 22% | 57% | 55% | 45% | 55% |
+
+So: gold on M5. EURUSD and GBPUSD were run as a comparison.
+
+### The candidates (fixed before any run)
+
+Entries on bars that close from 13:05 to 15:45 London. Out at the target, the stop, after 30 or 60 minutes, or at
+16:00 London. At most 4 trades a day, one open at a time. The stop is 0.5 to 2 ATR from the close, and no trade
+while the spread is over 25% of the stop.
+
+- **Pullback:** in an EMA(20)/EMA(50) trend, a bounce off EMA(20); the stop beyond the last 3 bars' extreme.
+- **Burst:** a bar of at least 1.5 ATR with a strong body, closing at its extreme; the stop at its middle.
+
+Grid: target 1R or 1.5R, out within 30 or 60 minutes (8 settings), priced on Standard, Raw and Zero. The research
+class and the EA's mirror were written apart and take the same trades (0 differences on 6 months of gold before
+the run, and on 14 months of recorded bars in `tests/test_overlap_scalper.py`).
+
+### Walk-forward, out of sample (2024-01 to 2025-10)
+
+| Account | Symbol | Trades | Win | Profit factor | Total R | t | Drawdown |
+|---|---|---|---|---|---|---|---|
+| Standard | Gold | 687 | 46% | 0.90 | -27.9 | -1.08 | 20.8% |
+| Standard | EURUSD | 686 | 41% | 0.68 | -109.8 | -4.51 | 44.7% |
+| Standard | GBPUSD | 738 | 37% | 0.61 | -174.1 | -6.47 | 58.8% |
+| Raw | Gold | 687 | 46% | 0.92 | -21.5 | -0.84 | 18.7% |
+| Zero | Gold | 687 | 46% | 0.92 | -22.4 | -0.87 | 19.0% |
+
+On the whole choosing period (in sample), gold's best setting was the pullback with a 1R target, out within 60
+minutes: 1036 trades, profit factor 0.88, -51.1R. Every burst setting lost more (t -3.7 to -5.8): on gold a burst
+in the overlap tends to turn back rather than run on.
+
+### Holdout (2025-10-16 to 2026-10-15, run once)
+
+Only the chosen setting, on gold. It was run although the setting failed, because it is built either way; the
+earlier searches kept the holdout for a passer.
+
+| Trades | Win | Profit factor | Total R | t | Drawdown |
+|---|---|---|---|---|---|
+| 396 | 50% | 0.98 | -2.8 | -0.15 | 9.5% |
+
+### What it shows
+
+- **The rule, not the spread, is the problem.** On gold a round trip costs about 0.05R; Raw and Zero pricing
+  barely change the result.
+- **Forex in the overlap is worse than gold** for these rules, by more than its higher cost.
+- **The best forward estimate is "about flat, a little below zero".** Over the holdout year at 0.5% a trade that
+  is about -1.4%, after a deepest fall of 9.5% on the way (about 20R). The demo will show whether real fills match.

@@ -197,6 +197,12 @@ void NkTestParity(CNkTestKit &t)
       NkParityOne(t, e, NK_PAIR_BASE[k]);
       delete e;
      }
+#ifdef NEKE_OWNER_BUILD
+   //--- E6, the owner build's overlap scalper: against the Python mirror's decisions (PRD 16 B34)
+   CNkOverlapScalper *scalper = NkMakeE6();
+   NkParityOne(t, scalper, "XAUUSD");
+   delete scalper;
+#endif
    t.End();
   }
 

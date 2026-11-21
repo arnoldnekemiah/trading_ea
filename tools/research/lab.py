@@ -50,11 +50,12 @@ FAMILY_SYMBOLS = {
     "us_open_fx": ["EURUSD", "GBPUSD", "USDJPY"],
     "us_open_gold": ["XAUUSD"],
     "scalp_quick": ["XAUUSD", "BTCUSD"],
+    "overlap_scalp": ["XAUUSD", "EURUSD", "GBPUSD"],
 }
 # Families also judged on the cheaper Exness account types: the old lab's figures (research/evidence.py
 # COST_SCENARIOS: Raw spread 0.4x Standard's and 7 USD a lot round trip; Zero 0.2x and 11 USD). The same trades,
 # re-priced; the walk-forward chooses on each account type's own costs.
-PRICED = {"scalp_quick"}
+PRICED = {"scalp_quick", "overlap_scalp"}
 
 
 def symbols_of(family: str) -> list[str]:
@@ -107,6 +108,13 @@ GRIDS: dict[str, list] = {
     "us_open_gold": [st.RefParams("us_open_gold", rr=rr, per_day=n) for rr in (2.0, st.NO_TARGET) for n in (1, 2)],
     # the third batch (2026-11-21): a scalping mode, the same breakout with a quick exit
     "scalp_quick": [st.RefParams("scalp_quick", rr=rr, hold_min=m) for rr in (1.0, 1.5) for m in (30, 60)],
+    # the fourth batch (2026-11-21): the owner's overlap scalper (engine E6, owner build only)
+    "overlap_scalp": [
+        st.ScalpParams("overlap_scalp", rule=r, rr=rr, hold_min=m)
+        for r in st.SCALP_RULES
+        for rr in (1.0, 1.5)
+        for m in (30, 60)
+    ],
 }
 
 
@@ -313,7 +321,7 @@ def select_results() -> dict:
             w = walk_forward(t)
             per[s] = score(w)
             oos.append(w)
-            if isinstance(grid[0], st.RefParams):  # each setting on the whole choosing period (in sample)
+            if isinstance(grid[0], (st.RefParams, st.ScalpParams)):  # each setting on the whole choosing period
                 whole[s] = {p.label(): score(t[t["key"] == p.key()]) for p in grid}
         pooled = pd.concat(oos) if oos else pd.DataFrame()
         s = score(pooled)
@@ -393,7 +401,14 @@ def report() -> str:
         ]
     for f in held:
         parts = []
-        lines += [f"### {f}", "", *HEAD]
+        lines += [f"### {f}", ""]
+        if res[f]["fails"]:
+            lines += [
+                "Run once although it failed the walk-forward: the owner builds it anyway (PRD 16 B34). Only the "
+                "setting the walk-forward chose last (the 12 months before the holdout) is run.",
+                "",
+            ]
+        lines += HEAD
         for s in symbols_of(f):
             i = chosen_for_holdout(f, s)
             t = load("holdout", f, s)
@@ -418,6 +433,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("stage", choices=["select", "holdout", "report"])
     parser.add_argument("--family", action="append", default=[])
     parser.add_argument("--workers", type=int, default=12)
+    parser.add_argument(
+        "--owner-build",
+        action="store_true",
+        help="holdout: run it once for the named --family although it did not pass, because the owner builds it "
+        "anyway (PRD 16 B34); the report says so",
+    )
+    parser.add_argument("--symbol", action="append", default=[], help="holdout: only these symbols")
     args = parser.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
     if args.stage == "select":
@@ -425,11 +447,15 @@ def main(argv: list[str] | None = None) -> int:
     elif args.stage == "holdout":
         res = select_results()
         passed = [f for f, r in res.items() if not r["fails"] and (not args.family or f in args.family)]
+        if args.owner_build:
+            passed = list(args.family)
         if not passed:
             print("no family passed the walk-forward: the holdout stays untouched")
             return 0
         for f in passed:  # only the setting chosen for each pair is run
             for s in symbols_of(f):
+                if args.symbol and s not in args.symbol:
+                    continue
                 i = chosen_for_holdout(f, s)
                 if i is not None:
                     t = _task((f, s, i, "holdout"))

@@ -509,3 +509,154 @@ class SupplyDemand(OrderBlock):
                 if proximal < distal and x.c[e] < proximal:
                     zones.append(Zone(SELL, distal, proximal, e))
         return zones
+
+
+# ----------------------------------------------------------------------------- E6 overlap scalper (owner build)
+#
+# PRD 7.2 E6 and 16 B34. No reference in trading_bot: this mirror and the research class
+# tools/research/strategies.py OverlapScalp are written apart and checked against each other on recorded bars.
+
+SCALP_PULLBACK, SCALP_BURST = 0, 1
+
+
+@dataclass
+class ScalpParams:
+    rule: int = SCALP_PULLBACK
+    tz: int = ck.TZ_LONDON
+    session_start: int = 13 * 60  # entries on bars that close after this ...
+    entry_end: int = 15 * 60 + 45  # ... up to and including this
+    exit_time: int = 16 * 60  # every trade is out by then (London's close)
+    ema_fast: int = 20
+    ema_slow: int = 50
+    pullback_bars: int = 3
+    touch_atr: float = 0.2
+    sl_buffer_atr: float = 0.2
+    burst_range_atr: float = 1.5
+    burst_body_frac: float = 0.6
+    burst_close_frac: float = 0.25
+    min_stop_atr: float = 0.5
+    max_stop_atr: float = 2.0
+    rr: float = 1.0
+    max_hold_minutes: int = 60
+    max_spread_stop_frac: float = 0.25
+
+
+@dataclass
+class OverlapScalper:
+    """Engines/OverlapScalper.mqh CNkOverlapScalper."""
+
+    p: ScalpParams = field(default_factory=ScalpParams)
+    atr_period: int = 14
+    tf_s: int = 300
+
+    def min_history(self) -> int:
+        return max(3 * self.atr_period, 30)
+
+    def wants(self, bar_open_utc: int) -> bool:
+        m = ck.clock_minutes(bar_open_utc + self.tf_s, self.p.tz)
+        return self.p.session_start < m <= self.p.entry_end
+
+    def prepare(self, x: BarCtx) -> None:
+        x.atr = ind.atr(x, self.atr_period)
+        x.ema = ind.ema_of(x.c, self.p.ema_fast)
+        x.ema2 = ind.ema_of(x.c, self.p.ema_slow)
+
+    def evaluate(self, x: BarCtx, i: int, tick: Tick, spec: Spec) -> Decision:
+        p = self.p
+        if i < 0 or i >= x.n or i + 1 < self.min_history():
+            return none("not enough history")
+        close_t = x.t[i] + x.tf_s
+        if not self.wants(x.t[i]):
+            return none("outside the overlap")
+        av = x.atr[i]
+        if is_na(av) or not av > 0:
+            return none("ATR unavailable")
+        side = 0
+        level = 0.0
+        if p.rule == SCALP_PULLBACK:
+            ef = x.ema[i]
+            es = x.ema2[i]
+            if is_na(ef) or is_na(es):
+                return none("EMA warming up")
+            up = ef > es and x.c[i] > es
+            down = ef < es and x.c[i] < es
+            if not up and not down:
+                return none("no trend")
+            touched = False
+            low = math.inf
+            high = -math.inf
+            for k in range(i - p.pullback_bars + 1, i + 1):
+                if x.l[k] < low:
+                    low = x.l[k]
+                if x.h[k] > high:
+                    high = x.h[k]
+                if is_na(x.ema[k]) or is_na(x.atr[k]):
+                    continue
+                if up and x.l[k] <= x.ema[k] + p.touch_atr * x.atr[k]:
+                    touched = True
+                if down and x.h[k] >= x.ema[k] - p.touch_atr * x.atr[k]:
+                    touched = True
+            if not touched:
+                return none("no pullback to the EMA")
+            if up:
+                if not (x.c[i] > x.o[i] and x.c[i] > ef and x.c[i] > x.h[i - 1]):
+                    return none("no bounce")
+                side = BUY
+                level = low - p.sl_buffer_atr * av
+            else:
+                if not (x.c[i] < x.o[i] and x.c[i] < ef and x.c[i] < x.l[i - 1]):
+                    return none("no bounce")
+                side = SELL
+                level = high + p.sl_buffer_atr * av
+            note = "pullback"
+        else:
+            pa = x.atr[i - 1]
+            if is_na(pa) or not pa > 0:
+                return none("ATR unavailable")
+            rng = x.h[i] - x.l[i]
+            body = abs(x.c[i] - x.o[i])
+            if rng < p.burst_range_atr * pa:
+                return none(f"no burst ({rng / pa:.1f} ATR)")
+            if body < p.burst_body_frac * rng:
+                return none("burst body too small")
+            if x.c[i] > x.o[i] and x.c[i] >= x.h[i] - p.burst_close_frac * rng:
+                side = BUY
+            elif x.c[i] < x.o[i] and x.c[i] <= x.l[i] + p.burst_close_frac * rng:
+                side = SELL
+            else:
+                return none("burst closed off its extreme")
+            level = (x.h[i] + x.l[i]) / 2.0
+            note = "burst"
+        dist = (x.c[i] - level) * side
+        if dist < p.min_stop_atr * av:
+            return none(f"stop too small ({dist / av:.2f} ATR)")
+        if p.max_stop_atr > 0 and dist > p.max_stop_atr * av:
+            return none(f"stop too large ({dist / av:.2f} ATR)")
+        entry = tick.ask if side == BUY else tick.bid
+        sl = level
+        risk = (entry - sl) * side
+        if not risk > 0:
+            return none("price beyond the stop")
+        tp = entry + side * p.rr * risk
+        if p.max_spread_stop_frac > 0:
+            spread = tick.ask - tick.bid
+            if spread > p.max_spread_stop_frac * risk:
+                return none(
+                    f"spread {spread / risk * 100.0:.0f}% of the stop (max {p.max_spread_stop_frac * 100.0:.0f}%)"
+                )
+        day = ck.local_midnight(close_t, p.tz)
+        expires = ck.local_to_utc(day + p.exit_time * 60, p.tz)
+        if p.max_hold_minutes > 0 and close_t + p.max_hold_minutes * 60 < expires:
+            expires = close_t + p.max_hold_minutes * 60
+        if expires <= close_t:
+            return none("after the time exit")
+        d = Decision(
+            True, "", side, nk_round(entry, spec.digits), nk_round(sl, spec.digits), nk_round(tp, spec.digits), expires
+        )
+        d.reason = f"{note} {side_name(side)}, stop {dist / av:.1f} ATR, {nk_num(p.rr, 2)}R"
+        ok, bad = levels_valid(side, d.entry, d.sl, d.tp)
+        if not ok:
+            return none("price beyond levels: " + bad)
+        if (side == SELL and d.sl <= tick.ask) or (side == BUY and d.sl >= tick.bid):
+            return none("SL inside the spread")
+        return d

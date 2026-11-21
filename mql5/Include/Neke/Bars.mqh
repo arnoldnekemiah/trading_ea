@@ -25,6 +25,7 @@ public:
    //--- indicators, filled by the engine's Prepare()
    double            atr[];
    double            ema[];
+   double            ema2[];        // E6: the slow EMA
    double            htf[];         // +1 / -1 / 0
    double            pct[];         // ATR percentile rank 0..100, NK_NA while warming up
    double            sh[];          // last confirmed swing high, NK_NA before the first

@@ -188,3 +188,23 @@ def test_a_trade_re_priced_on_a_cheaper_account():
     assert raw["spread_at_entry"].tolist() == pytest.approx([96.0, 96.0])
     same = lab.priced(t, spread_x=1.0, commission_rt=0.0)
     assert same["r_net"].tolist() == pytest.approx(t["r_net"].tolist())
+
+
+def test_the_overlap_scalper_reads_the_london_clock_and_is_priced_three_ways():
+    """Its window and exit are on London time in winter and summer, and it is judged on Raw and Zero too."""
+    from datetime import UTC, datetime
+
+    from tools.research import lab
+    from tools.research import strategies as st
+
+    assert st.london_exit(datetime(2025, 1, 15, 14, 0, tzinfo=UTC), 16 * 60) == datetime(2025, 1, 15, 16, 0, tzinfo=UTC)
+    assert st.london_exit(datetime(2025, 7, 15, 13, 0, tzinfo=UTC), 16 * 60) == datetime(2025, 7, 15, 15, 0, tzinfo=UTC)
+    idx = pd.DatetimeIndex(["2025-01-15 12:55", "2025-01-15 13:00", "2025-07-15 12:00", "2025-07-15 14:45"], tz="UTC")
+    s = st.OverlapScalp(st.ScalpParams("overlap_scalp"))
+    # bars closing 13:00 (excluded), 13:05, 13:05 BST and 15:50 BST (after 15:45)
+    assert s.wanted_mask(idx, None, "XAUUSD").tolist() == [False, True, True, False]
+    grid = lab.GRIDS["overlap_scalp"]
+    assert len(grid) == 8 and {p.rule for p in grid} == {"pullback", "burst"}
+    assert {(p.rr, p.hold_min) for p in grid} == {(1.0, 30), (1.0, 60), (1.5, 30), (1.5, 60)}
+    assert all(p.per_day == 4 for p in grid) and "overlap_scalp" in lab.PRICED
+    assert lab.symbols_of("overlap_scalp") == ["XAUUSD", "EURUSD", "GBPUSD"]

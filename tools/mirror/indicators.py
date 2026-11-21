@@ -30,6 +30,7 @@ class BarCtx:
     spread: list[int]
     atr: list[float] = field(default_factory=list)
     ema: list[float] = field(default_factory=list)
+    ema2: list[float] = field(default_factory=list)  # E6: the slow EMA
     htf: list[float] = field(default_factory=list)
     pct: list[float] = field(default_factory=list)
     sh: list[float] = field(default_factory=list)

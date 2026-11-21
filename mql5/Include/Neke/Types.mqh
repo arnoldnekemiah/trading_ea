@@ -53,7 +53,15 @@ enum ENUM_NK_ENGINE_KIND
    NK_ENGINE_RANGE_BREAKOUT = 1,
    NK_ENGINE_ORDER_BLOCK    = 2,
    NK_ENGINE_SUPPLY_DEMAND  = 3,
-   NK_ENGINE_VOLUME_PROFILE = 5
+   NK_ENGINE_VOLUME_PROFILE = 5,
+   NK_ENGINE_SCALPER        = 6    // E6, owner build only (PRD 16 B34)
+  };
+
+//--- E6: which entry rule the overlap scalper runs
+enum ENUM_NK_SCALP_RULE
+  {
+   NK_SCALP_PULLBACK = 0,        // Pullback: a bounce off EMA(20) in the EMA(20)/EMA(50) trend
+   NK_SCALP_BURST    = 1         // Burst: a wide bar with a strong body, closing at its extreme
   };
 
 //--- where an engine's settings for a symbol come from

@@ -532,11 +532,23 @@ def execute(
     keep: bool,
     model: int = MODEL_OHLC_M1,
     deposit: float = DEPOSIT,
+    expert: str | None = None,
 ) -> dict:
     health = out / "health.json"
     if keep and health.exists() and not json.loads(health.read_text())["problems"]:
         return json.loads(health.read_text())
-    e2e.run_tester(name, symbol, inputs, period[0], period[1], out, model=model, deposit=deposit, prefix="neke-hours")
+    e2e.run_tester(
+        name,
+        symbol,
+        inputs,
+        period[0],
+        period[1],
+        out,
+        model=model,
+        deposit=deposit,
+        prefix="neke-hours",
+        expert=expert,
+    )
     log = (out / "agent.log").read_text() if (out / "agent.log").exists() else ""
     problems = e2e.log_problems(log) + e2e.order_problems(e2e.read_csv(out / "orders.csv"))
     facts = {

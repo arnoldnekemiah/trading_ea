@@ -412,6 +412,34 @@ public:
         }
      }
 
+   //--- an engine's own trades-per-day count (E6, PRD 16 B34); 0 = it shares MaxTradesPerSymbolPerDay
+   int               OwnDailyCount(const int engine) const
+     {
+      if(engine < 0 || engine >= engine_count)
+         return(0);
+      return(engines[engine].trades_per_day);
+     }
+
+   bool              HasOwnDailyCount(const string engine_name) const
+     {
+      for(int i = 0; i < engine_count; i++)
+         if(engines[i].name == engine_name)
+            return(engines[i].trades_per_day > 0);
+      return(false);
+     }
+
+   //--- does a trade of `engine_name` use up the turn of `signal`: an engine with its own count counts only its
+   //    own trades, and its trades never use up the other engines' turn (the reference's separate scalp count)
+   bool              SharesTurn(const string engine_name, const NkSignal &signal) const
+     {
+      string mine = EngineName(signal.engine);
+      if(OwnDailyCount(signal.engine) > 0)
+         return(engine_name == mine);
+      if(HasOwnDailyCount(engine_name))
+         return(false);
+      return(risk.trades_scope != NK_SCOPE_ENGINE_PAIR || engine_name == mine);
+     }
+
    //--- trades opened today that use up the signal's turn (EA-FR-21): open ones and closed ones
    int               TradesToday(const NkSignal &signal, const bool paper, const datetime now_utc, string &used_by) const
      {
@@ -422,7 +450,7 @@ public:
         {
          if(trades[i].paper != paper || trades[i].base != signal.base || trades[i].open_time < day)
             continue;
-         if(risk.trades_scope == NK_SCOPE_ENGINE_PAIR && trades[i].engine_name != EngineName(signal.engine))
+         if(!SharesTurn(trades[i].engine_name, signal))
             continue;
          n++;
          NoteUser(used_by, trades[i].engine_name, signal.engine);
@@ -433,7 +461,7 @@ public:
             break;                              // the ledger is in closing order: nothing older opened today
          if(ledger[i].paper != paper || ledger[i].base != signal.base || ledger[i].open_time < day)
             continue;
-         if(risk.trades_scope == NK_SCOPE_ENGINE_PAIR && ledger[i].engine_name != EngineName(signal.engine))
+         if(!SharesTurn(ledger[i].engine_name, signal))
             continue;
          n++;
          NoteUser(used_by, ledger[i].engine_name, signal.engine);

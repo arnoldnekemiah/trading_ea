@@ -50,6 +50,20 @@ Tools and checks (no change to the EA):
 - Tools: `python -m tools.tester.cent` runs the standard preset on the equivalent of a 10 USD cent account
   (owner's request: small accounts with sound risk rules). Results: `docs/small-accounts.md`.
 
+Owner build (2026-11-21; PRD 7.2 E6, 16 B34). Never shipped:
+
+- `NeketraderEA_Owner.mq5` compiles the EA with engine E6, the owner's scalper for the London-New York overlap:
+  gold M5, a pullback to EMA(20) in the EMA(20)/EMA(50) trend, target 1R, out within 60 minutes and by 16:00
+  London, at most 4 trades a day on its own count. Off by default. It failed the gate (`docs/strategy-search.md`,
+  fourth search; `docs/owner-scalper.md`). The customer EA, its presets and the package do not contain it. The
+  packager refuses an owner build and any `E6_` input.
+- Shared code, no change for the customer EA: an engine may have its own trades-per-day count
+  (`CNkEngine.trades_per_day`, 0 = the shared count as before; `Context.mqh` and `Entry.mqh`), and the bar context
+  has a second EMA array.
+- Tools: the `overlap_scalp` family in `tools.research.lab` (`--owner-build` runs the holdout once for it),
+  `python -m tools.tester.scalper`, E6 parity fixtures from the mirror (`python -m tools.fixtures mql5`), and the
+  tester tools can run another EA file (`expert`).
+
 ## 0.9.0 (2026-11-17), not released
 
 The first build of the EA from the PRD. Compiled; its logic checked against the old Python bot through a Python

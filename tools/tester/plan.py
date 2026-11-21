@@ -87,12 +87,13 @@ def tester_ini(
     model: int = MODEL_REAL_TICKS,
     optimisation: int = 0,
     shutdown: bool = True,
+    expert: str = EXPERT,
 ) -> str:
     """The [Tester] start configuration of one run. `set_name`: a file in MQL5/Profiles/Tester; `report`: the
     report file, relative to the terminal's data folder. optimisation: 0 = a single run, 2 = the genetic search."""
     lines = [
         "[Tester]",
-        f"Expert={EXPERT}",
+        f"Expert={expert}",
         f"ExpertParameters={set_name}",
         f"Symbol={symbol}",
         f"Period={period}",

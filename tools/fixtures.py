@@ -1018,6 +1018,53 @@ def write_mql5_cases() -> None:
     (CASES_DIR / "LicenceCases.mqh").write_text(text)
 
 
+E6_EXPECTED = "overlap_scalper-XAUUSD-expected.csv.gz"
+
+
+def e6_expected() -> None:
+    """E6, the owner build's overlap scalper (PRD 16 B34), has no reference in trading_bot: its expected decisions on
+    the recorded gold M5 bars come from the Python mirror with the default inputs. The mirror itself is checked
+    against the research class written apart from it (tests/test_overlap_scalper.py)."""
+    import pandas as pd
+
+    from tools.mirror import engines as me
+    from tools.mirror import indicators as ind
+    from tools.pairs import SPECS
+    from tools.parity import reference as ref
+
+    out = FIXTURES / "parity"
+    with gzip.open(out / "XAUUSD-M5-bars.csv.gz", "rt") as f:
+        bars = pd.read_csv(f)
+    digits, point = SPECS["XAUUSD"]
+    x = ind.BarCtx(
+        300,
+        bars["time_utc"].astype(int).tolist(),
+        bars["open"].tolist(),
+        bars["high"].tolist(),
+        bars["low"].tolist(),
+        bars["close"].tolist(),
+        bars["spread"].astype(int).tolist(),
+    )
+    engine = me.OverlapScalper(me.ScalpParams())
+    engine.prepare(x)
+    spec = me.Spec("XAUUSD", "XAUUSD", digits, point)
+    decide_from = ref.utc(*PARITY_DECIDE_FROM)
+    rows = []
+    for i in range(x.n):
+        if x.t[i] < decide_from:
+            continue
+        d = engine.evaluate(x, i, me.bar_tick(x, i, spec), spec)
+        if d.has_signal:
+            rows.append((x.t[i], 1, me.side_name(d.side), d.entry, d.sl, d.tp, d.expires, d.reason))
+        else:
+            rows.append((x.t[i], 0, "", float("nan"), float("nan"), float("nan"), 0, d.reason))
+    frame = pd.DataFrame(rows, columns=["time_utc", "signal", "side", "entry", "sl", "tp", "expires_utc", "reason"])
+    with gzip.open(out / E6_EXPECTED, "wt", newline="") as f:
+        frame.to_csv(f, index=False, float_format=f"%.{digits}f")
+    n = int(frame["signal"].sum())
+    print(f"parity fixture overlap_scalper XAUUSD (from the mirror): {len(frame)} bars, {n} signals")
+
+
 def write_mql5_files() -> None:
     """Plain CSV copies of the recorded bars and expected decisions, where MQL5 scripts can read them."""
     src = FIXTURES / "parity"
@@ -1043,9 +1090,11 @@ def main(argv: list[str]) -> int:
     what = argv[1] if len(argv) > 1 else ""
     if what == "reference":
         build_reference()
+        e6_expected()
         write_mql5_cases()
         write_mql5_files()
     elif what == "mql5":
+        e6_expected()
         write_mql5_cases()
         write_mql5_files()
     else:

@@ -220,6 +220,11 @@ input int             E5_StaleAfterBars     = 0;                // E5 StaleAfter
 input double          E5_StaleMinR          = 0.3;              // E5 StaleMinR
 input double          E5_MinStepR           = 0.0;              // E5 MinStepR (0 = any)
 
+//--- E6, the owner's overlap scalper: owner build only (PRD 16 B34)
+#ifdef NEKE_OWNER_BUILD
+#include "EngineInputsOwner.mqh"
+#endif
+
 //+------------------------------------------------------------------+
 void NkSetManagement(NkManagement &m, const double breakeven_at_r, const double trail_atr_mult,
                      const double trail_after_r, const double partial_tp_r, const double partial_fraction,
@@ -438,7 +443,8 @@ CNkVolumeProfile *NkMakeE5(void)
    return(e);
   }
 
-//--- a fresh engine of a slot ("E1L", "E1U", "E2", "E3", "E5") from the inputs; NULL for an unknown slot
+//--- a fresh engine of a slot ("E1L", "E1U", "E2", "E3", "E5"; "E6" in the owner build) from the inputs; NULL for an
+//    unknown slot
 CNkEngine *NkMakeSlot(const string code)
   {
    if(code == "E1L")
@@ -451,6 +457,10 @@ CNkEngine *NkMakeSlot(const string code)
       return(NkMakeE3());
    if(code == "E5")
       return(NkMakeE5());
+#ifdef NEKE_OWNER_BUILD
+   if(code == "E6")
+      return(NkMakeE6());
+#endif
    return(NULL);
   }
 
@@ -464,7 +474,9 @@ ENUM_NK_PAIR_SETTINGS NkPairSettingsMode(const string code)
       return(E2_PairSettings);
    if(code == "E3")
       return(E3_PairSettings);
-   return(E5_PairSettings);
+   if(code == "E5")
+      return(E5_PairSettings);
+   return(NK_PAIRS_INPUTS);                 // an engine with no built-in pair settings (E6)
   }
 
 bool NkPairSettingsE1(CNkRangeBreakout *e, const string code, const string base)
@@ -498,23 +510,34 @@ CNkEngine *NkMakePairEngine(const string code, const string base, bool &builtin)
 //    `symbols[k]` is the Symbols input of engines[k]. The caller owns the objects.
 int NkBuildEngines(const bool only_enabled, CNkEngine *&engines[], string &symbols[])
   {
-   string codes[5] = {"E1L", "E1U", "E2", "E3", "E5"};
-   bool enabled[5];
+#ifdef NEKE_OWNER_BUILD
+   const int slots = 6;
+#else
+   const int slots = 5;
+#endif
+   string codes[6] = {"E1L", "E1U", "E2", "E3", "E5", "E6"};
+   bool enabled[6];
    enabled[0] = E1L_Enable;
    enabled[1] = E1U_Enable;
    enabled[2] = E2_Enable;
    enabled[3] = E3_Enable;
    enabled[4] = E5_Enable;
-   string lists[5];
+   enabled[5] = false;
+   string lists[6];
    lists[0] = E1L_Symbols;
    lists[1] = E1U_Symbols;
    lists[2] = E2_Symbols;
    lists[3] = E3_Symbols;
    lists[4] = E5_Symbols;
+   lists[5] = "";
+#ifdef NEKE_OWNER_BUILD
+   enabled[5] = E6_Enable;
+   lists[5] = E6_Symbols;
+#endif
    int n = 0;
-   ArrayResize(engines, 5);
-   ArrayResize(symbols, 5);
-   for(int k = 0; k < 5; k++)
+   ArrayResize(engines, slots);
+   ArrayResize(symbols, slots);
+   for(int k = 0; k < slots; k++)
      {
       if(!enabled[k] && only_enabled)
          continue;

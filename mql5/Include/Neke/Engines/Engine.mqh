@@ -21,6 +21,7 @@ public:
    long              magic;
    ENUM_TIMEFRAMES   tf;
    int               atr_period;
+   int               trades_per_day; // its own count per pair per day, apart from the other engines; 0 = shared
    NkManagement      mgmt;
 
                      CNkEngine(void)
@@ -32,6 +33,7 @@ public:
       magic = 0;
       tf = PERIOD_M15;
       atr_period = 14;
+      trades_per_day = 0;
       NkManagementOff(mgmt);
      }
    virtual          ~CNkEngine(void) {}
