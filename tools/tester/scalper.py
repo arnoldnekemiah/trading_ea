@@ -1,26 +1,28 @@
-"""Engine E6, the owner build's overlap scalper, in the lab's Strategy Tester (PRD 16 B34, 2026-11-21).
+"""Engine E6, the owner build's overlap scalper, in the lab's Strategy Tester (PRD 16 B34, B35, 2026-11-21).
 
-    python -m tools.tester.scalper run [--keep]     # 2 accounts x 2 periods, build/ex5/NeketraderEA_Owner.ex5
+    python -m tools.tester.scalper run [--keep]     # the runs below, build/ex5/NeketraderEA_Owner.ex5
     python -m tools.tester.scalper report           # out/scalper/report.md
 
-The owner asked for a scalper for the London-New York overlap on the owner's own demo account. The lab chose gold,
-the pullback rule, a 1R target and out within 60 minutes (docs/strategy-search.md, fourth search); it failed the
-gate. This runs the owner build with only E6 switched on, from bars the EA reads itself, to check that the EA
-trades what the lab traded and keeps its own rules:
+The owner asked for a scalper for the London-New York overlap on the owner's own demo account, on gold and BTCUSD.
+The lab chose the pullback rule, a 1R target and out within 60 minutes on gold (docs/strategy-search.md, fourth
+search); it failed the gate on both symbols. This runs the owner build from bars the EA reads itself, to check
+that the EA trades what the lab traded and keeps its own rules:
 
   standard  the shipped standard preset from 10,000 USD: 0.5% a trade, loss limits 2% a day and 10% drawdown
   owner     the owner's own low-balance preset (licence lines left out) from 100 USD, as on the owner's demo:
             the smallest lot while it risks at most 20%, loss limits 40% a day and 60% drawdown
 
 Checked: the health checks of the other tester runs (log, every order with its SL and TP); every entry inside
-13:00-15:45 London (sent within a minute of the bar's close); every trade out by 16:00 London; at most E6_TradesPerDay
-trades a day; the trades and R of the standard run against the lab's for the same days. Nothing is attached to a
-live chart: the lab terminal runs the Strategy Tester only.
+13:00-15:45 London on a weekday (sent within a minute of the bar's close); every trade out by 16:00 London; at most
+E6_TradesPerDay trades a day on each symbol; the trades and R of the standard runs against the lab's for the same
+days. Nothing is attached to a live chart: the lab terminal runs the Strategy Tester only.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
+import re
 import sys
 from pathlib import Path
 
@@ -38,15 +40,27 @@ OWNER_SOURCE = ROOT / "mql5" / "Experts" / "Neke" / "NeketraderEA_Owner.mq5"
 EXPERT = "Neke\\NeketraderEA_Owner.ex5"
 STANDARD = ROOT / "mql5" / "Presets" / "Neke" / "exness-standard.set"
 TRADES_PER_DAY = 4
+E6_SYMBOLS = "XAUUSD,BTCUSD"  # E6's default (EngineInputsOwner.mqh)
 SLOTS = ("E1L", "E1U", "E2", "E3", "E5")
 ACCOUNTS: dict[str, tuple[str, float]] = {
     "standard": ("the standard preset, 10,000 USD", 10_000.0),
     "owner": ("the owner's low-balance preset, 100 USD", 100.0),
 }
+# folder: (account, E6 symbols, period); only E6 is on
+RUNS: dict[str, tuple[str, str, str]] = {
+    "standard-choose": ("standard", "XAUUSD", "choose"),
+    "standard-holdout": ("standard", "XAUUSD", "holdout"),
+    "owner-choose": ("owner", "XAUUSD", "choose"),
+    "owner-holdout": ("owner", "XAUUSD", "holdout"),
+    "standard-btc-choose": ("standard", "BTCUSD", "choose"),
+    "standard-btc-holdout": ("standard", "BTCUSD", "holdout"),
+    "standard-both-holdout": ("standard", E6_SYMBOLS, "holdout"),
+    "owner-both-holdout": ("owner", E6_SYMBOLS, "holdout"),
+}
 LONDON = "Europe/London"
 
 
-def inputs_of(account: str) -> dict[str, str]:
+def inputs_of(account: str, symbols: str = E6_SYMBOLS) -> dict[str, str]:
     """The account's preset, the tester's switches (not its symbol lists), every engine off but E6."""
     if account == "standard":
         out = read_set(STANDARD)
@@ -54,21 +68,32 @@ def inputs_of(account: str) -> dict[str, str]:
         out = {k: v for k, v in read_set(hours.OWNER_PRESET).items() if k not in NOT_IN_PRESETS}
     out.update({k: v for k, v in e2e.BASE.items() if not k.endswith("_Symbols")})
     out.update({f"{slot}_Enable": "false" for slot in SLOTS})
-    out.update({"E6_Enable": "true", "E6_Symbols": "XAUUSD"})
+    out.update({"E6_Enable": "true", "E6_Symbols": symbols})
     return out
 
 
-def folder(account: str, period: str) -> Path:
-    return OUT / f"{account}-{period}"
+def chart_of(symbols: str) -> str:
+    return "BTCUSDm" if symbols == "BTCUSD" else "XAUUSDm"
 
 
 SHARED = OUT / "shared-holdout"
+FULL = OUT / "owner-full-holdout"
+FULL_PAIRS = 17  # the owner's 15 engine-symbol pairs and E6 on two symbols (PRD 16 B35)
 
 
 def shared_inputs() -> dict[str, str]:
     """E6 and E1U both on gold, the standard preset: E6's own daily count must not take E1U's turn, nor E1U's E6's."""
-    out = inputs_of("standard")
+    out = inputs_of("standard", "XAUUSD")
     out.update({"E1U_Enable": "true", "E1U_Symbols": "XAUUSD"})
+    return out
+
+
+def full_inputs() -> dict[str, str]:
+    """The owner's preset as saved, its engines and symbol lists (licence lines left out), and E6 on both symbols:
+    the 17 pairs the owner will run, over the 16 the customer EA allows."""
+    out = {k: v for k, v in read_set(hours.OWNER_PRESET).items() if k not in NOT_IN_PRESETS}
+    out.update({k: v for k, v in e2e.BASE.items() if not k.endswith("_Symbols")})
+    out.update({"E6_Enable": "true", "E6_Symbols": E6_SYMBOLS})
     return out
 
 
@@ -96,36 +121,72 @@ def shared_problems(trades: pd.DataFrame, decisions: pd.DataFrame) -> tuple[dict
     return {"e6": int(len(e6)), "e1u": int(len(e1)), "both_days": both, "crossed": crossed}, problems
 
 
+def started_pairs(log: str) -> int | None:
+    """The pair count of the EA's start line ("... started: mode Auto, 17 engine-symbol pair(s) ...")."""
+    m = re.search(r"started: mode \w+, (\d+) engine-symbol pair", log)
+    return int(m.group(1)) if m else None
+
+
+def full_problems(log: str, trades: pd.DataFrame) -> tuple[dict, list[str]]:
+    problems: list[str] = []
+    pairs = started_pairs(log)
+    if pairs != FULL_PAIRS:
+        problems.append(f"started with {pairs} pairs, not {FULL_PAIRS}")
+    if "too many engine-symbol pairs" in log:
+        problems.append("refused: too many engine-symbol pairs")
+    e6 = trades[trades["engine"] == "overlap_scalper"] if len(trades) else trades
+    if len(e6):
+        problems += rule_problems(e6)
+    by_engine = {str(k): int(v) for k, v in trades["engine"].value_counts().items()} if len(trades) else {}
+    return {"pairs": pairs, "by_engine": by_engine}, problems
+
+
 def prepare() -> None:
-    package.check_fresh(OWNER_EA, [OWNER_SOURCE, *package.sources()])
+    package.check_fresh(OWNER_EA, [OWNER_SOURCE, *package.sources(), *owner_sources()])
     hours.prepare()
+
+
+def owner_sources() -> list[Path]:
+    return [p for p in package.INCLUDE.rglob("*.mqh") if p.name in package.OWNER_ONLY_SOURCES]
 
 
 def run(keep: bool) -> int:
     prepare()
-    for period, span in lb.PERIODS.items():
-        for account, (_, deposit) in ACCOUNTS.items():
-            facts = hours.execute(
-                f"scalper-{account}-{period}",
-                "XAUUSDm",
-                inputs_of(account),
-                span,
-                folder(account, period),
-                keep,
-                deposit=deposit,
-                expert=EXPERT,
-            )
-            hours.say(facts)
+    for name, (account, symbols, period) in RUNS.items():
+        facts = hours.execute(
+            f"scalper-{name}",
+            chart_of(symbols),
+            inputs_of(account, symbols),
+            lb.PERIODS[period],
+            OUT / name,
+            keep,
+            deposit=ACCOUNTS[account][1],
+            expert=EXPERT,
+        )
+        hours.say(facts)
     hours.say(
         hours.execute(
             "scalper-shared-holdout", "XAUUSDm", shared_inputs(), lb.PERIODS["holdout"], SHARED, keep, expert=EXPERT
         )
     )
+    if hours.OWNER_PRESET.exists():
+        hours.say(
+            hours.execute(
+                "scalper-owner-full-holdout",
+                "XAUUSDm",
+                full_inputs(),
+                lb.PERIODS["holdout"],
+                FULL,
+                keep,
+                deposit=ACCOUNTS["owner"][1],
+                expert=EXPERT,
+            )
+        )
     return 0
 
 
 def rule_problems(trades: pd.DataFrame, per_day: int = TRADES_PER_DAY) -> list[str]:
-    """E6's own rules, on the EA's trade journal: London hours, the exit, the daily count."""
+    """E6's own rules, on the EA's trade journal: London weekday hours, the exit, the daily count on each symbol."""
     out: list[str] = []
     if trades.empty:
         return out
@@ -139,31 +200,37 @@ def rule_problems(trades: pd.DataFrame, per_day: int = TRADES_PER_DAY) -> list[s
     bad_open = t[(m_open <= 13 * 60) | (m_open > 15 * 60 + 46)]
     if len(bad_open):
         out.append(f"{len(bad_open)} entries outside 13:00-15:45 London, first {bad_open['open_time_utc'].iloc[0]}")
+    weekend = t[opened.dt.day_of_week >= 5]
+    if len(weekend):
+        out.append(f"{len(weekend)} entries on a weekend, first {weekend['open_time_utc'].iloc[0]}")
     late = t[(closed.dt.normalize() != opened.dt.normalize()) | (closed.dt.hour * 60 + closed.dt.minute > 16 * 60 + 1)]
     if len(late):
         out.append(f"{len(late)} trades still open after 16:00 London, first {late['open_time_utc'].iloc[0]}")
     held = (t["close_time_utc"] - t["open_time_utc"]).dt.total_seconds() / 60
     if (held > 62).any():
         out.append(f"{int((held > 62).sum())} trades held over 60 minutes")
-    per = t.groupby(t["open_time_utc"].dt.normalize()).size()
+    sym = t["base"] if "base" in t else pd.Series("", index=t.index)
+    per = t.groupby([sym, t["open_time_utc"].dt.normalize()]).size()
     if (per > per_day).any():
-        out.append(f"{int((per > per_day).sum())} days with more than {per_day} trades")
+        out.append(f"{int((per > per_day).sum())} days with more than {per_day} trades on a symbol")
     return out
 
 
-def lab_trades(period: str) -> pd.DataFrame:
-    """The lab's trades of the chosen setting (pullback, 1R, 60 minutes), on gold."""
+def lab_trades(period: str, symbol: str) -> pd.DataFrame:
+    """The lab's trades of the EA's setting (pullback, 1R, 60 minutes) on `symbol`."""
     from tools.research import lab  # noqa: PLC0415
 
-    t = lab.load("choose" if period == "choose" else "holdout", "overlap_scalp", "XAUUSD")
+    t = lab.load("choose" if period == "choose" else "holdout", "overlap_scalp", symbol)
     if t.empty:
         return t
-    return t[t["key"] == lab.GRIDS["overlap_scalp"][1].key()]
+    return t[t["key"] == lab.GRIDS["overlap_scalp"][lab.OWNER_SETTING["overlap_scalp"]].key()]
 
 
-def against_lab(ea: pd.DataFrame, period: str) -> dict | None:
-    """Trades and R of the EA and the lab on the days both cover."""
-    lab_t = lab_trades(period)
+def against_lab(ea: pd.DataFrame, period: str, symbol: str) -> dict | None:
+    """Trades and R of the EA and the lab on `symbol`, on the days both cover."""
+    lab_t = lab_trades(period, symbol)
+    if "base" in ea:
+        ea = ea[ea["base"] == symbol]
     if ea.empty or lab_t.empty:
         return None
     a = max(ea["open_time_utc"].min(), lab_t["open_time"].min()).normalize()
@@ -172,6 +239,7 @@ def against_lab(ea: pd.DataFrame, period: str) -> dict | None:
     k = lab_t[(lab_t["open_time"] >= a) & (lab_t["open_time"] < b)]
     same = len(set(e["open_time_utc"].dt.floor("5min")) & set(k["open_time"].dt.floor("5min")))
     return {
+        "symbol": symbol,
         "from": str(a.date()),
         "to": str(b.date()),
         "ea_trades": int(len(e)),
@@ -184,55 +252,63 @@ def against_lab(ea: pd.DataFrame, period: str) -> dict | None:
     }
 
 
-def summarise(account: str, period: str) -> dict | None:
-    out = folder(account, period)
+def summarise(name: str) -> dict | None:
+    account, symbols, period = RUNS[name]
+    out = OUT / name
     if not (out / "health.json").exists():
         return None
     trades = hours.load(out)
     decisions = pd.DataFrame(e2e.read_csv(out / "decisions.csv"))
     s = lb.summary(trades, decisions, ACCOUNTS[account][1])
-    health = __import__("json").loads((out / "health.json").read_text())
+    health = json.loads((out / "health.json").read_text())
     s["problems"] = list(health["problems"]) + rule_problems(trades)
     s["sum_r"] = float(trades["r"].astype(float).sum()) if len(trades) else 0.0
     s["win"] = float((trades["r"].astype(float) > 0).mean()) if len(trades) else 0.0
-    s["lab"] = against_lab(trades, period) if account == "standard" else None
+    s["r_by_symbol"] = (
+        {str(k): float(v) for k, v in trades.groupby("base")["r"].apply(lambda r: r.astype(float).sum()).items()}
+        if len(trades)
+        else {}
+    )
+    s["lab"] = (
+        [c for c in (against_lab(trades, period, x) for x in symbols.split(",")) if c] if account == "standard" else []
+    )
     return s
 
 
 def report() -> str:
     lines = ["# Engine E6, the overlap scalper, in the Strategy Tester", "", __doc__.split("\n\n", 2)[2], ""]
-    for period, span in lb.PERIODS.items():
-        lines += [
-            f"## {'Choosing period' if period == 'choose' else 'Holdout'}: {lb.span_text(span)}",
-            "",
-            "| Account | Trades | Win | Total R | End | Lowest | Deepest fall | Risk a trade: median, max | Refused | "
-            "Switched off by a loss limit | Checks |",
-            "|---|---|---|---|---|---|---|---|---|---|---|",
-        ]
-        for account, (text, _) in ACCOUNTS.items():
-            s = summarise(account, period)
-            if s is None:
-                lines.append(f"| {text} | not run | | | | | | | | | |")
-                continue
-            checks = "pass" if not s["problems"] else "; ".join(s["problems"][:3])
-            lines.append(
-                f"| {text} | {s['trades']} | {s['win'] * 100:.0f}% | {s['sum_r']:+.1f} | {s['end']:.2f} | "
-                f"{s['low']:.2f} | {s['fall_pct']:.1f}% | {s['risk_median']:.2f}%, {s['risk_max']:.2f}% | "
-                f"{s['refused']} | {s['off'] or 'no'} | {checks} |"
-            )
-        s = summarise("standard", period)
-        if s and s["lab"]:
-            c = s["lab"]
-            lines += [
-                "",
-                f"Against the lab on the same days ({c['from']} to {c['to']}): the EA {c['ea_trades']} trades, "
+    lines += [
+        "| Run | Period | E6 on | Trades | Win | Total R | End | Lowest | Deepest fall | Risk a trade: median, max | "
+        "Refused | Switched off by a loss limit | Checks |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    compared: list[str] = []
+    for name, (account, symbols, period) in RUNS.items():
+        when = lb.span_text(lb.PERIODS[period])
+        s = summarise(name)
+        if s is None:
+            lines.append(f"| {ACCOUNTS[account][0]} | {when} | {symbols} | not run | | | | | | | | | |")
+            continue
+        checks = "pass" if not s["problems"] else "; ".join(s["problems"][:3])
+        r_text = f"{s['sum_r']:+.1f}"
+        if len(s["r_by_symbol"]) > 1:
+            r_text += " (" + ", ".join(f"{k} {v:+.1f}" for k, v in s["r_by_symbol"].items()) + ")"
+        lines.append(
+            f"| {ACCOUNTS[account][0]} | {when} | {symbols} | {s['trades']} | {s['win'] * 100:.0f}% | {r_text} | "
+            f"{s['end']:.2f} | {s['low']:.2f} | {s['fall_pct']:.1f}% | {s['risk_median']:.2f}%, "
+            f"{s['risk_max']:.2f}% | {s['refused']} | {s['off'] or 'no'} | {checks} |"
+        )
+        for c in s["lab"]:
+            compared.append(
+                f"- {name}, {c['symbol']} ({c['from']} to {c['to']}): the EA {c['ea_trades']} trades, "
                 f"{c['ea_r']:+.1f}R, {c['ea_win'] * 100:.0f}% won; the lab {c['lab_trades']} trades, "
-                f"{c['lab_r']:+.1f}R, {c['lab_win'] * 100:.0f}% won; {c['same_bar']} trades entered on the same bar "
-                "in both.",
-            ]
-        lines.append("")
+                f"{c['lab_r']:+.1f}R, {c['lab_win'] * 100:.0f}% won; {c['same_bar']} entered on the same bar in both."
+            )
+    if compared:
+        lines += ["", "Against the lab on the same days:", "", *compared]
+    lines.append("")
     if (SHARED / "health.json").exists():
-        health = __import__("json").loads((SHARED / "health.json").read_text())
+        health = json.loads((SHARED / "health.json").read_text())
         facts, problems = shared_problems(hours.load(SHARED), pd.DataFrame(e2e.read_csv(SHARED / "decisions.csv")))
         problems = list(health["problems"]) + problems
         lines += [
@@ -240,6 +316,23 @@ def report() -> str:
             "",
             f"E6 {facts['e6']} trades, E1U {facts['e1u']}; both traded on {facts['both_days']} days; signals refused "
             f"because of the other engine's daily count: {facts['crossed']}. Checks: "
+            + ("pass" if not problems else "; ".join(problems[:3])),
+            "",
+        ]
+    if (FULL / "health.json").exists():
+        health = json.loads((FULL / "health.json").read_text())
+        log = (FULL / "agent.log").read_text(errors="ignore") if (FULL / "agent.log").exists() else ""
+        trades = hours.load(FULL)
+        facts, problems = full_problems(log, trades)
+        problems = list(health["problems"]) + problems
+        s = lb.summary(trades, pd.DataFrame(e2e.read_csv(FULL / "decisions.csv")), ACCOUNTS["owner"][1])
+        engines = ", ".join(f"{k} {v}" for k, v in facts["by_engine"].items()) or "none"
+        lines += [
+            "## The owner's whole preset and E6 on both symbols (holdout, 100 USD)",
+            "",
+            f"Started with {facts['pairs']} engine-symbol pairs (the owner build allows 18, the customer EA 16). "
+            f"Trades: {engines}. End {s['end']:.2f}, lowest {s['low']:.2f}, deepest fall {s['fall_pct']:.1f}%; "
+            f"switched off by a loss limit: {s['off'] or 'no'}. Checks: "
             + ("pass" if not problems else "; ".join(problems[:3])),
             "",
         ]

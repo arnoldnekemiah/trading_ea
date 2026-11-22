@@ -8,7 +8,8 @@
 //|                                                                  |
 //| The defaults are the setting the lab chose on gold (pullback,    |
 //| target 1R, out within 60 minutes; docs/strategy-search.md,       |
-//| fourth search). It FAILED the validation gate. Off by default.   |
+//| fourth search), on gold and BTCUSD (B35). It FAILED the          |
+//| validation gate. Off by default.                                 |
 //+------------------------------------------------------------------+
 #ifndef NEKE_ENGINE_INPUTS_OWNER_MQH
 #define NEKE_ENGINE_INPUTS_OWNER_MQH
@@ -17,7 +18,7 @@
 
 input group "Engine E6: overlap scalper, OWNER BUILD (EXPERIMENTAL: failed the validation gate)"
 input bool            E6_Enable             = false;            // E6 Enable: trade this engine (owner's demo only)
-input string          E6_Symbols            = "XAUUSD";         // E6 Symbols (gold: the cheapest to scalp)
+input string          E6_Symbols            = "XAUUSD,BTCUSD";  // E6 Symbols (gold and BTCUSD, PRD 16 B35)
 input ENUM_TIMEFRAMES E6_Timeframe          = PERIOD_M5;        // E6 Timeframe
 input int             E6_AtrPeriod          = 14;               // E6 AtrPeriod
 input ENUM_NK_SCALP_RULE E6_Rule            = NK_SCALP_PULLBACK; // E6 Rule

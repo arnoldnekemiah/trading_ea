@@ -238,7 +238,9 @@ def test_a_bar_is_closed_by_the_quote_clock_and_every_pair_has_a_panel_row():
     assert "clock.NowServer()" not in bars and bars.count("clock.QuoteServer()") == 2
     types = code(MQL / "Include" / "Neke" / "Types.mqh")
     panel = code(MQL / "Include" / "Neke" / "Panel.mqh")
-    assert re.search(r"#define NK_MAX_PAIRS\s+16", types) and re.search(r"#define NK_PANEL_PAIRS\s+NK_MAX_PAIRS", panel)
+    # 16 in the customer EA; the owner build allows 18 (PRD 16 B35, tests/test_overlap_scalper.py)
+    assert re.search(r"#else\s*\n#define NK_MAX_PAIRS\s+16\b", types)
+    assert re.search(r"#define NK_PANEL_PAIRS\s+NK_MAX_PAIRS", panel)
     assert "virtual void      OnClickButtonClose" in panel  # the dialog's X must not remove the EA
 
 

@@ -20,6 +20,7 @@ at 0.5% risk. Then, once: each pair's setting chosen on the 12 months before the
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import math
 import sys
@@ -50,12 +51,19 @@ FAMILY_SYMBOLS = {
     "us_open_fx": ["EURUSD", "GBPUSD", "USDJPY"],
     "us_open_gold": ["XAUUSD"],
     "scalp_quick": ["XAUUSD", "BTCUSD"],
-    "overlap_scalp": ["XAUUSD", "EURUSD", "GBPUSD"],
+    "overlap_scalp": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],  # BTCUSD on the owner's request (PRD 16 B35)
+    "spec_normal": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],  # the owner's dual-mode spec (fifth search)
+    "spec_scalp": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],
+    "spec_normal_raw": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],
+    "spec_scalp_raw": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],
 }
+# The setting each owner-built family runs in the EA (GRIDS index): with --owner-build the holdout runs this one on
+# every symbol, the one the EA trades, rather than a setting chosen per symbol
+OWNER_SETTING = {"overlap_scalp": 1}
 # Families also judged on the cheaper Exness account types: the old lab's figures (research/evidence.py
 # COST_SCENARIOS: Raw spread 0.4x Standard's and 7 USD a lot round trip; Zero 0.2x and 11 USD). The same trades,
 # re-priced; the walk-forward chooses on each account type's own costs.
-PRICED = {"scalp_quick", "overlap_scalp"}
+PRICED = {"scalp_quick", "overlap_scalp", "spec_normal", "spec_scalp", "spec_normal_raw", "spec_scalp_raw"}
 
 
 def symbols_of(family: str) -> list[str]:
@@ -115,7 +123,21 @@ GRIDS: dict[str, list] = {
         for rr in (1.0, 1.5)
         for m in (30, 60)
     ],
+    # the fifth batch (2026-11-21): the owner's dual-mode spec, research only (docs/strategy-search.md)
+    "spec_normal": [
+        st.SpecParams("spec_normal", tf=tf, rr=rr, management=st.Management(breakeven_at_r=1.0, trail_atr_mult=2.0))
+        for tf in ("M15", "H1")
+        for rr in (2.5, st.NO_TARGET)
+    ],
+    "spec_scalp": [
+        st.SpecParams("spec_scalp", tf="M5", rr=1.3, regime_filter=f, hours=h, per_day=4)
+        for f in (True, False)
+        for h in ("spec", "overlap")
+    ],
 }
+# the same with the spread rule at Raw spreads (0.4 x Standard): to be read on Raw pricing
+for _f in ("spec_normal", "spec_scalp"):
+    GRIDS[f"{_f}_raw"] = [dataclasses.replace(p, family=f"{_f}_raw", spread_scale=0.4) for p in GRIDS[_f]]
 
 
 # ----------------------------------------------------------------------------- one backtest
@@ -279,10 +301,16 @@ def fails(s: dict) -> list[str]:
 # ----------------------------------------------------------------------------- stages
 
 
-def run_all(period: str, families: list[str], workers: int) -> None:
+def run_all(period: str, families: list[str], workers: int, only: list[str] | None = None) -> None:
     folder = OUT / period
     folder.mkdir(parents=True, exist_ok=True)
-    tasks = [(f, s, i, period) for f in families for s in symbols_of(f) for i in range(len(GRIDS[f]))]
+    tasks = [
+        (f, s, i, period)
+        for f in families
+        for s in symbols_of(f)
+        if not only or s in only
+        for i in range(len(GRIDS[f]))
+    ]
     by_pair: dict[tuple[str, str], list[pd.DataFrame]] = {}
     with ProcessPoolExecutor(max_workers=workers) as pool:
         for (f, s, i, _), t in zip(tasks, pool.map(_task, tasks, chunksize=1), strict=True):
@@ -321,7 +349,8 @@ def select_results() -> dict:
             w = walk_forward(t)
             per[s] = score(w)
             oos.append(w)
-            if isinstance(grid[0], (st.RefParams, st.ScalpParams)):  # each setting on the whole choosing period
+            # each setting on the whole choosing period
+            if isinstance(grid[0], (st.RefParams, st.ScalpParams, st.SpecParams)):
                 whole[s] = {p.label(): score(t[t["key"] == p.key()]) for p in grid}
         pooled = pd.concat(oos) if oos else pd.DataFrame()
         s = score(pooled)
@@ -329,7 +358,8 @@ def select_results() -> dict:
         accounts = {}
         if f in PRICED:
             for name, sc in cost_scenarios().items():
-                parts = {x: walk_forward(priced(load("choose", f, x), **sc)) for x in symbols_of(f)}
+                loaded = {x: load("choose", f, x) for x in symbols_of(f)}
+                parts = {x: walk_forward(priced(t, **sc)) for x, t in loaded.items() if not t.empty}
                 parts = {x: w for x, w in parts.items() if len(w)}
                 both = pd.concat(parts.values()) if parts else pd.DataFrame()
                 sa = score(both)
@@ -404,13 +434,17 @@ def report() -> str:
         lines += [f"### {f}", ""]
         if res[f]["fails"]:
             lines += [
-                "Run once although it failed the walk-forward: the owner builds it anyway (PRD 16 B34). Only the "
-                "setting the walk-forward chose last (the 12 months before the holdout) is run.",
+                "Run once although it failed the walk-forward: the owner builds it anyway (PRD 16 B34). "
+                + (
+                    f"Only the setting the EA trades ({GRIDS[f][OWNER_SETTING[f]].label()}) is run, on every symbol."
+                    if f in OWNER_SETTING
+                    else "Only the setting the walk-forward chose last (the 12 months before the holdout) is run."
+                ),
                 "",
             ]
         lines += HEAD
         for s in symbols_of(f):
-            i = chosen_for_holdout(f, s)
+            i = OWNER_SETTING[f] if res[f]["fails"] and f in OWNER_SETTING else chosen_for_holdout(f, s)
             t = load("holdout", f, s)
             if i is None or t.empty:
                 continue
@@ -439,11 +473,13 @@ def main(argv: list[str] | None = None) -> int:
         help="holdout: run it once for the named --family although it did not pass, because the owner builds it "
         "anyway (PRD 16 B34); the report says so",
     )
-    parser.add_argument("--symbol", action="append", default=[], help="holdout: only these symbols")
+    parser.add_argument(
+        "--symbol", action="append", default=[], help="only these symbols (the other symbols' results are kept)"
+    )
     args = parser.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
     if args.stage == "select":
-        run_all("choose", args.family or list(GRIDS), args.workers)
+        run_all("choose", args.family or list(GRIDS), args.workers, args.symbol)
     elif args.stage == "holdout":
         res = select_results()
         passed = [f for f, r in res.items() if not r["fails"] and (not args.family or f in args.family)]
@@ -456,7 +492,7 @@ def main(argv: list[str] | None = None) -> int:
             for s in symbols_of(f):
                 if args.symbol and s not in args.symbol:
                     continue
-                i = chosen_for_holdout(f, s)
+                i = OWNER_SETTING.get(f) if args.owner_build else chosen_for_holdout(f, s)
                 if i is not None:
                     t = _task((f, s, i, "holdout"))
                     (OUT / "holdout").mkdir(parents=True, exist_ok=True)

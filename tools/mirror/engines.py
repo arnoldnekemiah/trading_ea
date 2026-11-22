@@ -7,6 +7,7 @@ recorded bars checks the port's logic. See tools/mirror/clock.py for why this mi
 from __future__ import annotations
 
 import math
+import time
 from dataclasses import dataclass, field
 
 from tools.mirror import clock as ck
@@ -553,8 +554,13 @@ class OverlapScalper:
         return max(3 * self.atr_period, 30)
 
     def wants(self, bar_open_utc: int) -> bool:
-        m = ck.clock_minutes(bar_open_utc + self.tf_s, self.p.tz)
-        return self.p.session_start < m <= self.p.entry_end
+        close = bar_open_utc + self.tf_s
+        m = ck.clock_minutes(close, self.p.tz)
+        if not (self.p.session_start < m <= self.p.entry_end):
+            return False
+        # Monday to Friday on that clock: BTCUSD trades at weekends, the overlap does not (PRD 16 B35)
+        dow = time.gmtime(ck.utc_to_local(close, self.p.tz)).tm_wday  # Monday = 0
+        return dow < 5
 
     def prepare(self, x: BarCtx) -> None:
         x.atr = ind.atr(x, self.atr_period)

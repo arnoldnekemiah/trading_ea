@@ -9,7 +9,11 @@
 #define NK_PRODUCT        "Neketrader EA"
 #define NK_DIR            "Neke\\"
 #define NK_NA             EMPTY_VALUE     // "not available" for indicator values (the reference's NaN)
+#ifdef NEKE_OWNER_BUILD
+#define NK_MAX_PAIRS      18     // the owner build: E6 on two symbols next to the owner's 15 pairs (PRD 16 B35)
+#else
 #define NK_MAX_PAIRS      16     // what the panel can show with a switch each (EA-FR-10)
+#endif
 #define NK_STATE_VERSION  1
 
 //--- modes (EA-FR-6)

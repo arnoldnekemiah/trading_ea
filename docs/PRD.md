@@ -310,7 +310,9 @@ mirror `tools/mirror/engines.py` `OverlapScalper` are written apart and take the
 MQL5 engine matches the mirror bar for bar. It is compiled only into `NeketraderEA_Owner.ex5` and never ships.
 It **failed** the gate (`docs/strategy-search.md`, fourth search). Timeframe M5; times on the London clock.
 
-1. **Window:** only bars that **close** in `(SessionStart, EntryEnd]` (13:00, 15:45], the London-New York overlap.
+1. **Window:** only bars that **close** in `(SessionStart, EntryEnd]` (13:00, 15:45], the London-New York overlap,
+   and only Monday to Friday on the London clock: the overlap exists on weekdays only. This matters for BTCUSD,
+   which trades every day (B35); gold and forex have no weekend bars in the window.
 2. **Rule `Pullback`** (the default): trend up when EMA(`EmaFast` 20) > EMA(`EmaSlow` 50) and the close >
    EMA(50); one of the last `PullbackBars` (3) bars had a low within `TouchAtr` (0.2) x its ATR above its EMA(20);
    the bar is bullish and closes above EMA(20) and above the previous bar's high. Stop level: the lowest low of
@@ -329,7 +331,7 @@ It **failed** the gate (`docs/strategy-search.md`, fourth search). Timeframe M5;
 
 | Input | Default |
 |---|---|
-| `Symbols` / `Timeframe` / `Tz` | XAUUSD / M5 / Europe/London |
+| `Symbols` / `Timeframe` / `Tz` | XAUUSD,BTCUSD / M5 / Europe/London |
 | `SessionStart` / `EntryEnd` / `ExitTime` | 13:00 / 15:45 / 16:00 |
 | `Rule` / `RR` / `MaxHoldMinutes` / `TradesPerDay` | Pullback / 1.0 / 60 / 4 |
 | Magic | 270106 |
@@ -683,6 +685,7 @@ overrule any of them; the code then follows.
 | B32 | EA-FR-36, 9.1 (Phase 5 acceptance) | "Paper results equal tester results on the same period" is checked on **real ticks**: there the Watch and Auto runs had the same 61 trades, entries and exit labels, stop-outs at -1.016 R (paper) and -1.003 R (tester). On the tester's coarse models ("1 minute OHLC") paper is harsher: a stop seen on a quote is filled at that quote (the reference's rule, `bot/fills.py`), and the next simulated quote can be far past the stop, while the tester fills its own stop at the stop price (-1.117 R against -1.000 R per stop-out over 22 months). A paper trade also leaves the account unchanged, so a Watch run sizes on the starting equity and can refuse a minimum-lot size an Auto run, whose equity grew, accepts. Both follow the reference; no change |
 | B33 | EA-FR-49 | Presets ship per broker and account type, and also as a variant of one with other risk settings (owner's choice of 2026-11-19). `exness-low-balance`: Exness Standard for balances from 10 USD; the minimum lot while it risks at most 20% of equity (`MinLotMaxRiskPct`), loss limits 40% a day and 60% drawdown, 5 trades a day for each engine and pair, 2 open per pair and 8 in total, news pause 15 minutes before and after. Every engine stays off, as in every shipped preset (the packager refuses anything else); the install guide states the risk in money terms. Made by `tools/presets.py` (`VARIANTS`) |
 | B34 | 7.2, 9.3, principle 8 | **Owner decision 2026-11-21.** An owner-only scalper for the London-New York overlap, engine E6 (7.2), for the owner's own demo account. The owner knows the record (five scalpers lost) and asked for it anyway. It is compiled only into `NeketraderEA_Owner.mq5` (`#define NEKE_OWNER_BUILD`; its inputs live in `EngineInputsOwner.mqh`): the customer EA, its presets and the package never contain it, and the packager refuses an owner build or an `E6_` input. It has no reference in trading_bot; its reference is the research class plus the Python mirror. It failed the gate (walk-forward on gold profit factor 0.90, holdout 0.98) and starts off. Two changes outside the engine, with no effect while E6 is not in the build: `CNkEngine.trades_per_day` (0 = the shared count, as before) and the daily count in `Context.mqh`, where an engine with its own count counts only its own trades and is not counted by the others. Because it was built anyway, the holdout was run once on the chosen setting although it failed the walk-forward (the earlier searches kept it for a passer) |
+| B35 | 7.2 E6, EA-FR-10 | **Owner decision 2026-11-21.** E6 trades BTCUSD as well as gold (`Symbols` XAUUSD,BTCUSD), with the same inputs. Because BTCUSD trades every day, E6 enters Monday to Friday only (London clock), as the overlap exists only then; gold's decisions do not change. BTCUSD is tested as gold was (lab grid and walk-forward, the holdout run once on the EA's setting, Strategy Tester, parity on the recorded BTCUSD M5 bars). The owner build allows 18 engine-symbol pairs instead of 16 (`NK_MAX_PAIRS`, only under `NEKE_OWNER_BUILD`): the owner's preset runs 15, and E6 on two symbols makes 17. The panel shows them in two columns of 9 rows. The customer EA keeps 16 |
 
 ---
 

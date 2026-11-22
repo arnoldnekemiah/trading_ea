@@ -73,8 +73,14 @@ public:
 
    virtual bool      Wants(const datetime bar_open_utc) const
      {
-      int m = NkClockMinutes(bar_open_utc + PeriodSeconds(tf), p.tz);
-      return(m > p.session_start && m <= p.entry_end);
+      datetime close = bar_open_utc + PeriodSeconds(tf);
+      int m = NkClockMinutes(close, p.tz);
+      if(!(m > p.session_start && m <= p.entry_end))
+         return(false);
+      //--- Monday to Friday on that clock: BTCUSD trades at weekends, the overlap does not (PRD 16 B35)
+      MqlDateTime d;
+      TimeToStruct(NkUtcToLocal(close, p.tz), d);
+      return(d.day_of_week >= 1 && d.day_of_week <= 5);   // 0 = Sunday
      }
 
    virtual void      Prepare(CBarCtx &x) const

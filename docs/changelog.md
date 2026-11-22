@@ -63,6 +63,14 @@ Owner build (2026-11-21; PRD 7.2 E6, 16 B34). Never shipped:
 - Tools: the `overlap_scalp` family in `tools.research.lab` (`--owner-build` runs the holdout once for it),
   `python -m tools.tester.scalper`, E6 parity fixtures from the mirror (`python -m tools.fixtures mql5`), and the
   tester tools can run another EA file (`expert`).
+- Later the same day (PRD 16 B35): E6 trades BTCUSD as well (`E6_Symbols` XAUUSD,BTCUSD), Monday to Friday only on
+  the London clock (no change for gold). The owner build allows 18 engine-symbol pairs (the customer EA 16), so
+  the owner's 15 pairs and E6 on two symbols start. BTCUSD failed the gate too. The packager no longer counts the
+  owner-only files (`EngineInputsOwner.mqh`, `OverlapScalper.mqh`) when it checks that the customer EA is fresh.
+
+Research only, nothing in the EA (2026-11-21): the owner's dual-mode spec (a regime filter, a trend pullback, a
+band-fade scalper, pyramiding) in the lab (`spec_normal`, `spec_scalp`, `python -m tools.research.pyramid`;
+`docs/dual-mode-spec.md`, `docs/strategy-search.md` fifth search).
 
 ## 0.9.0 (2026-11-17), not released
 

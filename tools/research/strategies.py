@@ -367,6 +367,8 @@ def build(p, symbol: str):
         )
     if isinstance(p, ScalpParams):
         return OverlapScalp(p), Config(p.family, symbol, p)
+    if isinstance(p, SpecParams):
+        return (SpecNormal if p.family.startswith("spec_normal") else SpecScalp)(p), Config(p.family, symbol, p)
     return make(p), Config(p.family, symbol, p)
 
 
@@ -425,9 +427,12 @@ class ScalpParams:
 LONDON = "Europe/London"
 
 
-def london_minute(close_utc: pd.DatetimeIndex) -> np.ndarray:
+def overlap_window(close_utc: pd.DatetimeIndex, p: ScalpParams) -> np.ndarray:
+    """Bars that close in (session_start, entry_end] on a London weekday: the overlap exists Monday to Friday only
+    (PRD 16 B35; BTCUSD trades every day)."""
     local = close_utc.tz_convert(LONDON)
-    return (local.hour * 60 + local.minute).to_numpy()
+    m = (local.hour * 60 + local.minute).to_numpy()
+    return (m > p.session_start) & (m <= p.entry_end) & (local.day_of_week.to_numpy() < 5)
 
 
 def london_exit(close_utc: datetime, minute: int) -> datetime:
@@ -462,8 +467,7 @@ def scalp_setups(bars: pd.DataFrame, p: ScalpParams, tf_s: int = 300) -> pd.Data
     o, h, lo, c = (bars[k].to_numpy(float) for k in ("open", "high", "low", "close"))
     a, ef, es = _ea_indicators(bars, p)
     n = len(c)
-    m = london_minute(bars.index + pd.Timedelta(seconds=tf_s))
-    window = (m > p.session_start) & (m <= p.entry_end)
+    window = overlap_window(bars.index + pd.Timedelta(seconds=tf_s), p)
     min_hist = max(3 * 14, 30)  # the EA's MinHistory; the EMAs are NaN while they warm up
     ok = window & (np.arange(n) + 1 >= min_hist) & np.isfinite(a) & (a > 0)
     side = np.zeros(n, int)
@@ -501,8 +505,7 @@ class OverlapScalp(Candidate):
     name = "overlap_scalp"
 
     def wanted_mask(self, index: pd.DatetimeIndex, config, symbol: str) -> np.ndarray:
-        m = london_minute(index + self.tf)
-        return (m > self.p.session_start) & (m <= self.p.entry_end)
+        return overlap_window(index + self.tf, self.p)
 
     def prepare(self, bars: pd.DataFrame, config, symbol: str) -> pd.DataFrame:
         return scalp_setups(bars, self.p, int(self.tf.total_seconds()))
@@ -549,3 +552,270 @@ class OverlapScalp(Candidate):
             timeframe=p.tf,
         )
         return Decision(sig, sig.reason)
+
+
+# ----------------------------------------------------------------------------- the fifth batch (2026-11-21)
+#
+# The owner's dual-mode spec ("Multi-Asset Dual-Mode MT5 Expert Advisor Architecture Specification"), fixed before
+# any run (docs/strategy-search.md, fifth search): an H1/H4 regime, a trend pullback in regime A ("Normal mode")
+# and a Bollinger/RSI sweep fade in regime B ("Scalping mode"). Research only: nothing of it is in the EA.
+
+SPEC_SPREAD_ATR = {"BTCUSD": 0.08}  # the spread at most this share of the M5 ATR; the others 0.10
+REGIME_NONE, REGIME_UP, REGIME_DOWN, REGIME_QUIET, REGIME_CHAOS = 0, 1, -1, 2, 3
+
+
+def adx(h: np.ndarray, lo: np.ndarray, c: np.ndarray, n: int = 14) -> np.ndarray:
+    """Wilder's ADX(n): the directional movements and the true range smoothed with `wilder`, then DX smoothed again.
+    Index i uses bars up to i only; NaN until both smoothings are seeded."""
+    out = np.full(len(c), np.nan)
+    if len(c) < 2 * n + 1:
+        return out
+    up = h[1:] - h[:-1]
+    down = lo[:-1] - lo[1:]
+    plus_dm = np.where((up > down) & (up > 0), up, 0.0)
+    minus_dm = np.where((down > up) & (down > 0), down, 0.0)
+    tr = np.maximum.reduce([h[1:] - lo[1:], np.abs(h[1:] - c[:-1]), np.abs(lo[1:] - c[:-1])])
+    a, p, m = wilder(tr, n), wilder(plus_dm, n), wilder(minus_dm, n)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        pdi, mdi = 100 * p / a, 100 * m / a
+        total = pdi + mdi
+        dx = np.where(total > 0, 100 * np.abs(pdi - mdi) / total, 0.0)
+    out[n:] = wilder(dx[n - 1 :], n)  # dx[n - 1] is the first seeded value (bar n of the input)
+    return out
+
+
+def _htf(bars: pd.DataFrame, seconds: int) -> pd.DataFrame:
+    """Bars of a higher timeframe, indexed by their CLOSE time (open + length)."""
+    rule = f"{seconds // 60}min"
+    out = bars.resample(rule, label="left", closed="left").agg(
+        {"open": "first", "high": "max", "low": "min", "close": "last"}
+    )
+    out = out.dropna(subset=["open"])
+    out.index = out.index + pd.Timedelta(seconds=seconds)
+    return out
+
+
+def _as_of(htf_close_index: pd.DatetimeIndex, values: np.ndarray, at: pd.DatetimeIndex) -> np.ndarray:
+    """The value of the last higher-timeframe bar closed at or before each time in `at` (NaN before the first)."""
+    k = np.searchsorted(htf_close_index.as_unit("ns").asi8, at.as_unit("ns").asi8, side="right") - 1
+    out = np.where(k >= 0, values[np.clip(k, 0, None)], np.nan)
+    return out.astype(float)
+
+
+def regime(bars: pd.DataFrame, tf_s: int) -> np.ndarray:
+    """The spec's regime at each bar's close, from the last closed H1 and H4 bars: REGIME_UP / REGIME_DOWN (A, with its
+    direction), REGIME_QUIET (B), REGIME_CHAOS (C) or REGIME_NONE."""
+    at = bars.index + pd.Timedelta(seconds=tf_s)
+    h1 = _htf(bars, 3600)
+    h4 = _htf(bars, 4 * 3600)
+    h, lo, c = (h1[k].to_numpy(float) for k in ("high", "low", "close"))
+    a1 = adx(h, lo, c, 14)
+    e1 = ema(c, 200)
+    slope = e1 - np.concatenate([np.full(5, np.nan), e1[:-5]])
+    atr1 = atr(h, lo, c, 14)
+    vr = atr1 / pd.Series(atr1).rolling(100, min_periods=100).mean().to_numpy()
+    c4 = h4["close"].to_numpy(float)
+    e4 = ema(c4, 200)
+    a1, e1, slope, vr, c1 = (_as_of(h1.index, v, at) for v in (a1, e1, slope, vr, c))
+    e4, c4 = (_as_of(h4.index, v, at) for v in (e4, c4))
+    up = (a1 > 25) & (c1 > e1) & (slope > 0) & (c4 > e4)
+    down = (a1 > 25) & (c1 < e1) & (slope < 0) & (c4 < e4)
+    quiet = (a1 < 20) & (vr >= 0.8) & (vr <= 1.5)
+    chaos = vr > 2.5
+    return np.where(
+        chaos,
+        REGIME_CHAOS,
+        np.where(up, REGIME_UP, np.where(down, REGIME_DOWN, np.where(quiet, REGIME_QUIET, REGIME_NONE))),
+    )
+
+
+@dataclass
+class SpecParams:
+    """One grid point of the spec's two modes."""
+
+    family: str  # "spec_normal" or "spec_scalp"
+    tf: str = "M15"
+    rr: float = 2.5  # normal: 2.5 or NO_TARGET (the trailing stop exits); scalp: 1.3, capped at the middle band
+    regime_filter: bool = True  # scalp: regime B only; off: no regime check at all
+    hours: str = "spec"  # "spec": 07:00-18:00 UTC (BTCUSD any hour); "overlap": 13:00-15:45 London, weekdays
+    per_day: int = 2
+    # the spread rule reads the recorded (Standard) spread times this: 0.4 = Raw spreads (the *_raw families, added
+    # after the first run showed the rule refuses almost every forex and BTCUSD setup at Standard spreads)
+    spread_scale: float = 1.0
+    management: Management | None = field(default=None, compare=False)
+
+    def key(self) -> str:
+        import json
+
+        d = {k: v for k, v in self.__dict__.items() if k != "management" and not (k == "spread_scale" and v == 1.0)}
+        return json.dumps(d, sort_keys=True)
+
+    def label(self) -> str:
+        if self.family.startswith("spec_normal"):
+            target = "no target, trailing stop" if self.rr >= NO_TARGET else f"target {self.rr:g}R"
+            return f"{self.tf}, {target}"
+        hours = "07:00-18:00 UTC" if self.hours == "spec" else "the overlap"
+        return f"regime filter {'on' if self.regime_filter else 'off'}, {hours}"
+
+
+def spec_hours(index_close: pd.DatetimeIndex, hours: str, symbol: str) -> np.ndarray:
+    if hours == "overlap":
+        local = index_close.tz_convert(LONDON)
+        m = (local.hour * 60 + local.minute).to_numpy()
+        return (m > 13 * 60) & (m <= 15 * 60 + 45) & (local.day_of_week.to_numpy() < 5)
+    if symbol == "BTCUSD":
+        return np.ones(len(index_close), bool)
+    return in_window(minute_of_day(index_close), 7 * 60, 18 * 60)
+
+
+class _SpecMode(Candidate):
+    """Shared by both modes: the window, the spread check against the M5 ATR, the entry at the quote."""
+
+    def wanted_mask(self, index: pd.DatetimeIndex, config, symbol: str) -> np.ndarray:
+        close = index + self.tf
+        return ~in_window(minute_of_day(close), *ROLLOVER) & spec_hours(close, self.p.hours, symbol)
+
+    def history_bars(self, config, symbol: str) -> int:
+        return 4000
+
+    def expiry(self, close_t: datetime) -> datetime:
+        raise NotImplementedError
+
+    def target(self, ctx: dict, i: int, s: int, entry: float, risk: float) -> float | None:
+        raise NotImplementedError
+
+    def evaluate_at(self, ctx: dict, i: int, symbol: str, spec, tick, config) -> Decision:
+        s = int(ctx["side"][i])
+        a = float(ctx["atr"][i])
+        if s == 0 or not np.isfinite(a) or a <= 0:
+            return Decision(None, "no setup")
+        m5_atr = a * np.sqrt(300 / self.tf.total_seconds())
+        if (tick.ask - tick.bid) * self.p.spread_scale > SPEC_SPREAD_ATR.get(symbol, 0.10) * m5_atr:
+            return Decision(None, "spread over its share of the M5 ATR")
+        side = Side.BUY if s > 0 else Side.SELL
+        entry = tick.ask if s > 0 else tick.bid
+        sl = float(ctx["level"][i])
+        risk = (entry - sl) * s
+        if not risk > 0:
+            return Decision(None, "price beyond the stop")
+        tp = self.target(ctx, i, s, entry, risk)
+        if tp is None or (tp - entry) * s <= 0:
+            return Decision(None, "no room to the target")
+        close_t = ctx["index"][i].to_pydatetime() + self.tf
+        entry_r, sl_r, tp_r = spec.round_price(entry), spec.round_price(sl), spec.round_price(tp)
+        if (s > 0 and not (sl_r < entry_r < tp_r)) or (s < 0 and not (tp_r < entry_r < sl_r)):
+            return Decision(None, "price beyond levels")
+        sig = Signal(
+            strategy=self.name,
+            symbol=symbol,
+            side=side,
+            entry=entry_r,
+            sl=sl_r,
+            tp=tp_r,
+            reason=f"{self.name} {side.value}",
+            bar_time=ctx["index"][i].to_pydatetime(),
+            expires_at=self.expiry(close_t),
+            config_version=1,
+            timeframe=self.p.tf,
+        )
+        return Decision(sig, sig.reason)
+
+
+def _prev(x: np.ndarray) -> np.ndarray:
+    return np.concatenate([[np.nan], x[:-1]])
+
+
+class SpecNormal(_SpecMode):
+    """Normal mode: a pullback into the EMA(20)-EMA(50) zone in regime A, confirmed by an engulfing bar, a pin bar or
+    RSI(14) crossing 50 on above-average tick volume; stop 1.5 ATR beyond the 10-bar swing."""
+
+    name = "spec_normal"
+    symbol = ""
+
+    def prepare(self, bars: pd.DataFrame, config, symbol: str) -> pd.DataFrame:
+        self.symbol = symbol
+        o, h, lo, c = (bars[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+        vol = bars["tick_volume"].to_numpy(float)
+        f = pd.DataFrame(index=bars.index)
+        a = atr(h, lo, c, 14)
+        f["atr"] = a
+        reg = regime(bars, int(self.tf.total_seconds()))
+        e20, e50 = ema(c, 20), ema(c, 50)
+        z_lo, z_hi = np.minimum(e20, e50), np.maximum(e20, e50)
+        po, ph, pl, pc = _prev(o), _prev(h), _prev(lo), _prev(c)
+        r = rsi(c, 14)
+        pr = _prev(r)
+        rng = h - lo
+        body = np.abs(c - o)
+        busy = vol > pd.Series(vol).rolling(20, min_periods=20).mean().to_numpy()
+        with np.errstate(invalid="ignore"):
+            buy_trigger = (
+                ((c > o) & (pc < po) & (c >= po) & (o <= pc))  # bullish engulfing
+                | ((rng > 0) & (np.minimum(o, c) - lo >= 0.6 * rng) & (body <= 0.3 * rng))  # pin bar, wick below
+                | ((pr < 50) & (r >= 50))
+            )
+            sell_trigger = (
+                ((c < o) & (pc > po) & (c <= po) & (o >= pc))
+                | ((rng > 0) & (h - np.maximum(o, c) >= 0.6 * rng) & (body <= 0.3 * rng))
+                | ((pr > 50) & (r <= 50))
+            )
+            buy = (reg == REGIME_UP) & (np.minimum(lo, pl) <= z_hi) & (c > z_lo) & buy_trigger & busy
+            sell = (reg == REGIME_DOWN) & (np.maximum(h, ph) >= z_lo) & (c < z_hi) & sell_trigger & busy
+        swing_lo = pd.Series(lo).rolling(10, min_periods=10).min().to_numpy()
+        swing_hi = pd.Series(h).rolling(10, min_periods=10).max().to_numpy()
+        f["side"] = np.where(buy, 1, np.where(sell, -1, 0))
+        f["level"] = np.where(buy, swing_lo - 1.5 * a, np.where(sell, swing_hi + 1.5 * a, np.nan))
+        f["regime"] = reg
+        return f
+
+    def target(self, ctx, i, s, entry, risk):
+        return entry + s * self.p.rr * risk
+
+    def expiry(self, close_t):
+        """48 hours; BTCUSD out before the next rollover (20:55 UTC), as the EA's crypto rule requires (no BTCUSD
+        trade held over the rollover, for its swap); added after the first run, where it refused every one."""
+        if self.symbol == "BTCUSD":
+            out = close_t.replace(hour=20, minute=55, second=0, microsecond=0)
+            return out if out > close_t else out + timedelta(days=1)
+        return close_t + timedelta(hours=48)
+
+
+class SpecScalp(_SpecMode):
+    """Scalping mode: the previous bar swept outside the Bollinger band (20, 2.2) with RSI(7) at an extreme; this bar
+    closes back inside. Stop 1 ATR beyond the sweep's wick; target the nearer of the middle band and 1.3R; out
+    after 6 bars."""
+
+    name = "spec_scalp"
+
+    def prepare(self, bars: pd.DataFrame, config, symbol: str) -> pd.DataFrame:
+        h, lo, c = (bars[k].to_numpy(float) for k in ("high", "low", "close"))
+        f = pd.DataFrame(index=bars.index)
+        a = atr(h, lo, c, 14)
+        f["atr"] = a
+        cs = pd.Series(c)
+        mid = cs.rolling(20, min_periods=20).mean().to_numpy()
+        sd = cs.rolling(20, min_periods=20).std(ddof=0).to_numpy()
+        upper, lower = mid + 2.2 * sd, mid - 2.2 * sd
+        r7 = rsi(c, 7)
+        reg = regime(bars, int(self.tf.total_seconds()))
+        ok = (reg == REGIME_QUIET) if self.p.regime_filter else np.ones(len(c), bool)
+        with np.errstate(invalid="ignore"):
+            swept_down = _prev((lo < lower) & (r7 < 20))  # the previous bar: the sweep
+            swept_up = _prev((h > upper) & (r7 > 80))
+            buy = ok & (swept_down == 1) & (c > lower) & (c < upper)
+            sell = ok & (swept_up == 1) & (c < upper) & (c > lower)
+        f["side"] = np.where(buy, 1, np.where(sell, -1, 0))
+        f["level"] = np.where(buy, _prev(lo) - a, np.where(sell, _prev(h) + a, np.nan))
+        f["mid"] = mid
+        f["regime"] = reg
+        return f
+
+    def target(self, ctx, i, s, entry, risk):
+        mid = float(ctx["mid"][i])
+        rr_target = entry + s * self.p.rr * risk
+        if not np.isfinite(mid) or (mid - entry) * s <= 0:
+            return None  # already at or past the middle band
+        return mid if (mid - entry) * s < (rr_target - entry) * s else rr_target
+
+    def expiry(self, close_t):
+        return close_t + 6 * self.tf

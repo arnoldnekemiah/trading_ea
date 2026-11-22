@@ -203,8 +203,220 @@ def test_the_overlap_scalper_reads_the_london_clock_and_is_priced_three_ways():
     s = st.OverlapScalp(st.ScalpParams("overlap_scalp"))
     # bars closing 13:00 (excluded), 13:05, 13:05 BST and 15:50 BST (after 15:45)
     assert s.wanted_mask(idx, None, "XAUUSD").tolist() == [False, True, True, False]
+    # Monday to Friday only: BTCUSD trades at weekends, the overlap does not (PRD 16 B35)
+    weekend = pd.DatetimeIndex(
+        ["2025-01-17 13:00", "2025-01-18 13:00", "2025-01-19 13:00", "2025-01-20 13:00"], tz="UTC"
+    )
+    assert s.wanted_mask(weekend, None, "BTCUSD").tolist() == [True, False, False, True]  # Fri, Sat, Sun, Mon
     grid = lab.GRIDS["overlap_scalp"]
     assert len(grid) == 8 and {p.rule for p in grid} == {"pullback", "burst"}
     assert {(p.rr, p.hold_min) for p in grid} == {(1.0, 30), (1.0, 60), (1.5, 30), (1.5, 60)}
     assert all(p.per_day == 4 for p in grid) and "overlap_scalp" in lab.PRICED
-    assert lab.symbols_of("overlap_scalp") == ["XAUUSD", "EURUSD", "GBPUSD"]
+    assert lab.symbols_of("overlap_scalp") == ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"]
+    chosen = grid[lab.OWNER_SETTING["overlap_scalp"]]  # the setting the EA trades, run on the holdout
+    assert (chosen.rule, chosen.rr, chosen.hold_min) == ("pullback", 1.0, 60)
+
+
+# ----------------------------------------------------------------------------- the owner's dual-mode spec
+
+
+def spec_bars(n: int, freq: str, seed: int = 5) -> pd.DataFrame:
+    """A random walk with trending and quiet stretches, and tick volume."""
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2024-01-01 00:00", periods=n, freq=freq, tz="UTC")
+    drift = np.where((np.arange(n) // 900) % 2 == 0, 0.00012, 0.0)
+    c = 1.1 + np.cumsum(drift + rng.normal(0, 0.0006, n))
+    o = np.concatenate([[c[0]], c[:-1]])
+    h = np.maximum(o, c) + rng.uniform(0, 0.0004, n)
+    lo = np.minimum(o, c) - rng.uniform(0, 0.0004, n)
+    vol = rng.integers(50, 400, n).astype(float)
+    return pd.DataFrame({"open": o, "high": h, "low": lo, "close": c, "tick_volume": vol, "spread": 8.0}, index=idx)
+
+
+def adx_by_hand(h, lo, c, n=14):
+    """ADX written out bar by bar, Wilder's way (sums seeded with the first n values)."""
+    tr, pdm, mdm = [], [], []
+    for i in range(1, len(c)):
+        up, down = h[i] - h[i - 1], lo[i - 1] - lo[i]
+        pdm.append(up if up > down and up > 0 else 0.0)
+        mdm.append(down if down > up and down > 0 else 0.0)
+        tr.append(max(h[i] - lo[i], abs(h[i] - c[i - 1]), abs(lo[i] - c[i - 1])))
+    out = [float("nan")] * len(c)
+    a = p = m = 0.0
+    dxs = []
+    adx_v = None
+    for k in range(len(tr)):
+        if k < n - 1:
+            continue
+        if k == n - 1:
+            a, p, m = sum(tr[:n]), sum(pdm[:n]), sum(mdm[:n])
+        else:
+            a, p, m = a - a / n + tr[k], p - p / n + pdm[k], m - m / n + mdm[k]
+        pdi, mdi = 100 * p / a, 100 * m / a
+        dxs.append(100 * abs(pdi - mdi) / (pdi + mdi) if pdi + mdi > 0 else 0.0)
+        if len(dxs) == n:
+            adx_v = sum(dxs) / n
+        elif len(dxs) > n:
+            adx_v = (adx_v * (n - 1) + dxs[-1]) / n
+        if adx_v is not None:
+            out[k + 1] = adx_v
+    return np.array(out)
+
+
+def test_adx_matches_wilders_definition_by_hand():
+    from tools.research import strategies as st
+
+    b = spec_bars(400, "1h")
+    h, lo, c = (b[k].to_numpy(float) for k in ("high", "low", "close"))
+    got, want = st.adx(h, lo, c, 14), adx_by_hand(h, lo, c, 14)
+    np.testing.assert_allclose(got, want, rtol=1e-9, equal_nan=True)
+    assert np.isnan(got[:27]).all() and np.isfinite(got[27:]).all() and (got[27:] >= 0).all() and (got <= 100).any()
+
+
+def test_the_regime_reads_closed_higher_timeframe_bars_only():
+    from tools.research import strategies as st
+
+    b = spec_bars(12000, "5min")
+    full = st.regime(b, 300)
+    assert set(np.unique(full)) <= {st.REGIME_NONE, st.REGIME_UP, st.REGIME_DOWN, st.REGIME_QUIET, st.REGIME_CHAOS}
+    assert (full == st.REGIME_UP).any() and (full == st.REGIME_QUIET).any()
+    for cut in (9001, 10007, 11500):  # cut inside an H1 and an H4 bar: the open bar must not count
+        part = st.regime(b.iloc[:cut], 300)
+        assert np.array_equal(full[:cut], part), cut
+    # the label changes only when an H1 bar closes (on the hour)
+    close = b.index + pd.Timedelta(minutes=5)
+    changes = np.flatnonzero(np.diff(full) != 0) + 1
+    assert len(changes) and all(close[k].minute == 0 for k in changes)
+
+
+@pytest.mark.parametrize("family", ["spec_normal", "spec_scalp"])
+def test_the_spec_modes_trade_only_in_their_regime_and_hours_and_never_look_ahead(family):
+    from tools.research import lab
+    from tools.research import strategies as st
+
+    grid = lab.GRIDS[family]
+    assert (
+        len(grid) == 4 and family in lab.PRICED and lab.symbols_of(family) == ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"]
+    )
+    freq = {"M5": "5min", "M15": "15min", "H1": "1h"}
+    for p in grid:
+        b = spec_bars(14000 if p.tf != "H1" else 6000, freq[p.tf])
+        s, _ = st.build(p, "EURUSD")
+        f = s.prepare(b, None, "EURUSD")
+        side, reg = f["side"].to_numpy(), f["regime"].to_numpy()
+        assert (side != 0).sum() > 5, p.label()
+        if family == "spec_normal":
+            assert (reg[side == 1] == st.REGIME_UP).all() and (reg[side == -1] == st.REGIME_DOWN).all()
+            assert p.management.breakeven_at_r == 1.0 and p.management.trail_atr_mult == 2.0
+        elif p.regime_filter:
+            assert (reg[side != 0] == st.REGIME_QUIET).all()
+        hit = f.index[side != 0]
+        wanted = s.wanted_mask(hit, None, "EURUSD")
+        close = hit + s.tf
+        expected = st.spec_hours(close, p.hours, "EURUSD")
+        assert np.array_equal(wanted, expected & ~st.in_window(st.minute_of_day(close), *st.ROLLOVER))
+        cut = len(b) - 1777
+        part = s.prepare(b.iloc[:cut], None, "EURUSD")
+        assert np.array_equal(side[:cut], part["side"].to_numpy()), p.label()
+        np.testing.assert_allclose(f["level"].to_numpy()[:cut], part["level"].to_numpy(), equal_nan=True)
+    btc = st.spec_hours(pd.DatetimeIndex(["2025-01-18 03:00"], tz="UTC"), "spec", "BTCUSD")
+    fx = st.spec_hours(pd.DatetimeIndex(["2025-01-17 03:00", "2025-01-17 12:00"], tz="UTC"), "spec", "EURUSD")
+    assert btc.tolist() == [True] and fx.tolist() == [False, True]
+
+
+def test_the_scalp_target_is_the_nearer_of_the_middle_band_and_1_3r():
+    from tools.research import strategies as st
+
+    s = st.SpecScalp(st.SpecParams("spec_scalp", tf="M5", rr=1.3))
+    assert s.target({"mid": [1.1010]}, 0, 1, 1.1000, 0.0010) == 1.1010  # mid 1R away: nearer than 1.3R
+    assert s.target({"mid": [1.1020]}, 0, 1, 1.1000, 0.0010) == pytest.approx(1.1013)  # 1.3R nearer
+    assert s.target({"mid": [1.0995]}, 0, 1, 1.1000, 0.0010) is None  # past the middle already
+    assert s.target({"mid": [1.0990]}, 0, -1, 1.1000, 0.0010) == 1.0990
+
+
+def test_the_pyramid_lock_covers_the_new_layers_loss_and_the_lots_shrink():
+    from tools.research import pyramid as py
+
+    for side, layers, price in [
+        (1, [(2650.0, 1.0)], 2654.0),
+        (1, [(2650.0, 1.0), (2654.0, 0.5)], 2659.0),
+        (-1, [(1.1000, 1.0)], 1.0950),
+    ]:
+        lots = py.LAYERS["spec_normal"][len(layers)]
+        buffer = 0.3 if side > 0 else 0.0002
+        s = py.lock_stop(side, layers, price, lots, buffer)
+        locked = sum(v * (s - e) * side for e, v in layers)
+        loss = lots * (price - s) * side
+        assert locked - loss == pytest.approx(buffer * (sum(v for _, v in layers) + lots))  # >= 0 by the buffer
+        assert (price - s) * side > 0  # the stop is still on the safe side of the new entry
+    for plan in py.LAYERS.values():
+        assert plan[0] == 1.0 and all(b < a for a, b in zip(plan, plan[1:], strict=False))
+    assert len(py.LAYERS["spec_normal"]) == 3 and len(py.LAYERS["spec_scalp"]) == 2
+
+
+def m1_path(prices: list[float], start: str = "2024-03-05 10:00") -> pd.DataFrame:
+    idx = pd.date_range(start, periods=len(prices), freq="1min", tz="UTC")
+    c = np.array(prices)
+    o = np.concatenate([[c[0]], c[:-1]])
+    return pd.DataFrame(
+        {"open": o, "high": np.maximum(o, c), "low": np.minimum(o, c), "close": c, "spread": 0.0}, index=idx
+    )
+
+
+class _Spec:
+    point = 0.01
+
+    @staticmethod
+    def round_price(x: float) -> float:
+        return round(x, 2)
+
+
+def test_a_layered_basket_that_reverses_closes_at_or_above_zero_without_a_gap():
+    """Up 3 ATR in steps (layers added), then straight down through every stop: the free-roll lock holds."""
+    from tools.research import pyramid as py
+
+    up = list(np.linspace(100.0, 106.0, 61))
+    m1 = m1_path(up + list(np.linspace(106.0, 90.0, 40)))
+    # 5-minute strategy bars: every one closes up with high volume while price rises
+    tf = m1.resample("5min", label="left", closed="left").agg({"open": "first", "close": "last"}).dropna()
+    feats = pd.DataFrame(
+        {"open": tf["open"], "close": tf["close"], "atr": 1.0, "rsi7": 60.0, "busy": True}, index=tf.index
+    )
+    args = (1, 100.0, 98.0, 150.0, m1.index[-1] + pd.Timedelta(minutes=5), m1, feats, 300, "spec_scalp", _Spec, 0.0)
+    base = py.replay(*args, None, None, pyramid=False)
+    more = py.replay(*args, None, None, pyramid=True)
+    assert base.reason == "sl" and base.r == pytest.approx(-1.0)
+    assert more.layers == 2 and more.r > -1e-9  # the lock moved the first layer's stop to the basket's break-even
+
+
+def test_the_scalp_basket_closes_at_the_first_layers_target_profit():
+    from tools.research import pyramid as py
+
+    m1 = m1_path(list(np.linspace(100.0, 101.2, 80)))
+    tf = m1.resample("5min", label="left", closed="left").agg({"open": "first", "close": "last"}).dropna()
+    feats = pd.DataFrame(
+        {"open": tf["open"], "close": tf["close"], "atr": 0.5, "rsi7": 60.0, "busy": True}, index=tf.index
+    )
+    args = (1, 100.0, 99.0, 101.0, m1.index[-1] + pd.Timedelta(minutes=5), m1, feats, 300, "spec_scalp", _Spec, 0.0)
+    more = py.replay(*args, None, None, pyramid=True)
+    assert more.layers == 2 and more.reason == "basket" and 1.0 <= more.r < 1.2
+
+
+def test_the_raw_variants_only_read_the_spread_at_raw_and_btcusd_normal_exits_before_the_rollover():
+    from datetime import UTC, datetime
+
+    from tools.research import lab
+    from tools.research import strategies as st
+
+    for f in ("spec_normal", "spec_scalp"):
+        base, raw = lab.GRIDS[f], lab.GRIDS[f"{f}_raw"]
+        assert [p.spread_scale for p in raw] == [0.4] * 4 and all(p.spread_scale == 1.0 for p in base)
+        assert [p.label() for p in raw] == [p.label() for p in base] and f"{f}_raw" in lab.PRICED
+        assert '"spread_scale"' not in base[0].key() and '"spread_scale": 0.4' in raw[0].key()
+        assert isinstance(st.build(raw[0], "EURUSD")[0], st.SpecNormal if f == "spec_normal" else st.SpecScalp)
+    s = st.SpecNormal(lab.GRIDS["spec_normal"][0])
+    s.symbol = "BTCUSD"
+    assert s.expiry(datetime(2025, 3, 4, 10, 15, tzinfo=UTC)) == datetime(2025, 3, 4, 20, 55, tzinfo=UTC)
+    assert s.expiry(datetime(2025, 3, 4, 22, 30, tzinfo=UTC)) == datetime(2025, 3, 5, 20, 55, tzinfo=UTC)
+    s.symbol = "XAUUSD"
+    assert s.expiry(datetime(2025, 3, 4, 10, 15, tzinfo=UTC)) == datetime(2025, 3, 6, 10, 15, tzinfo=UTC)

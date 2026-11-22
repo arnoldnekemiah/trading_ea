@@ -12,7 +12,10 @@ from tools.tester import e2e, hours, scalper
 
 def test_the_standard_run_switches_on_e6_only_on_the_owner_build():
     v = scalper.inputs_of("standard")
-    assert v["E6_Enable"] == "true" and v["E6_Symbols"] == "XAUUSD"
+    assert v["E6_Enable"] == "true" and v["E6_Symbols"] == "XAUUSD,BTCUSD"  # the EA's default (PRD 16 B35)
+    assert scalper.inputs_of("standard", "BTCUSD")["E6_Symbols"] == "BTCUSD"
+    assert scalper.chart_of("BTCUSD") == "BTCUSDm" and scalper.chart_of("XAUUSD,BTCUSD") == "XAUUSDm"
+    assert {symbols for _, symbols, _ in scalper.RUNS.values()} == {"XAUUSD", "BTCUSD", "XAUUSD,BTCUSD"}
     assert all(v[f"{slot}_Enable"] == "false" for slot in hours.SLOTS)
     assert v["InpTesterMode"] == e2e.BASE["InpTesterMode"] and float(v["InpRiskPerTradePct"]) == 0.5
     assert scalper.EXPERT == "Neke\\NeketraderEA_Owner.ex5" and scalper.OWNER_EA.name == "NeketraderEA_Owner.ex5"
@@ -47,6 +50,14 @@ def test_the_rule_checks_pass_good_trades_and_name_bad_ones():
     assert any("still open after 16:00 London" in p for p in problems)
     five = journal([(f"2025-01-15 13:{m:02d}:00", f"2025-01-15 13:{m + 4:02d}:00") for m in (5, 15, 25, 35, 45)])
     assert any("more than 4 trades" in p for p in scalper.rule_problems(five))
+    # the count is per symbol: 4 on gold and 4 on BTCUSD the same day is allowed
+    eight = journal([(f"2025-01-15 13:{m:02d}:00", f"2025-01-15 13:{m + 4:02d}:00") for m in (5, 15, 25, 35)] * 2)
+    eight["base"] = ["XAUUSD"] * 4 + ["BTCUSD"] * 4
+    assert scalper.rule_problems(eight) == []
+    eight.loc[0, "base"] = "BTCUSD"
+    assert any("more than 4 trades on a symbol" in p for p in scalper.rule_problems(eight))
+    saturday = journal([("2025-01-18 13:05:03", "2025-01-18 13:50:00")])  # BTCUSD trades, the overlap does not
+    assert any("on a weekend" in p for p in scalper.rule_problems(saturday))
     other = journal([winter_ok])
     other["engine"] = "range_breakout_us"
     assert any("other engines" in p for p in scalper.rule_problems(other))
@@ -66,3 +77,22 @@ def test_the_shared_run_puts_e1u_next_to_e6_and_finds_a_crossed_count():
     )
     _, problems = scalper.shared_problems(trades, crossed)
     assert any("other engine's daily count" in p for p in problems)
+
+
+def test_the_full_run_reads_the_pair_count_from_the_start_line():
+    line = "2025.10.16 00:00:00   Neketrader EA 0.9.1 started: mode Auto, 17 engine-symbol pair(s), account <n> (demo)"
+    assert scalper.started_pairs(line) == 17 and scalper.started_pairs("nothing") is None
+    trades = journal([("2025-01-15 13:05:03", "2025-01-15 13:50:00")])
+    facts, problems = scalper.full_problems(line, trades)
+    assert facts["pairs"] == 17 and problems == []
+    _, problems = scalper.full_problems("too many engine-symbol pairs (the limit is 16)", trades)
+    assert any("not 17" in p for p in problems) and any("too many" in p for p in problems)
+
+
+@pytest.mark.skipif(not hours.OWNER_PRESET.exists(), reason="the owner's saved preset is on the owner's computer only")
+def test_the_full_run_is_the_owners_preset_with_e6_on_both_symbols():
+    v = scalper.full_inputs()
+    assert not set(v) & set(NOT_IN_PRESETS)
+    on = [s for s in (*hours.SLOTS, "E6") if v.get(f"{s}_Enable") == "true"]
+    pairs = sum(len([x for x in v[f"{s}_Symbols"].split(",") if x.strip()]) for s in on)
+    assert v["E6_Symbols"] == "XAUUSD,BTCUSD" and pairs == scalper.FULL_PAIRS

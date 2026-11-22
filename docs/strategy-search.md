@@ -174,7 +174,8 @@ t -2.37).
 | BTCUSD, fade the band | old bot's lab | 191 | -28.7R |
 | Night fade, four pairs | first search | 1722 | -218.2R |
 | Gold and BTCUSD, breakout with a quick exit | third search | 1538 | -42.9R |
-| Gold, EURUSD, GBPUSD, overlap pullback and burst | fourth search | 2111 | -311.8R |
+| Gold, EURUSD, GBPUSD, BTCUSD, overlap pullback and burst | fourth search | 3032 | -398.8R |
+| The spec's band-fade scalp in quiet regimes, four symbols | fifth search | 308 | -16.2R |
 
 ## Fourth search: the owner's overlap scalper (2026-11-21)
 
@@ -183,7 +184,8 @@ the owner's own demo account only. The owner knows the record above and asked fo
 whatever the result, as engine E6 in an owner-only build (PRD 7.2 E6, section 16 B34), and starts off.
 
 **It fails the gate.** On gold the chosen setting was about flat on the holdout (profit factor 0.98, -2.8R in 396
-trades). On EURUSD and GBPUSD it loses clearly.
+trades). On EURUSD and GBPUSD it loses clearly. On the owner's request it also trades BTCUSD (PRD 16 B35, added the
+same day, tested the same way): BTCUSD loses clearly too (holdout profit factor 0.83, -33.9R in 399 trades).
 
 ### Where and when (measured before choosing the rule)
 
@@ -195,7 +197,9 @@ against the median bar.
 | Cost / median M5 bar | **9%** | 24% | 23% | 19% | 23% |
 | Cost / median M1 bar | 22% | 57% | 55% | 45% | 55% |
 
-So: gold on M5. EURUSD and GBPUSD were run as a comparison.
+So: gold on M5. EURUSD and GBPUSD were run as a comparison. BTCUSD was added afterwards on the owner's request,
+with one change for it: entries Monday to Friday only (London clock), as the overlap exists only then; gold and
+forex have no weekend bars in the window, so their results did not change.
 
 ### The candidates (fixed before any run)
 
@@ -219,24 +223,150 @@ the run, and on 14 months of recorded bars in `tests/test_overlap_scalper.py`).
 | Standard | GBPUSD | 738 | 37% | 0.61 | -174.1 | -6.47 | 58.8% |
 | Raw | Gold | 687 | 46% | 0.92 | -21.5 | -0.84 | 18.7% |
 | Zero | Gold | 687 | 46% | 0.92 | -22.4 | -0.87 | 19.0% |
+| Standard | BTCUSD | 921 | 39% | 0.83 | -87.0 | -2.54 | 38.7% |
+| Raw | BTCUSD | 921 | 39% | 0.91 | -43.1 | -1.26 | 24.7% |
+| Zero | BTCUSD | 921 | 39% | 0.92 | -36.2 | -1.06 | 22.3% |
 
 On the whole choosing period (in sample), gold's best setting was the pullback with a 1R target, out within 60
 minutes: 1036 trades, profit factor 0.88, -51.1R. Every burst setting lost more (t -3.7 to -5.8): on gold a burst
-in the overlap tends to turn back rather than run on.
+in the overlap tends to turn back rather than run on. On BTCUSD the EA's setting (the same, chosen on gold) made
+991 trades, profit factor 0.75, -121.5R; every BTCUSD setting lost (t -2.7 to -5.4).
 
 ### Holdout (2025-10-16 to 2026-10-15, run once)
 
-Only the chosen setting, on gold. It was run although the setting failed, because it is built either way; the
-earlier searches kept the holdout for a passer.
+Only the setting the EA trades (pullback, 1R, out within 60 minutes), on gold and BTCUSD. It was run although
+the setting failed, because it is built either way; the earlier searches kept the holdout for a passer.
 
-| Trades | Win | Profit factor | Total R | t | Drawdown |
-|---|---|---|---|---|---|
-| 396 | 50% | 0.98 | -2.8 | -0.15 | 9.5% |
+| Symbol | Trades | Win | Profit factor | Total R | t | Drawdown |
+|---|---|---|---|---|---|---|
+| Gold | 396 | 50% | 0.98 | -2.8 | -0.15 | 9.5% |
+| BTCUSD | 399 | 47% | 0.83 | -33.9 | -1.78 | 16.5% |
 
 ### What it shows
 
 - **The rule, not the spread, is the problem.** On gold a round trip costs about 0.05R; Raw and Zero pricing
   barely change the result.
 - **Forex in the overlap is worse than gold** for these rules, by more than its higher cost.
+- **BTCUSD costs more and loses more.** Raw or Zero pricing halves its loss, but it stays below zero. With both
+  symbols on, the forward estimate is a loss of about 0.05R a trade, most of it from BTCUSD.
 - **The best forward estimate is "about flat, a little below zero".** Over the holdout year at 0.5% a trade that
   is about -1.4%, after a deepest fall of 9.5% on the way (about 20R). The demo will show whether real fills match.
+
+## Fifth search: the owner's dual-mode spec (2026-11-21)
+
+The owner asked whether the "Multi-Asset Dual-Mode MT5 Expert Advisor Architecture Specification" can be applied.
+The owner chose: test its strategies and its pyramiding in the lab first, then decide; build nothing in MQL5
+before that. What the EA already has of the spec: `docs/dual-mode-spec.md`.
+
+### The candidates (fixed before any run)
+
+Gold, EURUSD, GBPUSD and BTCUSD; the method of the earlier searches (choosing period, walk-forward 12/3, the gate,
+Standard, Raw and Zero pricing; the holdout only for a passer). Closed bars only; the H1 and H4 values are those of
+the last H1 / H4 bar closed when the strategy's bar closes.
+
+**The regime** (the spec's section 3), on H1:
+- **A (trend):** ADX(14) > 25, the close on the same side of EMA(200) on H1 and H4, and H1 EMA(200) higher (lower)
+  than 5 bars before. It gives the direction.
+- **B (quiet range):** ADX(14) < 20 and the volatility ratio ATR(14) / SMA(100) of ATR(14) from 0.8 to 1.5.
+- **C (chaos):** volatility ratio > 2.5. No entry in either mode.
+
+**Normal mode** (`spec_normal`), in regime A, in its direction:
+- the bar or the one before reached into the zone between EMA(20) and EMA(50), and the bar closes on the trend side
+  of the zone's far edge;
+- trigger: a bullish (bearish) engulfing bar, a pin bar (the wick against the trend at least 60% of the range, the
+  body at most 30%), or RSI(14) crossing 50; and tick volume above its 20-bar average;
+- stop 1.5 ATR beyond the lowest low (highest high) of the last 10 bars; break-even at 1R; trailing 2 ATR behind the
+  price from the entry (the backtester trails behind each M1 close: the nearest it has to the spec's Chandelier
+  exit from the highest high);
+- the spread at most 10% of the M5 ATR (BTCUSD 8%), the M5 ATR taken as the bar's ATR x sqrt(5 min / bar length);
+- entries 07:00-18:00 UTC for gold and forex, any hour for BTCUSD; out after 48 hours at the latest; 2 trades a
+  pair a day.
+- Grid: M15 or H1, x a 2.5R target or none (the trailing stop exits): 4 settings.
+
+**Scalping mode** (`spec_scalp`), M5:
+- the sweep: a bar whose low (high) went below (above) the Bollinger band (20, 2.2) with RSI(7) under 20 (over 80);
+- the trigger: the next bar closes back inside the band; the spread at most 10% of the M5 ATR (BTCUSD 8%);
+- stop 1 ATR beyond the sweep bar's wick; target the nearer of the middle band and 1.3R; out after 6 bars (30
+  minutes); 4 trades a pair a day.
+- Grid: the regime filter on (regime B only) or off, x the hours: the spec's (07:00-18:00 UTC for gold and forex,
+  any hour for BTCUSD) or the London-New York overlap (13:00-15:45 London, Monday to Friday): 4 settings. The
+  filter on / off pair measures what the regime adds.
+
+The spec's other sweep (of a session's high or low) is not tested: the band sweep is the one it defines exactly.
+
+**Pyramiding** (the spec's section 5; `tools/research/pyramid.py`), on the out-of-sample trades of both modes,
+replayed on M1 bars with the recorded spread and the lab's slippage, with and without layers:
+- a layer is added when a bar of the strategy's timeframe closes in the trade's favour with tick volume above its
+  20-bar average, at least 1.0 ATR (normal) or 0.6 ATR (scalp) beyond the last layer's entry, with RSI(7) not over
+  85 (under 15 for sells);
+- before it is added, the stop of every layer moves to the basket's break-even with the new layer included, plus
+  the spread and the slippage: "locked profit >= the new layer's loss" (no add when that stop would be within the
+  spread of the price);
+- lots 1.0, 0.5, 0.25 of the first (normal: up to 3 layers; scalp: 2); one stop and one target for all layers; the
+  scalp basket closes when its profit reaches the first layer's target profit.
+- It reports R per base trade with and without layers, and how many "zero-risk" baskets closed below zero.
+
+**Added after the first run** (it showed trade counts, not yet results):
+- **The spread rule.** At Exness Standard spreads it refused 94-97% of the forex and BTCUSD setups, and about half
+  of gold's: the median spread is 17-24% of the M5 ATR on forex and BTCUSD, against the rule's 10% (8%). So each
+  mode is also run with the rule reading Raw spreads (0.4 x the recorded Standard spread, the lab's Raw figure):
+  `spec_normal_raw` and `spec_scalp_raw`. These are read on Raw pricing; the spec's rule assumes an account with
+  tight spreads.
+- **BTCUSD in Normal mode.** The 48-hour hold crossed the daily rollover on every trade, and the EA's crypto rule
+  (no BTCUSD trade held over the rollover, for its swap) refused all of them. BTCUSD exits before the next rollover
+  (20:55 UTC) instead.
+
+### Walk-forward, out of sample (2024-01 to 2025-10)
+
+**Nothing passes.** Normal mode is about flat; the scalp loses. The holdout was not touched.
+
+| Mode | Spread rule at | Priced on | Trades | Win | Profit factor | Total R | t | Drawdown |
+|---|---|---|---|---|---|---|---|---|
+| Normal | Standard | Standard | 154 | 38% | 1.09 | +1.8 | 0.22 | 3.7% |
+| Normal | Raw | Raw | 363 | 42% | 1.04 | +5.5 | 0.44 | 3.9% |
+| Scalp | Standard | Standard | 308 | 49% | 0.87 | -16.2 | -1.13 | 13.8% |
+| Scalp | Raw | Raw | 471 | 46% | 0.75 | -46.6 | -2.70 | 21.9% |
+
+By symbol (Normal, Raw rule, Raw pricing): gold 127 trades, profit factor 0.90; EURUSD 44, 1.04; GBPUSD 52, 1.40;
+BTCUSD 140, 1.04. With the Standard rule forex took no out-of-sample trade at all, and BTCUSD 20.
+
+On the whole choosing period (in sample), gold's Normal mode looked better at Standard spreads (M15: 198 trades,
+profit factor 1.41, +14.0R, t 1.36; H1: 67 trades, 1.50, +7.4R). The walk-forward, which picks each window's
+setting from the year before, did not keep it (gold out of sample: profit factor 1.03).
+
+### What the regime filter adds (the scalp, in sample)
+
+| Symbol | Hours | Filter on | Filter off |
+|---|---|---|---|
+| Gold | 07:00-18:00 UTC | 301 trades, -15.7R | 1093 trades, -74.3R |
+| Gold | overlap | 133 trades, +0.3R | 510 trades, -42.4R |
+| EURUSD | 07:00-18:00 UTC | 17 trades, -3.4R | 122 trades, -8.7R |
+| GBPUSD | 07:00-18:00 UTC | 51 trades, -9.0R | 186 trades, -16.0R |
+| BTCUSD | 07:00-18:00 UTC (any hour) | 42 trades, -3.3R | 245 trades, -27.2R |
+
+The filter removes most of the band fade's losing trades, which is real, but what remains is still below zero.
+
+### Pyramiding (replayed on the out-of-sample trades)
+
+| Mode | Spread rule at | Base trades | Baskets that added layers | R without | R with | Profit factor without / with | Layered baskets closed below zero |
+|---|---|---|---|---|---|---|---|
+| Normal | Standard | 154 | 69 | +2.6 | +7.6 | 1.07 / 1.22 | 0 |
+| Normal | Raw | 363 | 144 | +6.2 | +6.6 | 1.07 / 1.08 | 0 |
+| Scalp | Standard | 308 | 94 | -16.1 | -19.2 | 0.86 / 0.82 | 0 |
+| Scalp | Raw | 415 | 124 | -35.9 | -33.7 | 0.78 / 0.78 | 0 |
+
+(Before swaps, priced on Standard. The replay without layers reproduces the lab: the scalp to 0.1R, Normal mode
+within 2R, the swaps it leaves out.)
+
+### What it shows
+
+- **The spec's spread rule is written for a tight-spread account.** At Exness Standard spreads it switches off
+  forex and BTCUSD almost entirely.
+- **Normal mode is the spec's best part, and it is about flat:** profit factor 1.04 to 1.09 out of sample, far
+  from 1.3 and well within luck (t 0.2 to 0.4). It is the same finding as the earlier trend pullbacks.
+- **The scalp loses**, like every band fade tested here. The regime filter cuts its losses by three quarters but
+  does not turn it round.
+- **Pyramiding amplifies; it does not create an edge.** It added +5R to Normal mode at Standard spreads (not
+  significant on 154 trades), nothing at Raw, and made the Standard scalp worse. The free-roll lock held: no
+  layered basket closed below zero in the replay, at the lab's slippage. A fast market that gaps past several
+  stops at once can still break it.

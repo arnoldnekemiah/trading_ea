@@ -97,8 +97,12 @@ def licence(key_mqh: Path = INCLUDE / "LicenceKey.mqh") -> Licence:
     return Licence(key_id.group(1), url.group(1))
 
 
+# compiled into the owner build only (behind NEKE_OWNER_BUILD): a change to them does not make the customer EA stale
+OWNER_ONLY_SOURCES = ("EngineInputsOwner.mqh", "OverlapScalper.mqh")
+
+
 def sources() -> list[Path]:
-    return [EA_SOURCE, *sorted(INCLUDE.rglob("*.mqh"))]
+    return [EA_SOURCE, *sorted(p for p in INCLUDE.rglob("*.mqh") if p.name not in OWNER_ONLY_SOURCES)]
 
 
 def shown(path: Path) -> str:

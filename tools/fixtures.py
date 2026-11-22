@@ -1018,13 +1018,18 @@ def write_mql5_cases() -> None:
     (CASES_DIR / "LicenceCases.mqh").write_text(text)
 
 
-E6_EXPECTED = "overlap_scalper-XAUUSD-expected.csv.gz"
+E6_SYMBOLS = ("XAUUSD", "BTCUSD")  # E6's default Symbols (PRD 16 B34, B35)
 
 
 def e6_expected() -> None:
-    """E6, the owner build's overlap scalper (PRD 16 B34), has no reference in trading_bot: its expected decisions on
-    the recorded gold M5 bars come from the Python mirror with the default inputs. The mirror itself is checked
-    against the research class written apart from it (tests/test_overlap_scalper.py)."""
+    """E6, the owner build's overlap scalper (PRD 16 B34, B35), has no reference in trading_bot: its expected
+    decisions on the recorded gold and BTCUSD M5 bars come from the Python mirror with the default inputs. The
+    mirror itself is checked against the research class written apart from it (tests/test_overlap_scalper.py)."""
+    for symbol in E6_SYMBOLS:
+        _e6_expected(symbol)
+
+
+def _e6_expected(symbol: str) -> None:
     import pandas as pd
 
     from tools.mirror import engines as me
@@ -1033,9 +1038,9 @@ def e6_expected() -> None:
     from tools.parity import reference as ref
 
     out = FIXTURES / "parity"
-    with gzip.open(out / "XAUUSD-M5-bars.csv.gz", "rt") as f:
+    with gzip.open(out / f"{symbol}-M5-bars.csv.gz", "rt") as f:
         bars = pd.read_csv(f)
-    digits, point = SPECS["XAUUSD"]
+    digits, point = SPECS[symbol]
     x = ind.BarCtx(
         300,
         bars["time_utc"].astype(int).tolist(),
@@ -1047,7 +1052,7 @@ def e6_expected() -> None:
     )
     engine = me.OverlapScalper(me.ScalpParams())
     engine.prepare(x)
-    spec = me.Spec("XAUUSD", "XAUUSD", digits, point)
+    spec = me.Spec(symbol, symbol, digits, point)
     decide_from = ref.utc(*PARITY_DECIDE_FROM)
     rows = []
     for i in range(x.n):
@@ -1059,10 +1064,10 @@ def e6_expected() -> None:
         else:
             rows.append((x.t[i], 0, "", float("nan"), float("nan"), float("nan"), 0, d.reason))
     frame = pd.DataFrame(rows, columns=["time_utc", "signal", "side", "entry", "sl", "tp", "expires_utc", "reason"])
-    with gzip.open(out / E6_EXPECTED, "wt", newline="") as f:
+    with gzip.open(out / f"overlap_scalper-{symbol}-expected.csv.gz", "wt", newline="") as f:
         frame.to_csv(f, index=False, float_format=f"%.{digits}f")
     n = int(frame["signal"].sum())
-    print(f"parity fixture overlap_scalper XAUUSD (from the mirror): {len(frame)} bars, {n} signals")
+    print(f"parity fixture overlap_scalper {symbol} (from the mirror): {len(frame)} bars, {n} signals")
 
 
 def write_mql5_files() -> None:
