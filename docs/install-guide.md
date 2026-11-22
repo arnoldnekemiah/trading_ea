@@ -63,7 +63,7 @@ to the trade server". The EA starts by itself once MetaTrader is connected.
 | **Off / Watch / Approve / Auto** | The mode. The EA starts in **Off** |
 | Mode line | The mode, and whether the EA switched itself off (the red line says why) |
 | Equity line | Equity, the EA's own result today and its drawdown, each against your limit |
-| One line per engine and symbol | An ON/OFF switch, the engine's code (E1L, E1U, E2, E3, E5, as in the Inputs tab), the last decision with its reason, trades today |
+| One line per engine and symbol | An ON/OFF switch, the engine's code (E1L, E1U, E2, E3, E5, E6, as in the Inputs tab), the last decision with its reason, trades today |
 | Open trades | Each open EA trade with its stop, target and result so far in R |
 | Yes / No | A signal waiting for your answer in Approve mode, with a countdown |
 | Red lines | Warnings: why the EA switched itself off, a paused spread, no news data, a licence problem |
@@ -106,6 +106,7 @@ R is a trade's result divided by the amount it risked. +2R means it made twice w
 | E2 Order block | The first return to a fresh order block | XAUUSD, EURUSD, GBPUSD, USDJPY |
 | E3 Supply/demand | The first return to a fresh supply or demand zone | XAUUSD, EURUSD, GBPUSD, USDJPY |
 | E5 Volume profile | Breakouts and reversals around the previous session's value area | USDJPY |
+| E6 Scalper | A quick trade after a dip to the 20-bar average in a short trend, on 5-minute candles: target as far as the stop, out within 60 minutes, at most 4 a day a symbol. It lost in our tests, more at every hour than in the London-New York overlap (input **Hours**) | XAUUSD, BTCUSD |
 
 - Each symbol runs with its own built-in settings (input **PairSettings**: Built-in). Set it to Inputs to use the
   inputs of that engine for every symbol instead.
@@ -222,6 +223,8 @@ Most of the time the EA is waiting, and that is correct. Check these in order:
    | E1U US open | 14:00-16:30 | 17:00-19:30 |
    | E2 Order block | 07:00-12:00 (GBPUSD 12:00-17:00) | 10:00-15:00 (GBPUSD 15:00-20:00) |
    | E3 Supply/demand, E5 Volume profile | 07:00-17:00 | 10:00-20:00 |
+   | E6 Scalper, Hours Always (default) | any time the market is open (BTCUSD at weekends too) | any time |
+   | E6 Scalper, Hours Overlap | 13:00-15:45 London time, Monday to Friday | about 16:00-18:45 (one hour earlier in summer) |
 
    An EA attached in the evening has nothing to do until the next morning. Many days pass with no signal at all.
 3. **The engines.** Every preset arrives with all engines off. Set **Enable** to `true` for at least one

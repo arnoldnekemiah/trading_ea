@@ -1,8 +1,8 @@
 //+------------------------------------------------------------------+
-//| OverlapScalper.mqh: engine E6, the owner's scalper for the       |
-//| London-New York overlap (PRD 7.2 E6, section 16 B34).            |
-//| OWNER BUILD ONLY: compiled into NeketraderEA_Owner.ex5, never    |
-//| into the customer EA. It has no reference in trading_bot: its    |
+//| OverlapScalper.mqh: engine E6, the scalper for the London-New    |
+//| York overlap (PRD 7.2 E6, section 16 B34-B36), part of the EA    |
+//| for everyone since B36, off by default.                          |
+//| It has no reference in trading_bot: its                          |
 //| twin is the Python mirror (tools/mirror/engines.py               |
 //| OverlapScalper), checked against the research class written      |
 //| apart from it (tools/research/strategies.py OverlapScalp).       |
@@ -16,6 +16,7 @@
 struct NkScalpParams
   {
    ENUM_NK_SCALP_RULE rule;
+   ENUM_NK_SCALP_HOURS hours;          // Always: every bar; Overlap: the window below, weekdays (B37)
    ENUM_NK_TZ        tz;               // the clock the times below are read on
    int               session_start;    // entries on bars that close after this ...
    int               entry_end;        // ... up to and including this (minutes of the day)
@@ -45,6 +46,7 @@ public:
       kind = NK_ENGINE_SCALPER;
       tf = PERIOD_M5;
       p.rule = NK_SCALP_PULLBACK;
+      p.hours = NK_SCALP_ALWAYS;
       p.tz = NK_TZ_LONDON;
       p.session_start = 13 * 60;
       p.entry_end = 15 * 60 + 45;
@@ -73,6 +75,8 @@ public:
 
    virtual bool      Wants(const datetime bar_open_utc) const
      {
+      if(p.hours == NK_SCALP_ALWAYS)
+         return(true);
       datetime close = bar_open_utc + PeriodSeconds(tf);
       int m = NkClockMinutes(close, p.tz);
       if(!(m > p.session_start && m <= p.entry_end))
@@ -119,14 +123,19 @@ public:
          return(label + ": MaxSpreadStopFrac must be between 0 and 1");
       if(p.rule != NK_SCALP_PULLBACK && p.rule != NK_SCALP_BURST)
          return(label + ": Rule must be Pullback or Burst");
+      if(p.hours != NK_SCALP_ALWAYS && p.hours != NK_SCALP_OVERLAP)
+         return(label + ": Hours must be Always or Overlap");
+      if(p.hours == NK_SCALP_ALWAYS && p.max_hold_minutes <= 0)
+         return(label + ": Hours Always needs MaxHoldMinutes above 0 (it is the only time exit then)");
       return("");
      }
 
    virtual string    ParamsJson(void) const
      {
       string s = "{";
-      s += StringFormat("\"rule\":\"%s\",\"atr_period\":%d,\"tz\":%s,", (p.rule == NK_SCALP_PULLBACK ? "pullback" : "burst"),
-                        atr_period, NkJsonTz(p.tz));
+      s += StringFormat("\"rule\":\"%s\",\"hours\":\"%s\",\"atr_period\":%d,\"tz\":%s,",
+                        (p.rule == NK_SCALP_PULLBACK ? "pullback" : "burst"),
+                        (p.hours == NK_SCALP_ALWAYS ? "always" : "overlap"), atr_period, NkJsonTz(p.tz));
       s += StringFormat("\"session_start\":\"%s\",\"entry_end\":\"%s\",\"exit_time\":\"%s\",", NkHHMM(p.session_start),
                         NkHHMM(p.entry_end), NkHHMM(p.exit_time));
       s += StringFormat("\"ema_fast\":%d,\"ema_slow\":%d,\"pullback_bars\":%d,\"touch_atr\":%s,\"sl_buffer_atr\":%s,",
@@ -291,11 +300,15 @@ public:
             return;
            }
         }
-      //--- out after MaxHoldMinutes, and by ExitTime on the London day at the latest
-      datetime day = NkLocalMidnight(close_t, p.tz);
-      datetime expires = NkLocalToUtc(day + p.exit_time * 60, p.tz);
-      if(p.max_hold_minutes > 0 && close_t + p.max_hold_minutes * 60 < expires)
-         expires = close_t + p.max_hold_minutes * 60;
+      //--- out after MaxHoldMinutes; in the overlap also by ExitTime on the London day at the latest
+      datetime expires = close_t + p.max_hold_minutes * 60;
+      if(p.hours == NK_SCALP_OVERLAP)
+        {
+         datetime day = NkLocalMidnight(close_t, p.tz);
+         expires = NkLocalToUtc(day + p.exit_time * 60, p.tz);
+         if(p.max_hold_minutes > 0 && close_t + p.max_hold_minutes * 60 < expires)
+            expires = close_t + p.max_hold_minutes * 60;
+        }
       if(expires <= close_t)
         {
          NkDecisionNone(d, "after the time exit");

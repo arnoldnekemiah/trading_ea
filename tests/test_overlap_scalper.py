@@ -1,11 +1,12 @@
-"""Engine E6, the owner build's overlap scalper (PRD 7.2 E6, section 16 B34, B35), on gold and BTCUSD.
+"""Engine E6, the scalper (PRD 7.2 E6, section 16 B34-B37), on gold and BTCUSD, part of the one EA since B36.
 
 It has no reference in trading_bot. Instead:
   - the Python mirror (tools/mirror/engines.py OverlapScalper, the MQL5's twin) and the research class written
-    apart from it (tools/research/strategies.py OverlapScalp) take the same trades on recorded gold and BTCUSD bars;
+    apart from it (tools/research/strategies.py OverlapScalp) take the same trades on recorded gold and BTCUSD bars,
+    in both Hours modes (Always, the default since B37, and Overlap);
   - the MQL5 engine matches the mirror's decisions bar for bar (Test_All, parity suite, from the fixture checked
     here to be current);
-  - the owner build never reaches a customer: no E6 input in the customer EA, its presets or its package.
+  - there is one EA: no owner build; E6 ships off, and the shipped presets carry it off.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from tools.mirror import indicators as ind
 from tools.pairs import SPECS
 from tools.parity.reference import reference_available
 from tools.presets import default_inputs
-from tools.tester.run import write_set_file
+from tools.tester.run import read_set, write_set_file
 
 ROOT = Path(__file__).resolve().parents[1]
 MQL = ROOT / "mql5"
@@ -62,8 +63,8 @@ def decisions(
     return {i: e.evaluate(x, i, me.bar_tick(x, i, spec), spec) for i in range(start, x.n) if e.wants(x.t[i])}
 
 
-def owner_inputs() -> dict[str, str]:
-    text = (MQL / "Include" / "Neke" / "EngineInputsOwner.mqh").read_text()
+def e6_inputs() -> dict[str, str]:
+    text = (MQL / "Include" / "Neke" / "EngineInputs.mqh").read_text()
     return dict(re.findall(r"^input\s+\S+\s+(E6_\w+)\s*=\s*([^;]+);", text, flags=re.M))
 
 
@@ -94,14 +95,17 @@ def test_the_fixture_is_the_mirrors_current_decisions(symbol):
     assert {x for i, x in enumerate(t) if i in got and got[i].has_signal and x >= first} == opens
 
 
+OVERLAP = me.ScalpParams(hours=me.SCALP_OVERLAP)
+
+
 @pytest.mark.parametrize("symbol", SYMBOLS)
-def test_every_signal_is_in_the_overlap_on_a_weekday_and_out_by_london_close(symbol):
+def test_with_hours_overlap_every_signal_is_in_the_overlap_on_a_weekday_and_out_by_london_close(symbol):
     b = recorded_bars(symbol)
     t = b["time_utc"].astype(int).tolist()
     _, point = SPECS[symbol]
     n = 0
     weekend_bars = 0
-    for i, d in decisions(b, me.ScalpParams(), symbol=symbol).items():
+    for i, d in decisions(b, OVERLAP, symbol=symbol).items():
         if not d.has_signal:
             continue
         n += 1
@@ -118,13 +122,35 @@ def test_every_signal_is_in_the_overlap_on_a_weekday_and_out_by_london_close(sym
         risk = (d.entry - d.sl) * d.side
         assert risk > 0 and abs(d.tp - (d.entry + d.side * 1.0 * risk)) <= 2 * point  # target 1R
     assert n > 300
-    e = me.OverlapScalper(me.ScalpParams())
+    e = me.OverlapScalper(OVERLAP)
     for x in t:
         local = datetime.fromtimestamp(x + 300, UTC).astimezone(LONDON)
         if local.weekday() >= 5 and (13, 0) < (local.hour, local.minute) <= (15, 45):
             weekend_bars += 1
             assert not e.wants(x), local
     assert weekend_bars > 1000 if symbol == "BTCUSD" else weekend_bars == 0  # BTCUSD trades at weekends
+
+
+@pytest.mark.parametrize("symbol", SYMBOLS)
+def test_with_hours_always_it_scalps_every_hour_and_every_day_and_is_out_within_60_minutes(symbol):
+    """The default since B37: every bar is looked at (BTCUSD at weekends too); the only time exit is MaxHoldMinutes."""
+    b = recorded_bars(symbol)
+    t = b["time_utc"].astype(int).tolist()
+    e = me.OverlapScalper(me.ScalpParams())
+    assert me.ScalpParams().hours == me.SCALP_ALWAYS and all(e.wants(x) for x in t)
+    hours, days, n = set(), set(), 0
+    for i, d in decisions(b, me.ScalpParams(), symbol=symbol).items():
+        if not d.has_signal:
+            continue
+        n += 1
+        close = t[i] + 300
+        assert d.expires == close + 60 * 60, i
+        local = datetime.fromtimestamp(close, UTC)
+        hours.add(local.hour)
+        days.add(local.weekday())
+    overlap_signals = sum(d.has_signal for d in decisions(b, OVERLAP, symbol=symbol).values())
+    assert n > 3 * overlap_signals and len(hours) == 24
+    assert days == set(range(7)) if symbol == "BTCUSD" else days <= set(range(7))
 
 
 @pytest.mark.parametrize("rule", [me.SCALP_PULLBACK, me.SCALP_BURST])
@@ -146,9 +172,10 @@ def test_no_decision_depends_on_a_later_bar(rule):
 
 
 @pytest.mark.skipif(not reference_available(), reason="needs the old bot (the research class runs on its backtester)")
+@pytest.mark.parametrize("hours", ["always", "overlap"])
 @pytest.mark.parametrize("symbol", SYMBOLS)
 @pytest.mark.parametrize("rule", ["pullback", "burst"])
-def test_the_mirror_and_the_research_class_take_the_same_trades(rule, symbol):
+def test_the_mirror_and_the_research_class_take_the_same_trades(rule, symbol, hours):
     """Written apart (one per bar as the MQL5 is, one vectorised for the backtester): the same setups and stops on
     the recorded gold and BTCUSD bars (BTCUSD's include weekends)."""
     from tools.research import strategies as st
@@ -156,8 +183,11 @@ def test_the_mirror_and_the_research_class_take_the_same_trades(rule, symbol):
     b = recorded_bars(symbol)
     digits, _ = SPECS[symbol]
     frame = b.set_index(pd.to_datetime(b["time_utc"], unit="s", utc=True))[["open", "high", "low", "close", "spread"]]
-    setups = st.scalp_setups(frame, st.ScalpParams("overlap_scalp", rule=rule))
-    mp = me.ScalpParams(rule=me.SCALP_PULLBACK if rule == "pullback" else me.SCALP_BURST)
+    setups = st.scalp_setups(frame, st.ScalpParams("overlap_scalp", rule=rule, hours=hours))
+    mp = me.ScalpParams(
+        rule=me.SCALP_PULLBACK if rule == "pullback" else me.SCALP_BURST,
+        hours=me.SCALP_ALWAYS if hours == "always" else me.SCALP_OVERLAP,
+    )
     got = decisions(b, mp, symbol=symbol)
     late = ("spread", "SL inside", "price beyond", "after the time")  # checked after the setup, in both
     signals = 0
@@ -175,11 +205,12 @@ def test_the_mirror_and_the_research_class_take_the_same_trades(rule, symbol):
 
 def test_the_inputs_default_to_the_mirror_and_the_lab_choice():
     """E6's defaults are the setting the lab chose on gold (pullback, 1R, out within 60 minutes), on gold and
-    BTCUSD (PRD 16 B35)."""
-    d = owner_inputs()
+    BTCUSD (PRD 16 B35), at every hour (B37)."""
+    d = e6_inputs()
     p = me.ScalpParams()
     assert d["E6_Enable"] == "false" and d["E6_Symbols"] == '"XAUUSD,BTCUSD"' and d["E6_Timeframe"] == "PERIOD_M5"
     assert d["E6_Rule"] == "NK_SCALP_PULLBACK" and p.rule == me.SCALP_PULLBACK
+    assert d["E6_Hours"] == "NK_SCALP_ALWAYS" and p.hours == me.SCALP_ALWAYS
     assert d["E6_Tz"] == "NK_TZ_LONDON"
     assert (d["E6_SessionStart"], d["E6_EntryEnd"], d["E6_ExitTime"]) == ('"13:00"', '"15:45"', '"16:00"')
     assert (p.session_start, p.entry_end, p.exit_time) == (780, 945, 960)
@@ -208,69 +239,47 @@ def test_the_inputs_default_to_the_mirror_and_the_lab_choice():
 
         chosen = lab.GRIDS["overlap_scalp"][lab.OWNER_SETTING["overlap_scalp"]]
         assert (chosen.rule, chosen.rr, chosen.hold_min, chosen.per_day) == ("pullback", p.rr, p.max_hold_minutes, 4)
+        always = lab.GRIDS["scalp_always"][lab.OWNER_SETTING["scalp_always"]]
+        assert (always.rule, always.rr, always.hold_min, always.hours) == (
+            "pullback",
+            p.rr,
+            p.max_hold_minutes,
+            "always",
+        )
 
 
-# ----------------------------------------------------------------------------- never shipped
+# ----------------------------------------------------------------------------- one EA for everyone (B36)
 
 
-def test_only_the_owner_build_and_the_tests_define_the_owner_flag():
-    defines = {
-        p.relative_to(MQL).as_posix()
-        for p in MQL.rglob("*.mq*")
-        if re.search(r"^\s*#define\s+NEKE_OWNER_BUILD\b", p.read_text(), flags=re.M)
-    }
-    assert defines == {
-        "Experts/Neke/NeketraderEA_Owner.mq5",
-        "Scripts/Neke/Test_All.mq5",
-        "Scripts/Neke/Test_Parity.mq5",
-    }
-    inputs = MQL / "Include" / "Neke" / "EngineInputs.mqh"
-    text = inputs.read_text()
-    assert re.search(r'#ifdef NEKE_OWNER_BUILD\s*\n#include "EngineInputsOwner.mqh"\s*\n#endif', text)
-    assert "E6_" not in re.sub(r"#ifdef NEKE_OWNER_BUILD.*?#endif", "", text, flags=re.S)
-    for p in [*MQL.rglob("*.mq5"), *(MQL / "Include").rglob("*.mqh")]:
-        if p.name in ("EngineInputsOwner.mqh", "EngineInputs.mqh") or "Scripts" in p.parts:
-            continue
-        assert not re.search(r"\bE6_\w+", p.read_text()), p
-        assert "NkMakeE6" not in p.read_text(), p
-
-
-def test_the_customer_presets_and_package_never_carry_e6(tmp_path):
-    assert not [k for k in default_inputs() if k.startswith("E6_")]
-    for preset in (MQL / "Presets" / "Neke").glob("*.set"):
-        assert "E6_" not in preset.read_text(encoding="utf-16", errors="ignore") + preset.read_bytes().decode(
-            "latin-1"
-        ), preset
-    owner = tmp_path / "exness-owner.set"
-    write_set_file(owner, {"E1U_Enable": "false", "E6_Enable": "false"})
-    with pytest.raises(pk.PackageError, match="E6_"):
-        pk.check_presets([owner])
-    ex5 = tmp_path / "NeketraderEA_Owner.ex5"
-    ex5.write_bytes(b"compiled")
-    with pytest.raises(pk.PackageError, match="only the customer EA"):
-        pk.assemble(ex5, [], tmp_path, pk.Licence("abcd", "https://x.test"), "1.0.0", tmp_path / "dist")
-    assert pk.EA_BUILT.name == "NeketraderEA.ex5" and pk.EA_SOURCE.name == "NeketraderEA.mq5"
-
-
-def test_only_the_owner_build_allows_18_pairs():
-    """The owner's preset runs 15 engine-symbol pairs; E6 on two symbols makes 17 (PRD 16 B35). The customer EA
-    keeps 16."""
+def test_there_is_one_ea_with_e6_in_it_and_no_owner_build():
+    assert not (MQL / "Experts" / "Neke" / "NeketraderEA_Owner.mq5").exists()
+    assert not (MQL / "Include" / "Neke" / "EngineInputsOwner.mqh").exists()
+    for p in MQL.rglob("*.mq*"):
+        assert "NEKE_OWNER_BUILD" not in p.read_text(), p
+    inputs = (MQL / "Include" / "Neke" / "EngineInputs.mqh").read_text()
+    assert '#include "Engines\\OverlapScalper.mqh"' in inputs and "const int slots = 6;" in inputs
+    assert "enabled[5] = E6_Enable;" in inputs and "lists[5] = E6_Symbols;" in inputs
+    assert 'if(code == "E6")\n      return(NkMakeE6());' in inputs
     types = (MQL / "Include" / "Neke" / "Types.mqh").read_text()
-    assert re.search(
-        r"#ifdef NEKE_OWNER_BUILD\s*\n#define NK_MAX_PAIRS\s+18\b.*?\n#else\s*\n#define NK_MAX_PAIRS\s+16\b.*?\n#endif",
-        types,
-    )
-    assert types.count("#define NK_MAX_PAIRS") == 2
+    assert re.search(r"^#define NK_MAX_PAIRS\s+18\b", types, flags=re.M) and types.count("#define NK_MAX_PAIRS") == 1
 
 
-def test_the_owner_only_files_do_not_make_the_customer_ea_stale():
-    """They are compiled into the owner build only, so the packager's freshness check leaves them out."""
-    include = MQL / "Include" / "Neke"
+def test_the_shipped_presets_carry_e6_off_with_the_eas_defaults(tmp_path):
+    """No preset ships an engine on unless it passed the gate (E6 failed it); the packager still refuses one."""
+    defaults = default_inputs()
+    assert defaults["E6_Enable"] == "false" and defaults["E6_Hours"] == 0
+    for preset in (MQL / "Presets" / "Neke").glob("*.set"):
+        v = read_set(preset)
+        assert v["E6_Enable"] == "false" and v["E6_Symbols"] == "XAUUSD,BTCUSD" and v["E6_Hours"] == "0", preset
+    pk.check_presets(sorted((MQL / "Presets" / "Neke").glob("*.set")))
+    on = tmp_path / "exness-e6-on.set"
+    write_set_file(on, {"E1U_Enable": "false", "E6_Enable": "true"})
+    with pytest.raises(pk.PackageError, match="E6_Enable"):
+        pk.check_presets([on])
+    other = tmp_path / "NeketraderEA_Market.ex5"
+    other.write_bytes(b"compiled")
+    with pytest.raises(pk.PackageError, match="only the customer EA"):
+        pk.assemble(other, [], tmp_path, pk.Licence("abcd", "https://x.test"), "1.0.0", tmp_path / "dist")
+    assert pk.EA_BUILT.name == "NeketraderEA.ex5" and pk.EA_SOURCE.name == "NeketraderEA.mq5"
     names = {p.name for p in pk.sources()}
-    assert not names & set(pk.OWNER_ONLY_SOURCES) and "Types.mqh" in names and "EngineInputs.mqh" in names
-    for p in [*MQL.rglob("*.mq5"), *include.rglob("*.mqh")]:
-        text = p.read_text()
-        if re.search(r'#include\s+"[^"]*OverlapScalper\.mqh"', text):
-            assert p.name == "EngineInputsOwner.mqh", p
-        if re.search(r'#include\s+"[^"]*EngineInputsOwner\.mqh"', text):
-            assert p.name == "EngineInputs.mqh", p
+    assert "OverlapScalper.mqh" in names and "EngineInputs.mqh" in names  # E6 is a source of the customer EA

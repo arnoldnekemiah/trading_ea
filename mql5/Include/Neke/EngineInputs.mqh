@@ -15,6 +15,7 @@
 #include "Engines\RangeBreakout.mqh"
 #include "Engines\Zones.mqh"
 #include "Engines\VolumeProfile.mqh"
+#include "Engines\OverlapScalper.mqh"
 #include "PairSettings.mqh"
 
 //--- E1, London-open preset ------------------------------------------------
@@ -220,10 +221,43 @@ input int             E5_StaleAfterBars     = 0;                // E5 StaleAfter
 input double          E5_StaleMinR          = 0.3;              // E5 StaleMinR
 input double          E5_MinStepR           = 0.0;              // E5 MinStepR (0 = any)
 
-//--- E6, the owner's overlap scalper: owner build only (PRD 16 B34)
-#ifdef NEKE_OWNER_BUILD
-#include "EngineInputsOwner.mqh"
-#endif
+//--- E6, the scalper (PRD 7.2 E6, 16 B34-B37): the setting the lab chose on gold in the London-New York overlap
+//    (pullback, target 1R, out within 60 minutes), on gold and BTCUSD, at every hour by default (Hours). It FAILED
+//    the validation gate
+input group "Engine E6: scalper (EXPERIMENTAL: failed the validation gate)"
+input bool            E6_Enable             = false;            // E6 Enable: trade this engine
+input string          E6_Symbols            = "XAUUSD,BTCUSD";  // E6 Symbols (gold and BTCUSD, PRD 16 B35)
+input ENUM_TIMEFRAMES E6_Timeframe          = PERIOD_M5;        // E6 Timeframe
+input int             E6_AtrPeriod          = 14;               // E6 AtrPeriod
+input ENUM_NK_SCALP_RULE E6_Rule            = NK_SCALP_PULLBACK; // E6 Rule
+input ENUM_NK_SCALP_HOURS E6_Hours          = NK_SCALP_ALWAYS;   // E6 Hours: Always, or only the London-New York overlap
+input ENUM_NK_TZ      E6_Tz                 = NK_TZ_LONDON;     // E6 Tz: the clock of the overlap times below
+input string          E6_SessionStart       = "13:00";          // E6 SessionStart (Hours Overlap): entries on bars closing after this
+input string          E6_EntryEnd           = "15:45";          // E6 EntryEnd (Hours Overlap): ... up to and including this
+input string          E6_ExitTime           = "16:00";          // E6 ExitTime (Hours Overlap): every trade is out by then
+input int             E6_EmaFast            = 20;               // E6 EmaFast (Pullback)
+input int             E6_EmaSlow            = 50;               // E6 EmaSlow (Pullback)
+input int             E6_PullbackBars       = 3;                // E6 PullbackBars (Pullback)
+input double          E6_TouchAtr           = 0.2;              // E6 TouchAtr: how near EMA(fast) counts as a touch
+input double          E6_SlBufferAtr        = 0.2;              // E6 SlBufferAtr: stop beyond the pullback's extreme
+input double          E6_BurstRangeAtr      = 1.5;              // E6 BurstRangeAtr (Burst)
+input double          E6_BurstBodyFrac      = 0.6;              // E6 BurstBodyFrac (Burst)
+input double          E6_BurstCloseFrac     = 0.25;             // E6 BurstCloseFrac (Burst)
+input double          E6_MinStopAtr         = 0.5;              // E6 MinStopAtr
+input double          E6_MaxStopAtr         = 2.0;              // E6 MaxStopAtr (0 = off)
+input double          E6_RR                 = 1.0;              // E6 RR
+input int             E6_MaxHoldMinutes     = 60;               // E6 MaxHoldMinutes (0 = off)
+input double          E6_MaxSpreadStopFrac  = 0.25;             // E6 MaxSpreadStopFrac (0 = off)
+input int             E6_TradesPerDay       = 4;                // E6 TradesPerDay: its own count per pair, apart from the other engines
+input long            E6_Magic              = 270106;           // E6 Magic
+input double          E6_BreakevenAtR       = 0.0;              // E6 BreakevenAtR (0 = off)
+input double          E6_TrailAtrMult       = 0.0;              // E6 TrailAtrMult (0 = off)
+input double          E6_TrailAfterR        = 0.0;              // E6 TrailAfterR (0 = at once)
+input double          E6_PartialTpR         = 0.0;              // E6 PartialTpR (0 = off)
+input double          E6_PartialFraction    = 0.5;              // E6 PartialFraction
+input int             E6_StaleAfterBars     = 0;                // E6 StaleAfterBars (0 = off)
+input double          E6_StaleMinR          = 0.3;              // E6 StaleMinR
+input double          E6_MinStepR           = 0.0;              // E6 MinStepR (0 = any)
 
 //+------------------------------------------------------------------+
 void NkSetManagement(NkManagement &m, const double breakeven_at_r, const double trail_atr_mult,
@@ -443,7 +477,41 @@ CNkVolumeProfile *NkMakeE5(void)
    return(e);
   }
 
-//--- a fresh engine of a slot ("E1L", "E1U", "E2", "E3", "E5"; "E6" in the owner build) from the inputs; NULL for an
+CNkOverlapScalper *NkMakeE6(void)
+  {
+   CNkOverlapScalper *e = new CNkOverlapScalper();
+   e.name = "overlap_scalper";
+   e.label = "E6 Scalper";
+   e.code = "E6";
+   e.magic = E6_Magic;
+   e.tf = E6_Timeframe;
+   e.atr_period = E6_AtrPeriod;
+   e.trades_per_day = MathMax(1, E6_TradesPerDay);
+   e.p.rule = E6_Rule;
+   e.p.hours = E6_Hours;
+   e.p.tz = E6_Tz;
+   e.p.session_start = NkParseHHMM(E6_SessionStart);
+   e.p.entry_end = NkParseHHMM(E6_EntryEnd);
+   e.p.exit_time = NkParseHHMM(E6_ExitTime);
+   e.p.ema_fast = E6_EmaFast;
+   e.p.ema_slow = E6_EmaSlow;
+   e.p.pullback_bars = E6_PullbackBars;
+   e.p.touch_atr = E6_TouchAtr;
+   e.p.sl_buffer_atr = E6_SlBufferAtr;
+   e.p.burst_range_atr = E6_BurstRangeAtr;
+   e.p.burst_body_frac = E6_BurstBodyFrac;
+   e.p.burst_close_frac = E6_BurstCloseFrac;
+   e.p.min_stop_atr = E6_MinStopAtr;
+   e.p.max_stop_atr = MathMax(0.0, E6_MaxStopAtr);
+   e.p.rr = E6_RR;
+   e.p.max_hold_minutes = MathMax(0, E6_MaxHoldMinutes);
+   e.p.max_spread_stop_frac = MathMax(0.0, E6_MaxSpreadStopFrac);
+   NkSetManagement(e.mgmt, E6_BreakevenAtR, E6_TrailAtrMult, E6_TrailAfterR, E6_PartialTpR, E6_PartialFraction,
+                   E6_StaleAfterBars, E6_StaleMinR, E6_MinStepR);
+   return(e);
+  }
+
+//--- a fresh engine of a slot ("E1L", "E1U", "E2", "E3", "E5", "E6") from the inputs; NULL for an
 //    unknown slot
 CNkEngine *NkMakeSlot(const string code)
   {
@@ -457,10 +525,8 @@ CNkEngine *NkMakeSlot(const string code)
       return(NkMakeE3());
    if(code == "E5")
       return(NkMakeE5());
-#ifdef NEKE_OWNER_BUILD
    if(code == "E6")
       return(NkMakeE6());
-#endif
    return(NULL);
   }
 
@@ -510,11 +576,7 @@ CNkEngine *NkMakePairEngine(const string code, const string base, bool &builtin)
 //    `symbols[k]` is the Symbols input of engines[k]. The caller owns the objects.
 int NkBuildEngines(const bool only_enabled, CNkEngine *&engines[], string &symbols[])
   {
-#ifdef NEKE_OWNER_BUILD
    const int slots = 6;
-#else
-   const int slots = 5;
-#endif
    string codes[6] = {"E1L", "E1U", "E2", "E3", "E5", "E6"};
    bool enabled[6];
    enabled[0] = E1L_Enable;
@@ -522,18 +584,14 @@ int NkBuildEngines(const bool only_enabled, CNkEngine *&engines[], string &symbo
    enabled[2] = E2_Enable;
    enabled[3] = E3_Enable;
    enabled[4] = E5_Enable;
-   enabled[5] = false;
+   enabled[5] = E6_Enable;
    string lists[6];
    lists[0] = E1L_Symbols;
    lists[1] = E1U_Symbols;
    lists[2] = E2_Symbols;
    lists[3] = E3_Symbols;
    lists[4] = E5_Symbols;
-   lists[5] = "";
-#ifdef NEKE_OWNER_BUILD
-   enabled[5] = E6_Enable;
    lists[5] = E6_Symbols;
-#endif
    int n = 0;
    ArrayResize(engines, slots);
    ArrayResize(symbols, slots);

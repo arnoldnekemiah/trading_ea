@@ -518,11 +518,13 @@ class SupplyDemand(OrderBlock):
 # tools/research/strategies.py OverlapScalp are written apart and checked against each other on recorded bars.
 
 SCALP_PULLBACK, SCALP_BURST = 0, 1
+SCALP_ALWAYS, SCALP_OVERLAP = 0, 1  # ENUM_NK_SCALP_HOURS (PRD 16 B37)
 
 
 @dataclass
 class ScalpParams:
     rule: int = SCALP_PULLBACK
+    hours: int = SCALP_ALWAYS  # Always: every bar; Overlap: the window below, weekdays
     tz: int = ck.TZ_LONDON
     session_start: int = 13 * 60  # entries on bars that close after this ...
     entry_end: int = 15 * 60 + 45  # ... up to and including this
@@ -554,6 +556,8 @@ class OverlapScalper:
         return max(3 * self.atr_period, 30)
 
     def wants(self, bar_open_utc: int) -> bool:
+        if self.p.hours == SCALP_ALWAYS:
+            return True
         close = bar_open_utc + self.tf_s
         m = ck.clock_minutes(close, self.p.tz)
         if not (self.p.session_start < m <= self.p.entry_end):
@@ -650,10 +654,12 @@ class OverlapScalper:
                 return none(
                     f"spread {spread / risk * 100.0:.0f}% of the stop (max {p.max_spread_stop_frac * 100.0:.0f}%)"
                 )
-        day = ck.local_midnight(close_t, p.tz)
-        expires = ck.local_to_utc(day + p.exit_time * 60, p.tz)
-        if p.max_hold_minutes > 0 and close_t + p.max_hold_minutes * 60 < expires:
-            expires = close_t + p.max_hold_minutes * 60
+        expires = close_t + p.max_hold_minutes * 60
+        if p.hours == SCALP_OVERLAP:
+            day = ck.local_midnight(close_t, p.tz)
+            expires = ck.local_to_utc(day + p.exit_time * 60, p.tz)
+            if p.max_hold_minutes > 0 and close_t + p.max_hold_minutes * 60 < expires:
+                expires = close_t + p.max_hold_minutes * 60
         if expires <= close_t:
             return none("after the time exit")
         d = Decision(

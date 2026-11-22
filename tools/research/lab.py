@@ -52,6 +52,7 @@ FAMILY_SYMBOLS = {
     "us_open_gold": ["XAUUSD"],
     "scalp_quick": ["XAUUSD", "BTCUSD"],
     "overlap_scalp": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],  # BTCUSD on the owner's request (PRD 16 B35)
+    "scalp_always": ["XAUUSD", "BTCUSD"],  # E6 at every hour (PRD 16 B37)
     "spec_normal": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],  # the owner's dual-mode spec (fifth search)
     "spec_scalp": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],
     "spec_normal_raw": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],
@@ -59,11 +60,19 @@ FAMILY_SYMBOLS = {
 }
 # The setting each owner-built family runs in the EA (GRIDS index): with --owner-build the holdout runs this one on
 # every symbol, the one the EA trades, rather than a setting chosen per symbol
-OWNER_SETTING = {"overlap_scalp": 1}
+OWNER_SETTING = {"overlap_scalp": 1, "scalp_always": 0}
 # Families also judged on the cheaper Exness account types: the old lab's figures (research/evidence.py
 # COST_SCENARIOS: Raw spread 0.4x Standard's and 7 USD a lot round trip; Zero 0.2x and 11 USD). The same trades,
 # re-priced; the walk-forward chooses on each account type's own costs.
-PRICED = {"scalp_quick", "overlap_scalp", "spec_normal", "spec_scalp", "spec_normal_raw", "spec_scalp_raw"}
+PRICED = {
+    "scalp_quick",
+    "overlap_scalp",
+    "scalp_always",
+    "spec_normal",
+    "spec_scalp",
+    "spec_normal_raw",
+    "spec_scalp_raw",
+}
 
 
 def symbols_of(family: str) -> list[str]:
@@ -123,6 +132,8 @@ GRIDS: dict[str, list] = {
         for rr in (1.0, 1.5)
         for m in (30, 60)
     ],
+    # E6 at every hour, the owner's choice of 2026-11-22 (PRD 16 B37): the EA's setting only, measured before the build
+    "scalp_always": [st.ScalpParams("scalp_always", rule="pullback", rr=1.0, hold_min=60, hours="always")],
     # the fifth batch (2026-11-21): the owner's dual-mode spec, research only (docs/strategy-search.md)
     "spec_normal": [
         st.SpecParams("spec_normal", tf=tf, rr=rr, management=st.Management(breakeven_at_r=1.0, trail_atr_mult=2.0))

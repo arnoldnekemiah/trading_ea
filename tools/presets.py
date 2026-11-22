@@ -69,6 +69,10 @@ ENUMS = {
     "NK_MODE_WATCH": 1,
     "NK_MODE_APPROVE": 2,
     "NK_MODE_AUTO": 3,
+    "NK_SCALP_PULLBACK": 0,
+    "NK_SCALP_BURST": 1,
+    "NK_SCALP_ALWAYS": 0,
+    "NK_SCALP_OVERLAP": 1,
     "PERIOD_M1": 1,
     "PERIOD_M5": 5,
     "PERIOD_M15": 15,
@@ -103,7 +107,7 @@ NOT_IN_PRESETS = ("InpLicenceKey", "InpLicenceServerUrl")
 # to build/ (never committed, never shipped): a shipped preset keeps every engine off until it passes the gate.
 TESTER_ENGINES = {"e1u": "E1U_Enable", "e1l": "E1L_Enable", "e2": "E2_Enable"}
 
-ENGINES = ("E1L", "E1U", "E2", "E3", "E5")
+ENGINES = ("E1L", "E1U", "E2", "E3", "E5", "E6")
 
 # Shipped variants of a broker preset (PRD 16 B33): other risk and count settings, every engine still OFF (a shipped
 # preset never switches one on; the packager refuses it too). The customer switches on the engines they choose.

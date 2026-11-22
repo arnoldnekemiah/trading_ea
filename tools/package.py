@@ -12,9 +12,8 @@ It refuses to build when:
   - LicenceKey.mqh is the placeholder, or its address is not https (tools/licence/gen_mqh.py makes it);
   - the compiled EA is older than any of its sources;
   - a shipped preset switches an engine on (no preset ships switched on unless it passed the gate, CLAUDE.md), or
-    carries a licence key line (a preset saved from MetaTrader holds the owner's key), or an input of the owner
-    build's engine E6;
-  - the EA to package is not NeketraderEA.ex5 (the owner build, NeketraderEA_Owner.ex5, never ships: PRD 16 B34).
+    carries a licence key line (a preset saved from MetaTrader holds the owner's key);
+  - the EA to package is not NeketraderEA.ex5 (the Market build is sold through the MQL5 Market, not this zip).
 It warns, and still builds, when a customer document still has TODO notes, placeholders or missing screenshots.
 """
 
@@ -38,7 +37,6 @@ from tools.tester.run import read_set
 ROOT = Path(__file__).resolve().parents[1]
 EA_SOURCE = ROOT / "mql5" / "Experts" / "Neke" / "NeketraderEA.mq5"
 EA_BUILT = ROOT / "build" / "ex5" / "NeketraderEA.ex5"
-OWNER_PREFIX = "E6_"  # the inputs of the owner build's engine (mql5/Include/Neke/EngineInputsOwner.mqh)
 INCLUDE = ROOT / "mql5" / "Include" / "Neke"
 PRESETS = ROOT / "mql5" / "Presets" / "Neke"
 DIST = ROOT / "dist"
@@ -97,12 +95,8 @@ def licence(key_mqh: Path = INCLUDE / "LicenceKey.mqh") -> Licence:
     return Licence(key_id.group(1), url.group(1))
 
 
-# compiled into the owner build only (behind NEKE_OWNER_BUILD): a change to them does not make the customer EA stale
-OWNER_ONLY_SOURCES = ("EngineInputsOwner.mqh", "OverlapScalper.mqh")
-
-
 def sources() -> list[Path]:
-    return [EA_SOURCE, *sorted(p for p in INCLUDE.rglob("*.mqh") if p.name not in OWNER_ONLY_SOURCES)]
+    return [EA_SOURCE, *sorted(INCLUDE.rglob("*.mqh"))]
 
 
 def shown(path: Path) -> str:
@@ -129,13 +123,10 @@ def check_presets(presets: list[Path]) -> None:
         licence_lines = sorted(set(values) & set(NOT_IN_PRESETS))
         if licence_lines:
             raise PackageError(f"{preset.name} carries {', '.join(licence_lines)}: a shipped preset holds no licence")
-        owner = sorted(k for k in values if k.startswith(OWNER_PREFIX))
-        if owner:
-            raise PackageError(f"{preset.name} carries {owner[0]}: engine E6 is in the owner build only")
 
 
-def check_not_owner_build(ex5: Path) -> None:
-    """Only the customer EA ships; the owner build (engine E6, PRD 16 B34) never does."""
+def check_ea_name(ex5: Path) -> None:
+    """Only NeketraderEA.ex5 goes into the zip (one EA for everyone since PRD 16 B36)."""
     if ex5.name != EA_BUILT.name:
         raise PackageError(f"{ex5.name} is not {EA_BUILT.name}: only the customer EA is packaged")
 
@@ -229,7 +220,7 @@ def assemble(
     ex5: Path, presets: list[Path], docs_dir: Path, lic: Licence, ver: str, dist: Path
 ) -> tuple[Path, list[str]]:
     """Write dist/NeketraderEA-<ver>/ and its zip; return the zip and the warnings."""
-    check_not_owner_build(ex5)
+    check_ea_name(ex5)
     name = f"NeketraderEA-{ver}"
     folder = dist / name
     if folder.exists():

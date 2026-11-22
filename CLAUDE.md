@@ -37,10 +37,9 @@ added as a second directory; Appendix A of the PRD maps rules to files.
   statement (clock, indicators, engines E1-E3, risk, manage, licence signature). A change to one of those `.mqh`
   files is made in its mirror in the same commit; the mirror's tests against the reference must pass. E5 (volume
   profile) has no mirror: it is verified in MetaTrader (Test_Parity, DecisionDump + tools.parity.compare).
-- Owner build (PRD 16 B34): `NeketraderEA_Owner.mq5` adds engine E6, the overlap scalper, behind
-  `#ifdef NEKE_OWNER_BUILD` (inputs in `EngineInputsOwner.mqh`). E6 has a mirror (`OverlapScalper`) but no
-  reference: the mirror is checked against the research class `tools/research/strategies.py` `OverlapScalp`.
-  The owner build is never packaged or shipped.
+- Engine E6, the scalper (PRD 7.2 E6, 16 B34-B37): part of the one EA since B36 (there is no owner build), off by
+  default, failed the gate. E6 has a mirror (`OverlapScalper`) but no reference: the mirror is checked against the
+  research class `tools/research/strategies.py` `OverlapScalp`, in both `Hours` modes (Always, the default; Overlap).
 - MQL5 runs in the lab terminal: `scripts/lab_terminal.sh` (a portable copy under build/lab with the owner's saved
   demo login, algorithmic trading off on charts). `script Test_All`, DecisionDump and the Strategy Tester
   (`python -m tools.tester.e2e`) are allowed there; nothing in the lab attaches an EA to a live chart.

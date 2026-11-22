@@ -1,5 +1,5 @@
-"""The Strategy Tester runs of engine E6 (tools/tester/scalper.py): only E6 on, the owner build, no licence lines,
-and the checks of its own rules on the trade journal. No MetaTrader needed."""
+"""The Strategy Tester runs of engine E6 (tools/tester/scalper.py): only E6 on, the one EA, no licence lines, both
+Hours modes, and the checks of its own rules on the trade journal. No MetaTrader needed."""
 
 from __future__ import annotations
 
@@ -10,15 +10,16 @@ from tools.presets import NOT_IN_PRESETS
 from tools.tester import e2e, hours, scalper
 
 
-def test_the_standard_run_switches_on_e6_only_on_the_owner_build():
+def test_the_standard_run_switches_on_e6_only_in_the_one_ea():
     v = scalper.inputs_of("standard")
     assert v["E6_Enable"] == "true" and v["E6_Symbols"] == "XAUUSD,BTCUSD"  # the EA's default (PRD 16 B35)
+    assert v["E6_Hours"] == "0" and scalper.inputs_of("standard", "XAUUSD", "overlap")["E6_Hours"] == "1"  # B37
     assert scalper.inputs_of("standard", "BTCUSD")["E6_Symbols"] == "BTCUSD"
     assert scalper.chart_of("BTCUSD") == "BTCUSDm" and scalper.chart_of("XAUUSD,BTCUSD") == "XAUUSDm"
-    assert {symbols for _, symbols, _ in scalper.RUNS.values()} == {"XAUUSD", "BTCUSD", "XAUUSD,BTCUSD"}
+    assert {h for *_, h in scalper.RUNS.values()} == {"always", "overlap"}
     assert all(v[f"{slot}_Enable"] == "false" for slot in hours.SLOTS)
     assert v["InpTesterMode"] == e2e.BASE["InpTesterMode"] and float(v["InpRiskPerTradePct"]) == 0.5
-    assert scalper.EXPERT == "Neke\\NeketraderEA_Owner.ex5" and scalper.OWNER_EA.name == "NeketraderEA_Owner.ex5"
+    assert scalper.EXPERT == "Neke\\NeketraderEA.ex5" and scalper.EA.name == "NeketraderEA.ex5"
     assert scalper.ACCOUNTS["standard"][1] == 10_000.0 and scalper.ACCOUNTS["owner"][1] == 100.0
 
 
@@ -96,3 +97,11 @@ def test_the_full_run_is_the_owners_preset_with_e6_on_both_symbols():
     on = [s for s in (*hours.SLOTS, "E6") if v.get(f"{s}_Enable") == "true"]
     pairs = sum(len([x for x in v[f"{s}_Symbols"].split(",") if x.strip()]) for s in on)
     assert v["E6_Symbols"] == "XAUUSD,BTCUSD" and pairs == scalper.FULL_PAIRS
+
+
+def test_with_hours_always_only_the_hold_and_the_daily_count_are_checked():
+    saturday_night = journal([("2025-01-18 23:05:00", "2025-01-19 00:04:00")])  # BTCUSD, any hour, any day
+    assert scalper.rule_problems(saturday_night, hours="always") == []
+    assert scalper.rule_problems(saturday_night, hours="overlap")  # outside the overlap
+    long = journal([("2025-01-15 03:00:00", "2025-01-15 04:10:00")])
+    assert any("held over 60 minutes" in p for p in scalper.rule_problems(long, hours="always"))

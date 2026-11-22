@@ -50,7 +50,18 @@ Tools and checks (no change to the EA):
 - Tools: `python -m tools.tester.cent` runs the standard preset on the equivalent of a 10 USD cent account
   (owner's request: small accounts with sound risk rules). Results: `docs/small-accounts.md`.
 
-Owner build (2026-11-21; PRD 7.2 E6, 16 B34). Never shipped:
+One EA for everyone, and E6 at every hour (2026-11-22; PRD 7.2 E6, 16 B36, B37):
+
+- E6, the scalper, is part of `NeketraderEA.ex5` (and the Market build). There is no owner build any more
+  (`NeketraderEA_Owner.mq5`, `EngineInputsOwner.mqh` and the `NEKE_OWNER_BUILD` switch are gone). It arrives off;
+  the shipped presets carry its inputs, off. The EA allows 18 engine-symbol pairs (was 16).
+- E6 has a new input **Hours**: Always (the default: every bar, every day the symbol trades, BTCUSD at weekends
+  too, out within 60 minutes) or Overlap (13:00-15:45 London, Monday to Friday, out by 16:00, as before). Its
+  label is now "E6 Scalper". At every hour it lost more in the lab than in the overlap
+  (`docs/strategy-search.md`, fourth search; `docs/scalper.md`).
+- The packager no longer refuses `E6_` inputs; it still refuses a preset with any engine on.
+
+Owner build (2026-11-21; PRD 7.2 E6, 16 B34; replaced by the entry above):
 
 - `NeketraderEA_Owner.mq5` compiles the EA with engine E6, the owner's scalper for the London-New York overlap:
   gold M5, a pullback to EMA(20) in the EMA(20)/EMA(50) trend, target 1R, out within 60 minutes and by 16:00

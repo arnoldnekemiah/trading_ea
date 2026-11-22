@@ -175,6 +175,7 @@ t -2.37).
 | Night fade, four pairs | first search | 1722 | -218.2R |
 | Gold and BTCUSD, breakout with a quick exit | third search | 1538 | -42.9R |
 | Gold, EURUSD, GBPUSD, BTCUSD, overlap pullback and burst | fourth search | 3032 | -398.8R |
+| Gold and BTCUSD, the same pullback at every hour | fourth search (B37) | 4322 | -605.0R |
 | The spec's band-fade scalp in quiet regimes, four symbols | fifth search | 308 | -16.2R |
 
 ## Fourth search: the owner's overlap scalper (2026-11-21)
@@ -251,6 +252,23 @@ the setting failed, because it is built either way; the earlier searches kept th
   symbols on, the forward estimate is a loss of about 0.05R a trade, most of it from BTCUSD.
 - **The best forward estimate is "about flat, a little below zero".** Over the holdout year at 0.5% a trade that
   is about -1.4%, after a deepest fall of 9.5% on the way (about 20R). The demo will show whether real fills match.
+
+### At every hour (2026-11-22, PRD 16 B37)
+
+The owner asked for the scalper to work whenever it is switched on ("we will use the results to learn"). The EA's
+setting (pullback, 1R, out within 60 minutes) was run at every hour and every day the symbol trades, before the
+build (`tools.research.lab` family `scalp_always`; the holdout run once). The overlap was the least bad part of the
+day; outside it the rule loses much more:
+
+| Symbol | Period | Trades | Win | Profit factor | Total R | t | Drawdown |
+|---|---|---|---|---|---|---|---|
+| Gold | Walk-forward 2024-01 to 2025-10 | 1874 | 46% | 0.75 | -200.4 | -4.99 | 65.3% |
+| BTCUSD | Walk-forward 2024-01 to 2025-10 | 2448 | 42% | 0.62 | -404.6 | -9.15 | 87.2% |
+| Gold | Holdout 2025-10-16 to 2026-10-15 | 1021 | 48% | 0.89 | -50.1 | -1.68 | 28.9% |
+| BTCUSD | Holdout 2025-10-16 to 2026-10-15 | 1454 | 41% | 0.68 | -262.7 | -7.57 | 74.1% |
+
+BTCUSD at weekends alone, on the holdout: 414 trades, profit factor 0.51, -118.6R. At 0.5% a trade the 10% drawdown
+limit stops the EA after about 20R lost: within days to weeks at this rate.
 
 ## Fifth search: the owner's dual-mode spec (2026-11-21)
 

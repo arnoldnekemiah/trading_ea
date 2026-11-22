@@ -104,16 +104,16 @@ def test_the_shipped_preset_keeps_every_engine_switched_off():
     assert preset["InpRiskPerTradePct"] == "0.5" and preset["InpMaxDailyLossPct"] == "2.0"
     assert preset["InpMaxSpreadPoints"] == "XAUUSD=300,EURUSD=15,GBPUSD=18,USDJPY=17,BTCUSD=7704"
     assert preset["InpSymbolMap"].startswith("XAUUSD=XAUUSDm,") and "BTCUSD=BTCUSDm" in preset["InpSymbolMap"]
-    assert all(preset[f"{e}_Enable"] == "false" for e in ("E1L", "E1U", "E2", "E3", "E5"))
-    symbols = [s for e in ("E1L", "E1U", "E2", "E3", "E5") for s in preset[f"{e}_Symbols"].split(",")]
+    assert all(preset[f"{e}_Enable"] == "false" for e in ("E1L", "E1U", "E2", "E3", "E5", "E6"))
+    symbols = [s for e in ("E1L", "E1U", "E2", "E3", "E5", "E6") for s in preset[f"{e}_Symbols"].split(",")]
     assert {s for s in symbols if s.startswith(("BTC", "ETH", "LTC", "XRP"))} == {"BTCUSD"}  # the one crypto pair
-    assert len(symbols) <= 16  # NK_MAX_PAIRS: every engine enabled still starts
+    assert len(symbols) <= 18  # NK_MAX_PAIRS: every engine enabled still starts
     management = [
         k
         for k in preset
         if any(k.endswith(s) for s in ("BreakevenAtR", "TrailAtrMult", "PartialTpR", "StaleAfterBars"))
     ]
-    assert len(management) == 20 and all(float(preset[k]) == 0 for k in management)  # optional exits default off
+    assert len(management) == 24 and all(float(preset[k]) == 0 for k in management)  # optional exits default off
 
 
 def test_gate_numbers():

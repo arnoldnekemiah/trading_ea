@@ -43,8 +43,8 @@ scripts/compile.sh          # the EA and every test script; any compiler warning
 and it works while MetaTrader is open. The result is `build/ex5/NeketraderEA.ex5`. On Windows use
 `scripts\compile.ps1`.
 
-It also builds `build/ex5/NeketraderEA_Owner.ex5`, the owner's own build with the overlap scalper (engine E6,
-`docs/owner-scalper.md`). **Never send it to a customer.** The packaging tool below refuses it.
+There is one EA for everyone. Its engine E6, the scalper, is described in `docs/scalper.md`; like every engine it
+arrives switched off.
 
 **Package it for customers:**
 

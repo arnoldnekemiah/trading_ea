@@ -197,13 +197,11 @@ void NkTestParity(CNkTestKit &t)
       NkParityOne(t, e, NK_PAIR_BASE[k]);
       delete e;
      }
-#ifdef NEKE_OWNER_BUILD
-   //--- E6, the owner build's overlap scalper: against the Python mirror's decisions (PRD 16 B34, B35)
+   //--- E6, the overlap scalper: against the Python mirror's decisions (PRD 16 B34-B36)
    CNkOverlapScalper *scalper = NkMakeE6();
    NkParityOne(t, scalper, "XAUUSD");
    NkParityOne(t, scalper, "BTCUSD");   // BTCUSD's bars include weekends: the weekday rule is checked here
    delete scalper;
-#endif
    t.End();
   }
 

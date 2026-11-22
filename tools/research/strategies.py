@@ -414,14 +414,18 @@ class ScalpParams:
     min_stop_atr: float = 0.5
     max_stop_atr: float = 2.0
     max_spread_stop_frac: float = 0.25
+    hours: str = "overlap"  # or "always": every bar, every day, out after hold_min (PRD 16 B37)
 
     def key(self) -> str:
         import json
 
-        return json.dumps(self.__dict__, sort_keys=True)
+        return json.dumps(
+            {k: v for k, v in self.__dict__.items() if not (k == "hours" and v == "overlap")}, sort_keys=True
+        )
 
     def label(self) -> str:
-        return f"{self.rule}, target {self.rr:g}R, out within {self.hold_min} min"
+        hours = ", at every hour" if self.hours == "always" else ""
+        return f"{self.rule}, target {self.rr:g}R, out within {self.hold_min} min{hours}"
 
 
 LONDON = "Europe/London"
@@ -430,6 +434,8 @@ LONDON = "Europe/London"
 def overlap_window(close_utc: pd.DatetimeIndex, p: ScalpParams) -> np.ndarray:
     """Bars that close in (session_start, entry_end] on a London weekday: the overlap exists Monday to Friday only
     (PRD 16 B35; BTCUSD trades every day)."""
+    if getattr(p, "hours", "overlap") == "always":  # every bar, every day (B37)
+        return np.ones(len(close_utc), bool)
     local = close_utc.tz_convert(LONDON)
     m = (local.hour * 60 + local.minute).to_numpy()
     return (m > p.session_start) & (m <= p.entry_end) & (local.day_of_week.to_numpy() < 5)
@@ -528,9 +534,12 @@ class OverlapScalp(Candidate):
         if p.max_spread_stop_frac > 0 and tick.ask - tick.bid > p.max_spread_stop_frac * risk:
             return Decision(None, "spread too wide for the stop")
         close_t = ctx["index"][i].to_pydatetime() + self.tf
-        expires = london_exit(close_t, p.exit_time)
-        if p.hold_min > 0 and close_t + timedelta(minutes=p.hold_min) < expires:
+        if p.hours == "always":
             expires = close_t + timedelta(minutes=p.hold_min)
+        else:
+            expires = london_exit(close_t, p.exit_time)
+            if p.hold_min > 0 and close_t + timedelta(minutes=p.hold_min) < expires:
+                expires = close_t + timedelta(minutes=p.hold_min)
         if expires <= close_t:
             return Decision(None, "after the time exit")
         entry_r, sl_r, tp_r = spec.round_price(entry), spec.round_price(sl), spec.round_price(tp)

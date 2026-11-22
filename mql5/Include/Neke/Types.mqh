@@ -9,11 +9,7 @@
 #define NK_PRODUCT        "Neketrader EA"
 #define NK_DIR            "Neke\\"
 #define NK_NA             EMPTY_VALUE     // "not available" for indicator values (the reference's NaN)
-#ifdef NEKE_OWNER_BUILD
-#define NK_MAX_PAIRS      18     // the owner build: E6 on two symbols next to the owner's 15 pairs (PRD 16 B35)
-#else
-#define NK_MAX_PAIRS      16     // what the panel can show with a switch each (EA-FR-10)
-#endif
+#define NK_MAX_PAIRS      18     // what the panel can show with a switch each (EA-FR-10; 18 since PRD 16 B35, B36)
 #define NK_STATE_VERSION  1
 
 //--- modes (EA-FR-6)
@@ -58,7 +54,7 @@ enum ENUM_NK_ENGINE_KIND
    NK_ENGINE_ORDER_BLOCK    = 2,
    NK_ENGINE_SUPPLY_DEMAND  = 3,
    NK_ENGINE_VOLUME_PROFILE = 5,
-   NK_ENGINE_SCALPER        = 6    // E6, owner build only (PRD 16 B34)
+   NK_ENGINE_SCALPER        = 6    // E6, the overlap scalper (PRD 16 B34-B36)
   };
 
 //--- E6: which entry rule the overlap scalper runs
@@ -66,6 +62,13 @@ enum ENUM_NK_SCALP_RULE
   {
    NK_SCALP_PULLBACK = 0,        // Pullback: a bounce off EMA(20) in the EMA(20)/EMA(50) trend
    NK_SCALP_BURST    = 1         // Burst: a wide bar with a strong body, closing at its extreme
+  };
+
+//--- when E6 scalps (PRD 7.2 E6, 16 B37)
+enum ENUM_NK_SCALP_HOURS
+  {
+   NK_SCALP_ALWAYS   = 0,        // Always: every bar, every day the symbol trades
+   NK_SCALP_OVERLAP  = 1         // Overlap: 13:00-15:45 London, Monday to Friday
   };
 
 //--- where an engine's settings for a symbol come from

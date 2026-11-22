@@ -57,5 +57,5 @@ Tested as every strategy here is tested (`docs/strategy-search.md`, fifth search
 - **Pyramiding:** its "zero net risk" lock held in the replay. But adding to trades that have no edge only makes
   their results bigger, in either direction.
 
-If you still want any of it on the demo (like E6), the candidate is Normal mode, with or without pyramiding, in
-the owner build only. That is a decision for you: it would be built knowing it failed.
+If you still want any of it on the demo (like E6), the candidate is Normal mode, with or without pyramiding, as an
+engine that arrives switched off. That is a decision for you: it would be built knowing it failed.

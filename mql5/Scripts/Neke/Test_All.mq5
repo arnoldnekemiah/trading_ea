@@ -10,7 +10,6 @@
 #property copyright "Neketrader"
 #property strict
 
-#define NEKE_OWNER_BUILD   // the tests also check engine E6 of the owner build (PRD 16 B34)
 
 #include "tests\TestClock.mqh"
 #include "tests\TestIndicators.mqh"

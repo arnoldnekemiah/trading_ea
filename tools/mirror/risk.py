@@ -303,8 +303,13 @@ def check_entry(
         return BLOCK, f"spread {nk_num(spread, 1)} pts > max {nk_num(spec.max_spread_points, 1)}", 0.0, 0.0
     if c.weekend_rule and not spec.crypto and ck.weekend_blocked(now_utc, c.friday_cutoff_min, c.sunday_open_min):
         return BLOCK, "forex weekend rule", 0.0, 0.0
-    if (spec.crypto and c.crypto_block_over_rollover and expires > 0 and c.rollover_utc_min >= 0
-            and crosses_rollover(now_utc, expires, c.rollover_utc_min)):
+    if (
+        spec.crypto
+        and c.crypto_block_over_rollover
+        and expires > 0
+        and c.rollover_utc_min >= 0
+        and crosses_rollover(now_utc, expires, c.rollover_utc_min)
+    ):
         return BLOCK, "crypto trade would be held over rollover (swap)", 0.0, 0.0
     if c.news_enabled and events is not None:
         event = news_blackout(events, base, now_utc, c.news_minutes_before, c.news_minutes_after)
