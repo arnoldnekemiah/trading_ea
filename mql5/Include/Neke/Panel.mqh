@@ -1,13 +1,18 @@
 //+------------------------------------------------------------------+
-//| Panel.mqh: the on-chart panel (EA-FR-44, EA-FR-9, EA-FR-10).     |
-//| Mode buttons; why it is Off; equity, today's result and drawdown |
-//| against the limits; one row per engine-symbol pair with its      |
-//| switch, last decision and today's count; open EA trades with R   |
-//| so far; pending approvals with Yes / No and a countdown;         |
-//| warnings; Close all and Report.                                  |
+//| Panel.mqh: the on-chart panel (EA-FR-44, EA-FR-9, EA-FR-10;      |
+//| the layout of PRD 16 B43).                                       |
+//| Mode buttons; equity, today's result and drawdown as tiles, the  |
+//| two results with a bar of how much of their limit is used; why   |
+//| it is not trading; a grid with one cell per engine-symbol pair   |
+//| (symbols down, engines across) and, for the selected pair, a box |
+//| with its whole last reason, today's count and its switch; open   |
+//| EA trades with R so far and pending approvals with Yes / No and  |
+//| a countdown; warnings; Close all and Report.                     |
 //| Switching to Auto and closing all positions ask for a second     |
 //| click. Switching to Off or Watch never asks.                     |
 //| Not created in non-visual Strategy Tester runs (EA-NFR-4).       |
+//| What is shown is an NkPanelView (PanelView.mqh): Collect() fills |
+//| it from the EA's state, Draw() only sets texts and colours.      |
 //+------------------------------------------------------------------+
 #ifndef NEKE_PANEL_MQH
 #define NEKE_PANEL_MQH
@@ -15,80 +20,136 @@
 #include <Controls\Dialog.mqh>
 #include <Controls\Button.mqh>
 #include <Controls\Label.mqh>
+#include <Controls\Panel.mqh>
+#include "PanelView.mqh"
 #include "Context.mqh"
 #include "Trader.mqh"
 
-#define NK_PANEL_PAIRS      NK_MAX_PAIRS   // every pair has its row and its switch (EA-FR-10)
-#define NK_PANEL_TRADES     3
-#define NK_PANEL_APPROVALS  2
-#define NK_PANEL_WIDTH      600
-#define NK_PANEL_WIDTH_WIDE 720            // with two columns of engine-symbol lines
+#define NK_PANEL_PAIRS      NK_MAX_PAIRS   // every pair has its cell and its switch (EA-FR-10)
+#define NK_PANEL_WIDTH      720
 #define NK_PANEL_ROW        18
 #define NK_PANEL_MARGIN     8
+#define NK_PANEL_BUTTON     20             // height of the mode buttons, Close all and Report
+#define NK_PANEL_TILE       40             // height of the equity, today and drawdown tiles
+#define NK_PANEL_SYMBOL     64             // width of the grid's symbol column
+#define NK_PANEL_CELL       56             // a cell and the gap after it
+#define NK_PANEL_GRID       410            // where the selected pair's box starts
+#define NK_PANEL_BOX_ROWS   6              // the box's lines; the grid block is at least this tall
+#define NK_PANEL_CHROME_W   10             // the dialog's own borders: MetaTrader does not scale them
+#define NK_PANEL_CHROME_H   34             // ... and its caption
 //--- MetaTrader draws at most 63 characters of a chart label and drops the rest without a sign (seen on the
 //    owner's terminal, 2026-11-19), so every line is cut here, with "...", or made to fit
 #define NK_PANEL_CHARS      63
-#define NK_PANEL_CHARS_HALF 50             // a line in one of two columns (its pixel width, 8-point text)
+#define NK_PANEL_CHARS_BOX  42             // a line of the selected pair's box (its pixel width, 8-point text)
+#define NK_PANEL_CHARS_TILE 38             // a tile's caption
 #define NK_CONFIRM_MS       6000
 
-class CNkPanel : public CAppDialog
+//--- colours
+#define NK_COL_TILE         clrWhite
+#define NK_COL_TILE_BORDER  C'0xC8,0xC8,0xC8'
+#define NK_COL_TRACK        C'0xE4,0xE4,0xE4'
+#define NK_COL_MUTED        C'0x6E,0x6E,0x6E'
+#define NK_COL_TEXT         C'0x20,0x20,0x20'
+#define NK_COL_GAIN         C'0x1E,0x7D,0x34'
+#define NK_COL_LOSS         C'0xB8,0x2E,0x2E'
+#define NK_COL_SELECTED     C'0x20,0x20,0x20'
+#define NK_COL_BUTTON       C'0xDD,0xE2,0xEB'
+#define NK_COL_BUTTON_EDGE  C'0xB2,0xC3,0xCF'
+
+//--- a script cannot create the application dialog (the preview script, PanelPreview.mq5): there the same layout
+//    and drawing run on the plain dialog, which only lacks the fold button
+#ifdef NK_PANEL_PREVIEW
+#define NK_PANEL_BASE CDialog
+#else
+#define NK_PANEL_BASE CAppDialog
+#endif
+
+class CNkPanel : public NK_PANEL_BASE
   {
 private:
    CNkContext       *m_ctx;
    CNkTrader        *m_trader;
    bool              m_created;
+   NkPanelView       m_view;             // what is on the panel now
    CButton           m_mode[4];
+   CLabel            m_account;          // the account and the news source
+   CPanel            m_tile[3];          // equity, today, drawdown
+   CLabel            m_tile_cap[3];
+   CLabel            m_tile_val[3];
+   CPanel            m_track[2];         // today, drawdown: the whole limit ...
+   CPanel            m_fill[2];          // ... and the part of it that is used
    CLabel            m_status;
-   CLabel            m_account;          // equity and today's result
-   CLabel            m_account2;         // drawdown (and the week): one label holds only 63 characters
-   CButton           m_pair_btn[NK_PANEL_PAIRS];
-   CLabel            m_pair_lbl[NK_PANEL_PAIRS];
-   CLabel            m_trade_lbl[NK_PANEL_TRADES];
-   CLabel            m_appr_lbl[NK_PANEL_APPROVALS];
-   CButton           m_yes[NK_PANEL_APPROVALS];
-   CButton           m_no[NK_PANEL_APPROVALS];
+   CLabel            m_col_lbl[NK_PANEL_PAIRS];
+   CLabel            m_row_lbl[NK_PANEL_PAIRS];
+   CButton           m_cell[NK_PANEL_PAIRS];
+   CPanel            m_box;
+   CLabel            m_box_title;
+   CButton           m_switch;
+   CLabel            m_box_state;
+   CLabel            m_box_reason[NK_PANEL_BOX_LINES];
+   CLabel            m_box_bar;
+   CLabel            m_line[NK_PANEL_ROWS];      // an open trade, or a note
+   CLabel            m_appr_lbl[NK_PANEL_ROWS];  // a signal that waits for Yes / No
+   CButton           m_yes[NK_PANEL_ROWS];
+   CButton           m_no[NK_PANEL_ROWS];
    CLabel            m_warn[2];
    CButton           m_close_all;
    CButton           m_report;
-   CLabel            m_version;
    uint              m_confirm_auto;     // GetTickCount of the first click on Auto; 0 = none
    uint              m_confirm_close;
    string            m_message;          // the answer to the last click
    uint              m_message_at;
+   //--- the grid: which engine each column is and which symbol each row
    int               m_pairs_shown;
+   int               m_cols;
+   int               m_rows;
+   int               m_selected;         // the pair the customer clicked; -1 = none yet
+   int               m_shown;            // the pair the box shows now
+   int               m_track_w;
    //--- sizes in pixels of THIS screen: the layout is written for 96 DPI and scaled (a Retina or 4K screen
    //    draws the same 8-point text twice as large, and an unscaled panel would be cramped and clipped)
    double            m_scale;
    int               m_width;
+   int               m_height;
    int               m_row;
    int               m_margin;
 
    int               S(const int v) const { return((int)MathRound(v * m_scale)); }
 
-   bool              MakeLabel(CLabel &label, const string id, const int x, const int y, const int w)
+   bool              MakeLabel(CLabel &label, const string id, const int x, const int y, const int w,
+                               const int font = 8, const color ink = NK_COL_TEXT)
      {
       if(!label.Create(m_chart_id, m_name + id, m_subwin, x, y, x + w, y + m_row))
          return(false);
-      label.FontSize(8);
+      label.FontSize(font);
+      label.Color(ink);
       label.Text(" ");
       return(Add(label));
      }
 
    bool              MakeButton(CButton &button, const string id, const string text, const int x, const int y,
-                                const int w)
+                                const int w, const int h)
      {
-      if(!button.Create(m_chart_id, m_name + id, m_subwin, x, y, x + w, y + m_row - S(2)))
+      if(!button.Create(m_chart_id, m_name + id, m_subwin, x, y, x + w, y + h))
          return(false);
       button.FontSize(8);
       button.Text(text);
       return(Add(button));
      }
 
+   bool              MakeRect(CPanel &rect, const string id, const int x, const int y, const int w, const int h,
+                              const color back, const color edge)
+     {
+      if(!rect.Create(m_chart_id, m_name + id, m_subwin, x, y, x + w, y + h))
+         return(false);
+      rect.ColorBackground(back);
+      rect.ColorBorder(edge);
+      return(Add(rect));
+     }
+
    static string     Cut(const string text, const int chars = NK_PANEL_CHARS)
      {
-      if(StringLen(text) <= chars)
-         return(StringLen(text) > 0 ? text : " ");
-      return(StringSubstr(text, 0, chars - 3) + "...");
+      return(NkPanelCut(text, chars));
      }
 
    void              Say(const string text)
@@ -134,6 +195,7 @@ private:
       Say("Mode is now " + NkModeName(mode) + ".");
      }
 
+   //--- the switch of the pair the box shows (EA-FR-10)
    void              ClickPair(const int row)
      {
       if(row < 0 || row >= m_ctx.pair_count)
@@ -175,238 +237,18 @@ private:
          Say("The report could not be written (see the Experts log).");
      }
 
-public:
-                     CNkPanel(void)
+   //--- the EA's state as the panel shows it --------------------------------
+   void              Collect(NkPanelView &v)
      {
-      m_ctx = NULL;
-      m_trader = NULL;
-      m_created = false;
-      m_confirm_auto = 0;
-      m_confirm_close = 0;
-      m_message = "";
-      m_message_at = 0;
-      m_pairs_shown = 0;
-      m_scale = 1.0;
-      m_width = NK_PANEL_WIDTH;
-      m_row = NK_PANEL_ROW;
-      m_margin = NK_PANEL_MARGIN;
-     }
-
-   bool              IsCreated(void) const { return(m_created); }
-
-   //--- the dialog's X: the standard dialog would remove the whole EA without asking, while Close all and Auto
-   //    ask twice. Here the X does nothing but say how the panel is folded and how the EA is removed.
-   virtual void      OnClickButtonClose(void)
-     {
-      Say("The EA keeps running. Remove it: chart > Expert List > Remove.");
-      Refresh();
-     }
-
-   //--- chart events for the dialog. A change of the chart's size is not passed on while the chart is shorter
-   //    than the panel: the standard dialog would fold the panel away on every such change, and the mode
-   //    buttons with it.
-   void              OnChart(const int id, const long &lparam, const double &dparam, const string &sparam)
-     {
-      if(!m_created)
-         return;
-      if(id == CHARTEVENT_CHART_CHANGE && !m_minimized
-         && (int)ChartGetInteger(m_chart_id, CHART_HEIGHT_IN_PIXELS, m_subwin) < Height() + CONTROLS_BORDER_WIDTH)
-         return;
-      ChartEvent(id, lparam, dparam, sparam);
-     }
-
-   //--- more than 6 engine-symbol pairs are shown in two columns
-   int               PairColumns(void) const { return(m_pairs_shown > 6 ? 2 : 1); }
-   int               PairRows(void) const { return((m_pairs_shown + PairColumns() - 1) / PairColumns()); }
-
-   int               PanelHeight(void) const
-     {
-      int rows = 3 + PairRows() + NK_PANEL_TRADES + NK_PANEL_APPROVALS + 2 + 1;
-      return(rows * m_row + 2 * m_margin + S(12) + 34);
-     }
-
-   //--- remove the dialog (OnDeinit). The object can be built again by the next OnInit.
-   void              Teardown(const int reason)
-     {
-      if(!m_created)
-         return;
-      m_created = false;
-      Destroy(reason);
-     }
-
-   //--- `scale_pct`: 100 = the layout as written for a 96 DPI screen; 0 = from this screen's DPI.
-   //    A build that stops half-way removes what it made, so the EA can try again (it does, from its timer)
-   bool              Build(CNkContext *context, CNkTrader *trader_ptr, const int x, const int y, const int scale_pct)
-     {
-      if(BuildControls(context, trader_ptr, x, y, scale_pct))
-         return(true);
-      m_created = false;
-      Destroy(REASON_INITFAILED);       // not REASON_PROGRAM: that one would remove the EA
-      return(false);
-     }
-
-   bool              BuildControls(CNkContext *context, CNkTrader *trader_ptr, const int x, const int y,
-                                   const int scale_pct)
-     {
-      m_ctx = context;
-      m_trader = trader_ptr;
-      m_pairs_shown = MathMin(m_ctx.pair_count, NK_PANEL_PAIRS);
-      m_scale = (scale_pct > 0) ? scale_pct / 100.0 : TerminalInfoInteger(TERMINAL_SCREEN_DPI) / 96.0;
-      m_scale = MathMax(0.75, MathMin(4.0, m_scale));
-      m_width = S(PairColumns() == 2 ? NK_PANEL_WIDTH_WIDE : NK_PANEL_WIDTH);
-      m_row = S(NK_PANEL_ROW);
-      m_margin = S(NK_PANEL_MARGIN);
-      int height = PanelHeight();
-      if(!Create(0, "NekePanel", 0, x, y, x + m_width, y + height))
-         return(false);
-      Caption(NK_PRODUCT + " " + NK_VERSION);
-      int inner = m_width - 2 * m_margin - 10;
-      int left = m_margin;
-      int top = m_margin;
-      //--- mode buttons
-      string names[4] = {"Off", "Watch", "Approve", "Auto"};
-      int bw = S(90);
-      for(int i = 0; i < 4; i++)
-         if(!MakeButton(m_mode[i], "Mode" + IntegerToString(i), names[i], left + i * (bw + S(6)), top, bw))
-            return(false);
-      top += m_row + S(4);
-      if(!MakeLabel(m_status, "Status", left, top, inner))
-         return(false);
-      top += m_row;
-      if(!MakeLabel(m_account, "Account", left, top, inner / 2))
-         return(false);
-      if(!MakeLabel(m_account2, "Account2", left + inner / 2, top, inner - inner / 2))
-         return(false);
-      top += m_row + S(2);
-      //--- one line per engine-symbol pair (two columns when there are many)
-      int col_w = inner / PairColumns();
-      for(int i = 0; i < m_pairs_shown; i++)
-        {
-         int col = i / PairRows();
-         int row = i % PairRows();
-         int x0 = left + col * col_w;
-         int y0 = top + row * m_row;
-         if(!MakeButton(m_pair_btn[i], "PairBtn" + IntegerToString(i), "ON", x0, y0, S(40)))
-            return(false);
-         if(!MakeLabel(m_pair_lbl[i], "PairLbl" + IntegerToString(i), x0 + S(46), y0, col_w - S(52)))
-            return(false);
-        }
-      top += PairRows() * m_row;
-      top += S(2);
-      for(int i = 0; i < NK_PANEL_TRADES; i++)
-        {
-         if(!MakeLabel(m_trade_lbl[i], "Trade" + IntegerToString(i), left, top, inner))
-            return(false);
-         top += m_row;
-        }
-      for(int i = 0; i < NK_PANEL_APPROVALS; i++)
-        {
-         if(!MakeButton(m_yes[i], "Yes" + IntegerToString(i), "Yes", left, top, S(40)))
-            return(false);
-         if(!MakeButton(m_no[i], "No" + IntegerToString(i), "No", left + S(44), top, S(40)))
-            return(false);
-         if(!MakeLabel(m_appr_lbl[i], "Appr" + IntegerToString(i), left + S(90), top, inner - S(90)))
-            return(false);
-         top += m_row;
-        }
-      for(int i = 0; i < 2; i++)
-        {
-         if(!MakeLabel(m_warn[i], "Warn" + IntegerToString(i), left, top, inner))
-            return(false);
-         m_warn[i].Color(clrFireBrick);
-         top += m_row;
-        }
-      if(!MakeButton(m_close_all, "CloseAll", "Close all", left, top, S(90)))
-         return(false);
-      if(!MakeButton(m_report, "Report", "Report", left + S(96), top, S(90)))
-         return(false);
-      if(!MakeLabel(m_version, "Version", left + S(200), top, inner - S(200)))
-         return(false);
-      m_created = true;
-      Refresh();
-      return(true);
-     }
-
-   virtual bool      OnEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
-     {
-      if(m_created && id == ON_CLICK + CHARTEVENT_CUSTOM)
-        {
-         for(int i = 0; i < 4; i++)
-            if(lparam == m_mode[i].Id())
-              {
-               ClickMode(i);
-               Refresh();
-               return(true);
-              }
-         for(int i = 0; i < m_pairs_shown; i++)
-            if(lparam == m_pair_btn[i].Id())
-              {
-               ClickPair(i);
-               Refresh();
-               return(true);
-              }
-         for(int i = 0; i < NK_PANEL_APPROVALS; i++)
-           {
-            if(lparam == m_yes[i].Id())
-              {
-               if(i < m_ctx.approval_count)
-                 {
-                  m_trader.Approve(i);
-                  Say("Approval sent.");
-                 }
-               Refresh();
-               return(true);
-              }
-            if(lparam == m_no[i].Id())
-              {
-               if(i < m_ctx.approval_count)
-                 {
-                  m_trader.Reject(i);
-                  Say("Signal rejected.");
-                 }
-               Refresh();
-               return(true);
-              }
-           }
-         if(lparam == m_close_all.Id())
-           {
-            ClickCloseAll();
-            Refresh();
-            return(true);
-           }
-         if(lparam == m_report.Id())
-           {
-            ClickReport();
-            Refresh();
-            return(true);
-           }
-        }
-      return(CAppDialog::OnEvent(id, lparam, dparam, sparam));
-     }
-
-   //--- once a second
-   void              Refresh(void)
-     {
-      if(!m_created || m_ctx == NULL || m_minimized)
-         return;
+      NkPanelViewClear(v);
       datetime now = m_ctx.clock.NowUtc();
       uint ticks = GetTickCount();
-      //--- modes
-      for(int i = 0; i < 4; i++)
-        {
-         bool active = ((int)m_ctx.mode == i);
-         color back = clrGainsboro;
-         if(active)
-            back = (i == 0) ? clrSilver : (i == 1 ? clrLightSkyBlue : (i == 2 ? clrKhaki : clrLightGreen));
-         m_mode[i].ColorBackground(back);
-        }
-      bool confirming = (m_confirm_auto != 0 && ticks - m_confirm_auto <= NK_CONFIRM_MS);
-      m_mode[3].Text(confirming ? "Confirm?" : "Auto");
-      if(!confirming)
+      v.mode = (int)m_ctx.mode;
+      v.confirm_auto = (m_confirm_auto != 0 && ticks - m_confirm_auto <= NK_CONFIRM_MS);
+      if(!v.confirm_auto)
          m_confirm_auto = 0;
-      bool confirming_close = (m_confirm_close != 0 && ticks - m_confirm_close <= NK_CONFIRM_MS);
-      m_close_all.Text(confirming_close ? "Confirm?" : "Close all");
-      if(!confirming_close)
+      v.confirm_close = (m_confirm_close != 0 && ticks - m_confirm_close <= NK_CONFIRM_MS);
+      if(!v.confirm_close)
          m_confirm_close = 0;
       bool switched_off = (m_ctx.mode == NK_MODE_OFF && StringLen(m_ctx.off_reason) > 0);
       string status = "Mode: " + NkModeName(m_ctx.mode);
@@ -430,44 +272,58 @@ public:
                string why = m_trader.WhyNoTrades(todo);
                if(StringLen(why) > 0)
                   status += ". Not trading: " + why + ".";
+               else
+                  status += ". Waiting for a signal.";
               }
-      m_status.Text(Cut(status));
-      m_account.Text(Cut(StringFormat("Equity %.2f %s | Today %+.2f%% (limit -%s%%)", m_ctx.equity, m_ctx.currency,
-                                      m_ctx.result.day_pct, NkNum(m_ctx.risk.max_daily_loss_pct)), NK_PANEL_CHARS_HALF));
-      string limits = StringFormat("Drawdown %.2f%% (limit %s%%)", m_ctx.result.drawdown_pct,
-                                   NkNum(m_ctx.risk.max_drawdown_pct));
-      if(m_ctx.risk.max_weekly_loss_pct > 0)
-         limits += StringFormat(" | Week %+.2f%% (limit -%s%%)", m_ctx.week_pct, NkNum(m_ctx.risk.max_weekly_loss_pct));
-      m_account2.Text(Cut(limits, NK_PANEL_CHARS_HALF));
+      v.status = status;
+      v.equity = m_ctx.equity;
+      v.currency = m_ctx.currency;
+      v.day_pct = m_ctx.result.day_pct;
+      v.day_limit = m_ctx.risk.max_daily_loss_pct;
+      v.drawdown_pct = m_ctx.result.drawdown_pct;
+      v.drawdown_limit = m_ctx.risk.max_drawdown_pct;
+      v.week_pct = m_ctx.week_pct;
+      v.week_limit = m_ctx.risk.max_weekly_loss_pct;
       //--- pairs
-      for(int i = 0; i < m_pairs_shown; i++)
+      v.pair_count = MathMin(m_ctx.pair_count, NK_PANEL_PAIRS);
+      for(int i = 0; i < v.pair_count; i++)
         {
-         bool on = m_ctx.pairs[i].switch_on;
-         m_pair_btn[i].Text(on ? "ON" : "OFF");
-         m_pair_btn[i].ColorBackground(on ? clrLightGreen : clrGainsboro);
-         //--- the engine's code as the Inputs tab names it (E1L, E1U, E2, E3, E5, E6): the reason gets the room
          int engine = m_ctx.pairs[i].engine;
-         string code = (engine >= 0 && engine < m_ctx.engine_count) ? m_ctx.engines[engine].code : "adopted";
-         string line = code + " " + m_ctx.pairs[i].base + ": ";
-         bool two = (PairColumns() == 2);
-         if(StringLen(m_ctx.pairs[i].last_reason) > 0)
-           {
-            line += m_ctx.pairs[i].last_reason;
-            if(!two)
-               line += " (" + TimeToString(m_ctx.pairs[i].last_reason_bar, TIME_MINUTES) + " UTC)";
-           }
-         else
-            line += "waiting for its next closed bar";
-         int chars = two ? NK_PANEL_CHARS_HALF : NK_PANEL_CHARS;
-         string tail = StringFormat(" | %d today", m_ctx.PairTradesToday(i, now));
-         if(m_ctx.pairs[i].spread_paused)
-            tail += " | SPREAD";
-         m_pair_lbl[i].Text(Cut(line, chars - StringLen(tail)) + tail);
+         //--- the engine's code as the Inputs tab names it (E1L, E1U, E2, E3, E5, E6)
+         v.cells[i].code = (engine >= 0 && engine < m_ctx.engine_count) ? m_ctx.engines[engine].code : "adopted";
+         v.cells[i].base = m_ctx.pairs[i].base;
+         v.cells[i].label = m_ctx.EngineLabel(engine);
+         v.cells[i].on = m_ctx.pairs[i].switch_on;
+         v.cells[i].spread_paused = m_ctx.pairs[i].spread_paused;
+         v.cells[i].today = m_ctx.PairTradesToday(i, now);
+         int open = 0;
+         for(int k = 0; k < m_ctx.trade_count; k++)
+            if(m_ctx.trades[k].engine == engine && m_ctx.trades[k].base == m_ctx.pairs[i].base)
+               open++;
+         v.cells[i].open = open;
+         v.cells[i].reason = m_ctx.pairs[i].last_reason;
+         v.cells[i].bar = m_ctx.pairs[i].last_reason_bar;
         }
-      //--- open EA trades
-      int shown = 0;
-      for(int i = 0; i < m_ctx.trade_count && shown < NK_PANEL_TRADES; i++)
+      //--- approvals first, then the open EA trades, in the rows they share
+      int row = 0;
+      int approvals = MathMin(m_ctx.approval_count, m_ctx.trade_count > 0 ? NK_PANEL_ROWS - 1 : NK_PANEL_ROWS);
+      for(int i = 0; i < approvals; i++)
         {
+         int left_s = (int)MathMax(0, (long)m_ctx.approvals[i].expires - (long)now);
+         v.rows[row] = StringFormat("%s %s %s lots, SL %s, TP %s  (%d s left)", NkSideName(m_ctx.approvals[i].signal.side),
+                                    m_ctx.approvals[i].signal.base, NkNum(m_ctx.approvals[i].volume, 8),
+                                    NkNum(m_ctx.approvals[i].signal.sl, 8), NkNum(m_ctx.approvals[i].signal.tp, 8), left_s);
+         v.row_approval[row] = i;
+         row++;
+        }
+      int room = NK_PANEL_ROWS - row;
+      for(int i = 0; i < m_ctx.trade_count && row < NK_PANEL_ROWS; i++)
+        {
+         if(row == NK_PANEL_ROWS - 1 && m_ctx.trade_count > room)
+           {
+            v.rows[row++] = StringFormat("... and %d more open EA trade(s)", m_ctx.trade_count - room + 1);
+            break;
+           }
          NkSpec spec;
          bool have_spec = m_ctx.SpecFor(m_ctx.trades[i], spec);
          int digits = have_spec ? spec.digits : 5;
@@ -482,39 +338,12 @@ public:
                                     DoubleToString(m_ctx.trades[i].tp, digits), r);
          if(m_ctx.trades[i].adopted)
             line += "  (adopted: no time exit)";
-         m_trade_lbl[shown++].Text(Cut(line));
+         v.rows[row++] = line;
         }
-      if(shown == 0)
-         m_trade_lbl[shown++].Text("No open EA trades.");
-      else
-         if(m_ctx.trade_count > NK_PANEL_TRADES)
-            m_trade_lbl[NK_PANEL_TRADES - 1].Text(StringFormat("... and %d more open EA trade(s)", m_ctx.trade_count - NK_PANEL_TRADES + 1));
-      for(int i = shown; i < NK_PANEL_TRADES; i++)
-         m_trade_lbl[i].Text(" ");
-      //--- approvals
-      for(int i = 0; i < NK_PANEL_APPROVALS; i++)
-        {
-         if(i < m_ctx.approval_count)
-           {
-            int left_s = (int)MathMax(0, (long)m_ctx.approvals[i].expires - (long)now);
-            string line = StringFormat("%s %s %s lots, SL %s, TP %s  (%d s left)", NkSideName(m_ctx.approvals[i].signal.side),
-                                       m_ctx.approvals[i].signal.base, NkNum(m_ctx.approvals[i].volume, 8),
-                                       NkNum(m_ctx.approvals[i].signal.sl, 8), NkNum(m_ctx.approvals[i].signal.tp, 8), left_s);
-            m_appr_lbl[i].Text(Cut(line));
-            m_yes[i].ColorBackground(clrLightGreen);
-            m_no[i].ColorBackground(clrLightSalmon);
-            m_yes[i].Show();
-            m_no[i].Show();
-           }
-         else
-           {
-            //--- the buttons are there only while a signal waits for an answer
-            m_appr_lbl[i].Text(i == 0 ? (m_ctx.mode == NK_MODE_APPROVE ? "No signal is waiting for your Yes / No."
-                                         : "Yes / No requests appear here in Approve mode.") : " ");
-            m_yes[i].Hide();
-            m_no[i].Hide();
-           }
-        }
+      if(m_ctx.trade_count == 0 && row < NK_PANEL_ROWS)
+         v.rows[row++] = "No open EA trades.";
+      if(m_ctx.approval_count == 0 && m_ctx.mode == NK_MODE_APPROVE && row < NK_PANEL_ROWS)
+         v.rows[row++] = "No signal is waiting for your Yes / No.";
       //--- warnings and the answer to the last click
       string w0 = m_ctx.warnings;
       string w1 = "";
@@ -527,11 +356,454 @@ public:
          w0 = "Licence: " + m_ctx.licence_note + ". Watch mode only." + (StringLen(w0) > 0 ? " | " + w0 : "");
       if(switched_off)
          w0 = "Switched off: " + m_ctx.off_reason + (StringLen(w0) > 0 ? " | " + w0 : "");
-      m_warn[0].Text(Cut(w0));
-      m_warn[1].Text(Cut(w1));
-      m_version.Text(Cut(StringFormat("Account %I64d %s | news: %s", m_ctx.login, (m_ctx.demo ? "(demo)" : "(real)"),
-                                      m_ctx.news.Source()), 60));
+      v.warn0 = w0;
+      v.warn1 = w1;
+      v.account = StringFormat("%s account %I64d | news: %s", (m_ctx.demo ? "Demo" : "Real"), m_ctx.login,
+                               m_ctx.news.Source());
+     }
+
+   //--- texts and colours only -----------------------------------------------
+   void              Draw(const NkPanelView &v)
+     {
+      //--- modes
+      for(int i = 0; i < 4; i++)
+        {
+         bool active = (v.mode == i);
+         color back = NK_COL_BUTTON;
+         if(active)
+            back = (i == 0) ? clrSilver : (i == 1 ? clrLightSkyBlue : (i == 2 ? clrKhaki : C'0x8F,0xD9,0x8F'));
+         m_mode[i].ColorBackground(back);
+         m_mode[i].ColorBorder(active ? NK_COL_SELECTED : NK_COL_BUTTON_EDGE);
+        }
+      m_mode[3].Text(v.confirm_auto ? "Confirm?" : "Auto");
+      m_close_all.Text(v.confirm_close ? "Confirm?" : "Close all");
+      m_account.Text(Cut(v.account, 48));
+      m_status.Text(Cut(v.status));
+      //--- tiles
+      m_tile_cap[0].Text("EQUITY");
+      m_tile_val[0].Text(Cut(StringFormat("%.2f %s", v.equity, v.currency), 24));
+      string today = StringFormat("TODAY | limit -%s%%", NkNum(v.day_limit));
+      if(v.week_limit > 0)
+         today += StringFormat(" | week %+.2f%% of -%s%%", v.week_pct, NkNum(v.week_limit));
+      m_tile_cap[1].Text(Cut(today, NK_PANEL_CHARS_TILE));
+      m_tile_val[1].Text(StringFormat("%+.2f%%", v.day_pct));
+      m_tile_val[1].Color(v.day_pct < 0 ? NK_COL_LOSS : NK_COL_GAIN);
+      m_tile_cap[2].Text(Cut(StringFormat("DRAWDOWN | limit %s%%", NkNum(v.drawdown_limit)), NK_PANEL_CHARS_TILE));
+      m_tile_val[2].Text(StringFormat("%.2f%%", v.drawdown_pct));
+      Bar(0, NkLimitShare(-v.day_pct, v.day_limit));
+      Bar(1, NkLimitShare(v.drawdown_pct, v.drawdown_limit));
+      //--- the grid and the selected pair's box
+      int shown = MathMin(v.pair_count, m_pairs_shown);
+      m_shown = (m_selected >= 0 && m_selected < shown) ? m_selected : NkPickCell(v);
+      if(m_shown >= shown)
+         m_shown = -1;
+      for(int i = 0; i < shown; i++)
+        {
+         int state = NkPairCell(v.cells[i]);
+         m_cell[i].Text(NkCellText(v.cells[i], state));
+         m_cell[i].ColorBackground(NkCellColor(state));
+         m_cell[i].Color(NkCellTextColor(state));
+         m_cell[i].ColorBorder(i == m_shown ? NK_COL_SELECTED : NK_COL_BUTTON_EDGE);
+        }
+      string lines[NK_PANEL_BOX_LINES];
+      if(m_shown < 0)
+        {
+         m_box_title.Text("No engine is enabled");
+         m_box_state.Text("Enable one in the EA's inputs.");
+         NkWrap("", NK_PANEL_CHARS_BOX, lines, NK_PANEL_BOX_LINES);
+         m_box_bar.Text(" ");
+         m_switch.Hide();
+        }
+      else
+        {
+         int state = NkPairCell(v.cells[m_shown]);
+         m_box_title.Text(Cut(v.cells[m_shown].code + " " + v.cells[m_shown].base, 24));
+         m_box_state.Text(Cut(StringFormat("%s | %d today", NkCellMeaning(state), v.cells[m_shown].today),
+                              NK_PANEL_CHARS_BOX));
+         bool decided = (StringLen(v.cells[m_shown].reason) > 0);
+         NkWrap(decided ? v.cells[m_shown].reason : "waiting for its next closed bar", NK_PANEL_CHARS_BOX, lines,
+                NK_PANEL_BOX_LINES);
+         string foot = v.cells[m_shown].label;
+         if(decided)
+            foot += " | bar " + TimeToString(v.cells[m_shown].bar, TIME_MINUTES) + " UTC";
+         m_box_bar.Text(Cut(foot, NK_PANEL_CHARS_BOX));
+         m_switch.Text(v.cells[m_shown].on ? "ON" : "OFF");
+         m_switch.ColorBackground(v.cells[m_shown].on ? C'0x8F,0xD9,0x8F' : C'0xC8,0xC8,0xC8');
+         m_switch.Show();
+        }
+      for(int i = 0; i < NK_PANEL_BOX_LINES; i++)
+         m_box_reason[i].Text(lines[i]);
+      //--- approvals and open trades
+      for(int i = 0; i < NK_PANEL_ROWS; i++)
+        {
+         if(v.row_approval[i] >= 0)
+           {
+            //--- the buttons are there only while a signal waits for an answer
+            m_appr_lbl[i].Text(Cut(v.rows[i]));
+            m_line[i].Text(" ");
+            m_yes[i].ColorBackground(C'0x8F,0xD9,0x8F');
+            m_no[i].ColorBackground(clrLightSalmon);
+            m_yes[i].Show();
+            m_no[i].Show();
+           }
+         else
+           {
+            m_line[i].Text(Cut(v.rows[i]));
+            m_appr_lbl[i].Text(" ");
+            m_yes[i].Hide();
+            m_no[i].Hide();
+           }
+        }
+      m_warn[0].Text(Cut(v.warn0));
+      m_warn[1].Text(Cut(v.warn1));
       ChartRedraw(m_chart_id);            // the timer refreshes it: without this a quiet chart repaints late
+     }
+
+   //--- the bar of a limit: `share` of its track, in the colour of how near the limit is
+   void              Bar(const int which, const double share)
+     {
+      int w = (int)MathRound(m_track_w * share);
+      if(share > 0 && w < 2)
+         w = 2;
+      if(w <= 0)
+        {
+         m_fill[which].Hide();
+         return;
+        }
+      m_fill[which].Width(w);
+      m_fill[which].ColorBackground(NkLimitColor(share));
+      m_fill[which].ColorBorder(NkLimitColor(share));
+      m_fill[which].Show();
+     }
+
+   //--- the grid's layout: an engine a column, a symbol a row, in the order the pairs were added. Two pairs of
+   //    one engine on one symbol (the inputs do not allow it) would get a row each
+   void              PlaceCells(const NkPanelView &v, int &col_of[], int &row_of[], string &col_code[], string &row_base[])
+     {
+      bool used[];
+      ArrayResize(used, NK_PANEL_PAIRS * NK_PANEL_PAIRS);
+      ArrayInitialize(used, false);
+      m_cols = 0;
+      m_rows = 0;
+      for(int i = 0; i < m_pairs_shown; i++)
+        {
+         int col = -1;
+         for(int k = 0; k < m_cols; k++)
+            if(col_code[k] == v.cells[i].code)
+               col = k;
+         if(col < 0)
+           {
+            col = m_cols;
+            col_code[m_cols++] = v.cells[i].code;
+           }
+         int row = -1;
+         for(int k = 0; k < m_rows && row < 0; k++)
+            if(row_base[k] == v.cells[i].base && !used[k * NK_PANEL_PAIRS + col])
+               row = k;
+         if(row < 0)
+           {
+            row = m_rows;
+            row_base[m_rows++] = v.cells[i].base;
+           }
+         used[row * NK_PANEL_PAIRS + col] = true;
+         col_of[i] = col;
+         row_of[i] = row;
+        }
+     }
+
+   bool              BuildControls(const int x, const int y, const int scale_pct)
+     {
+      m_pairs_shown = MathMin(m_view.pair_count, NK_PANEL_PAIRS);
+      m_scale = (scale_pct > 0) ? scale_pct / 100.0 : TerminalInfoInteger(TERMINAL_SCREEN_DPI) / 96.0;
+      m_scale = MathMax(0.75, MathMin(4.0, m_scale));
+      m_width = S(NK_PANEL_WIDTH);
+      m_row = S(NK_PANEL_ROW);
+      m_margin = S(NK_PANEL_MARGIN);
+      int col_of[NK_PANEL_PAIRS];
+      int row_of[NK_PANEL_PAIRS];
+      string col_code[NK_PANEL_PAIRS];
+      string row_base[NK_PANEL_PAIRS];
+      PlaceCells(m_view, col_of, row_of, col_code, row_base);
+      int block_rows = MathMax(m_rows + 1, NK_PANEL_BOX_ROWS);
+      int button = S(NK_PANEL_BUTTON);
+      int tile = S(NK_PANEL_TILE);
+      //--- the height first: the dialog is created at its full size
+      m_height = m_margin + button + S(6) + tile + S(6) + m_row + S(2) + block_rows * m_row + S(4)
+                 + NK_PANEL_ROWS * m_row + S(2) + 2 * m_row + S(2) + button + m_margin + S(8) + NK_PANEL_CHROME_H;
+      if(!Create(0, "NekePanel", 0, x, y, x + m_width, y + m_height))
+         return(false);
+      Caption(NK_PRODUCT + " " + NK_VERSION);
+      int inner = m_width - 2 * m_margin - NK_PANEL_CHROME_W;
+      int left = m_margin;
+      int top = m_margin;
+      //--- mode buttons, and the account at their right
+      string names[4] = {"Off", "Watch", "Approve", "Auto"};
+      int bw = S(84);
+      for(int i = 0; i < 4; i++)
+         if(!MakeButton(m_mode[i], "Mode" + IntegerToString(i), names[i], left + i * (bw + S(6)), top, bw, button))
+            return(false);
+      int ax = left + 4 * (bw + S(6)) + S(10);
+      if(!MakeLabel(m_account, "Account", ax, top + S(2), left + inner - ax, 8, NK_COL_MUTED))
+         return(false);
+      top += button + S(6);
+      //--- tiles: equity, today, drawdown
+      int gap = S(6);
+      int tw = (inner - 2 * gap) / 3;
+      m_track_w = tw - 2 * S(8);
+      for(int i = 0; i < 3; i++)
+        {
+         int tx = left + i * (tw + gap);
+         string n = IntegerToString(i);
+         if(!MakeRect(m_tile[i], "Tile" + n, tx, top, tw, tile, NK_COL_TILE, NK_COL_TILE_BORDER))
+            return(false);
+         if(!MakeLabel(m_tile_cap[i], "TileCap" + n, tx + S(8), top + S(2), tw - S(16), 7, NK_COL_MUTED))
+            return(false);
+         if(!MakeLabel(m_tile_val[i], "TileVal" + n, tx + S(8), top + S(13), tw - S(16), 11))
+            return(false);
+         if(i == 0)
+            continue;
+         if(!MakeRect(m_track[i - 1], "Track" + n, tx + S(8), top + tile - S(8), m_track_w, S(4), NK_COL_TRACK, NK_COL_TRACK))
+            return(false);
+         if(!MakeRect(m_fill[i - 1], "Fill" + n, tx + S(8), top + tile - S(8), m_track_w, S(4), NK_COL_GAIN, NK_COL_GAIN))
+            return(false);
+        }
+      top += tile + S(6);
+      if(!MakeLabel(m_status, "Status", left, top, inner))
+         return(false);
+      top += m_row + S(2);
+      //--- the grid: engines across, symbols down
+      int gx = left + S(NK_PANEL_SYMBOL);
+      int pitch = S(NK_PANEL_CELL);
+      if(m_cols > 6)
+         pitch = (S(NK_PANEL_GRID) - S(NK_PANEL_SYMBOL) - S(10)) / m_cols;
+      for(int k = 0; k < m_cols; k++)
+        {
+         if(!MakeLabel(m_col_lbl[k], "Col" + IntegerToString(k), gx + k * pitch + S(12), top, pitch - S(12), 8, NK_COL_MUTED))
+            return(false);
+         m_col_lbl[k].Text(col_code[k]);
+        }
+      for(int k = 0; k < m_rows; k++)
+        {
+         if(!MakeLabel(m_row_lbl[k], "Row" + IntegerToString(k), left, top + (k + 1) * m_row, S(NK_PANEL_SYMBOL) - S(4)))
+            return(false);
+         m_row_lbl[k].Text(Cut(row_base[k], 10));
+        }
+      for(int i = 0; i < m_pairs_shown; i++)
+         if(!MakeButton(m_cell[i], "Cell" + IntegerToString(i), "wait", gx + col_of[i] * pitch,
+                        top + (row_of[i] + 1) * m_row, pitch - S(2), m_row - S(2)))
+            return(false);
+      //--- the selected pair's box
+      int bx = left + S(NK_PANEL_GRID);
+      int box_w = left + inner - bx;
+      if(!MakeRect(m_box, "Box", bx, top, box_w, block_rows * m_row - S(2), NK_COL_TILE, NK_COL_TILE_BORDER))
+         return(false);
+      int tx = bx + S(8);
+      int text_w = box_w - S(16);
+      int sw = S(46);
+      if(!MakeLabel(m_box_title, "BoxTitle", tx, top + S(3), text_w - sw - S(6), 9))
+         return(false);
+      if(!MakeButton(m_switch, "Switch", "ON", bx + box_w - S(8) - sw, top + S(4), sw, m_row - S(1)))
+         return(false);
+      if(!MakeLabel(m_box_state, "BoxState", tx, top + S(3) + m_row, text_w, 8, NK_COL_MUTED))
+         return(false);
+      for(int i = 0; i < NK_PANEL_BOX_LINES; i++)
+         if(!MakeLabel(m_box_reason[i], "BoxReason" + IntegerToString(i), tx, top + S(3) + (i + 2) * m_row, text_w))
+            return(false);
+      if(!MakeLabel(m_box_bar, "BoxBar", tx, top + S(1) + (NK_PANEL_BOX_ROWS - 1) * m_row, text_w, 7, NK_COL_MUTED))
+         return(false);
+      top += block_rows * m_row + S(4);
+      //--- approvals (with Yes / No) and open trades
+      for(int i = 0; i < NK_PANEL_ROWS; i++)
+        {
+         string n = IntegerToString(i);
+         if(!MakeLabel(m_line[i], "Line" + n, left, top, inner))
+            return(false);
+         if(!MakeButton(m_yes[i], "Yes" + n, "Yes", left, top, S(40), m_row - S(2)))
+            return(false);
+         if(!MakeButton(m_no[i], "No" + n, "No", left + S(44), top, S(40), m_row - S(2)))
+            return(false);
+         if(!MakeLabel(m_appr_lbl[i], "Appr" + n, left + S(90), top, inner - S(90)))
+            return(false);
+         top += m_row;
+        }
+      top += S(2);
+      for(int i = 0; i < 2; i++)
+        {
+         if(!MakeLabel(m_warn[i], "Warn" + IntegerToString(i), left, top, inner, 8, (i == 0 ? clrFireBrick : NK_COL_MUTED)))
+            return(false);
+         top += m_row;
+        }
+      top += S(2);
+      if(!MakeButton(m_close_all, "CloseAll", "Close all", left, top, S(90), button))
+         return(false);
+      if(!MakeButton(m_report, "Report", "Report", left + S(96), top, S(90), button))
+         return(false);
+      m_created = true;
+      Draw(m_view);
+      return(true);
+     }
+
+public:
+                     CNkPanel(void)
+     {
+      m_ctx = NULL;
+      m_trader = NULL;
+      m_created = false;
+      m_confirm_auto = 0;
+      m_confirm_close = 0;
+      m_message = "";
+      m_message_at = 0;
+      m_pairs_shown = 0;
+      m_cols = 0;
+      m_rows = 0;
+      m_selected = -1;
+      m_shown = -1;
+      m_track_w = 0;
+      m_scale = 1.0;
+      m_width = NK_PANEL_WIDTH;
+      m_height = 0;
+      m_row = NK_PANEL_ROW;
+      m_margin = NK_PANEL_MARGIN;
+      NkPanelViewClear(m_view);
+     }
+
+   bool              IsCreated(void) const { return(m_created); }
+   int               PixelWidth(void) const { return(m_width); }
+   int               PixelHeight(void) const { return(m_height); }
+
+   //--- the dialog's X: the standard dialog would remove the whole EA without asking, while Close all and Auto
+   //    ask twice. Here the X does nothing but say how the panel is folded and how the EA is removed.
+   virtual void      OnClickButtonClose(void)
+     {
+      Say("The EA keeps running. Remove it: chart > Expert List > Remove.");
+      Refresh();
+     }
+
+   //--- chart events for the dialog. A change of the chart's size is not passed on while the chart is shorter
+   //    than the panel: the standard dialog would fold the panel away on every such change, and the mode
+   //    buttons with it.
+   void              OnChart(const int id, const long &lparam, const double &dparam, const string &sparam)
+     {
+      if(!m_created)
+         return;
+      if(id == CHARTEVENT_CHART_CHANGE && !m_minimized
+         && (int)ChartGetInteger(m_chart_id, CHART_HEIGHT_IN_PIXELS, m_subwin) < Height() + CONTROLS_BORDER_WIDTH)
+         return;
+#ifndef NK_PANEL_PREVIEW
+      ChartEvent(id, lparam, dparam, sparam);
+#endif
+     }
+
+   //--- remove the dialog (OnDeinit). The object can be built again by the next OnInit.
+   void              Teardown(const int reason)
+     {
+      if(!m_created)
+         return;
+      m_created = false;
+      Destroy(reason);
+     }
+
+   //--- `scale_pct`: 100 = the layout as written for a 96 DPI screen; 0 = from this screen's DPI.
+   //    A build that stops half-way removes what it made, so the EA can try again (it does, from its timer)
+   bool              Build(CNkContext *context, CNkTrader *trader_ptr, const int x, const int y, const int scale_pct)
+     {
+      m_ctx = context;
+      m_trader = trader_ptr;
+      m_selected = -1;
+      Collect(m_view);
+      if(BuildControls(x, y, scale_pct))
+         return(true);
+      m_created = false;
+      Destroy(REASON_INITFAILED);       // not REASON_PROGRAM: that one would remove the EA
+      return(false);
+     }
+
+   //--- the panel drawn from a view written by hand, with no EA behind it (PanelPreview.mq5)
+   bool              BuildPreview(const NkPanelView &view, const int selected, const int x, const int y, const int scale_pct)
+     {
+      m_ctx = NULL;
+      m_trader = NULL;
+      m_view = view;
+      m_selected = selected;
+      if(BuildControls(x, y, scale_pct))
+         return(true);
+      m_created = false;
+      Destroy(REASON_INITFAILED);
+      return(false);
+     }
+
+   virtual bool      OnEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
+     {
+      if(m_created && m_ctx != NULL && id == ON_CLICK + CHARTEVENT_CUSTOM)
+        {
+         for(int i = 0; i < 4; i++)
+            if(lparam == m_mode[i].Id())
+              {
+               ClickMode(i);
+               Refresh();
+               return(true);
+              }
+         //--- a cell selects its pair: the box shows it, with its switch
+         for(int i = 0; i < m_pairs_shown; i++)
+            if(lparam == m_cell[i].Id())
+              {
+               m_selected = i;
+               Refresh();
+               return(true);
+              }
+         if(lparam == m_switch.Id())
+           {
+            ClickPair(m_shown);
+            Refresh();
+            return(true);
+           }
+         for(int i = 0; i < NK_PANEL_ROWS; i++)
+           {
+            int approval = m_view.row_approval[i];
+            if(lparam == m_yes[i].Id())
+              {
+               if(approval >= 0 && approval < m_ctx.approval_count)
+                 {
+                  m_trader.Approve(approval);
+                  Say("Approval sent.");
+                 }
+               Refresh();
+               return(true);
+              }
+            if(lparam == m_no[i].Id())
+              {
+               if(approval >= 0 && approval < m_ctx.approval_count)
+                 {
+                  m_trader.Reject(approval);
+                  Say("Signal rejected.");
+                 }
+               Refresh();
+               return(true);
+              }
+           }
+         if(lparam == m_close_all.Id())
+           {
+            ClickCloseAll();
+            Refresh();
+            return(true);
+           }
+         if(lparam == m_report.Id())
+           {
+            ClickReport();
+            Refresh();
+            return(true);
+           }
+        }
+      return(NK_PANEL_BASE::OnEvent(id, lparam, dparam, sparam));
+     }
+
+   //--- once a second
+   void              Refresh(void)
+     {
+      if(!m_created || m_ctx == NULL || m_minimized)
+         return;
+      Collect(m_view);
+      Draw(m_view);
      }
   };
 

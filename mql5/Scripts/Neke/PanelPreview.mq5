@@ -1,0 +1,160 @@
+//+------------------------------------------------------------------+
+//| PanelPreview.mq5: the panel drawn from views written by hand,    |
+//| and a screenshot of each (PRD 16 B43). For checking the layout   |
+//| without an EA on a chart: it reads no account state and calls no |
+//| trading function. Run in the lab terminal:                       |
+//|   scripts/lab_terminal.sh script PanelPreview                    |
+//| Pictures and result.txt: MQL5/Files/NekePreview/.                |
+//| A script cannot create the application dialog, so the panel is   |
+//| compiled here on the plain dialog (NK_PANEL_PREVIEW): the same   |
+//| layout and drawing code, without the fold button.                |
+//+------------------------------------------------------------------+
+#property copyright "Neketrader"
+#property strict
+
+#define NK_PANEL_PREVIEW
+#include <Neke\Panel.mqh>
+
+void Cell(NkPanelView &v, const string code, const string base, const string label, const string reason,
+          const bool on = true, const int today = 0, const int open = 0, const bool spread = false)
+  {
+   int i = v.pair_count++;
+   v.cells[i].code = code;
+   v.cells[i].base = base;
+   v.cells[i].label = label;
+   v.cells[i].on = on;
+   v.cells[i].spread_paused = spread;
+   v.cells[i].today = today;
+   v.cells[i].open = open;
+   v.cells[i].reason = reason;
+   v.cells[i].bar = D'2026.11.30 07:15';
+  }
+
+//--- the owner's panel of 2026-11-30: Auto on a real account, 18 pairs, nothing open
+void Quiet(NkPanelView &v)
+  {
+   NkPanelViewClear(v);
+   v.mode = NK_MODE_AUTO;
+   v.status = "Mode: Auto. Waiting for a signal.";
+   v.equity = 48.43;
+   v.currency = "USD";
+   v.day_pct = 4.41;
+   v.day_limit = 40;
+   v.drawdown_pct = 1.48;
+   v.drawdown_limit = 60;
+   string fx[4] = {"XAUUSD", "EURUSD", "GBPUSD", "USDJPY"};
+   for(int i = 0; i < 4; i++)
+      Cell(v, "E1L", fx[i], "Range breakout (London)", (i == 3 ? "no breakout" : "outside entry window"), true, (i == 3 ? 1 : 0));
+   Cell(v, "E1L", "BTCUSD", "Range breakout (London)", "outside entry window");
+   Cell(v, "E1U", "XAUUSD", "Range breakout (US)", "outside entry window");
+   Cell(v, "E1U", "BTCUSD", "Range breakout (US)", "outside entry window");
+   Cell(v, "E2", "XAUUSD", "Order block", "no fresh order block touched");
+   Cell(v, "E2", "EURUSD", "Order block", "no fresh order block touched");
+   Cell(v, "E2", "GBPUSD", "Order block", "outside session");
+   Cell(v, "E2", "USDJPY", "Order block", "no fresh order block touched");
+   for(int i = 0; i < 4; i++)
+      Cell(v, "E3", fx[i], "Supply and demand", "no fresh supply/demand touched");
+   Cell(v, "E5", "USDJPY", "Volume profile", "no volume profile setup");
+   Cell(v, "E6", "XAUUSD", "Scalper", "no bounce");
+   Cell(v, "E6", "BTCUSD", "Scalper", "no pullback to the EMA", true, 2);
+   v.rows[0] = "No open EA trades.";
+   v.account = "Real account 12345678 | news: calendar";
+  }
+
+//--- everything at once: Approve, a signal waiting, trades open, a pause, a refusal, limits partly used
+void Busy(NkPanelView &v)
+  {
+   Quiet(v);
+   v.mode = NK_MODE_APPROVE;
+   v.confirm_close = true;
+   v.status = "Mode: Approve";
+   v.equity = 9874.20;
+   v.day_pct = -1.26;
+   v.day_limit = 2;
+   v.drawdown_pct = 8.4;
+   v.drawdown_limit = 10;
+   v.week_pct = -1.26;
+   v.week_limit = 5;
+   v.cells[0].open = 2;
+   v.cells[0].today = 2;
+   v.cells[7].reason = "signal blocked: the 2 open XAUUSD buy trade(s) are in loss together (-12.40): no adding to a losing group";
+   v.cells[3].spread_paused = true;
+   v.cells[8].on = false;
+   v.cells[12].on = false;
+   v.cells[10].reason = "order failed: not enough money for 0.02 lots of USDJPYm";
+   v.cells[15].open = 1;
+   v.cells[15].today = 1;
+   v.rows[0] = "BUY XAUUSD 0.02 lots, SL 3650.12, TP 3690.55  (212 s left)";
+   v.row_approval[0] = 0;
+   v.rows[1] = "OPEN BUY 0.02 XAUUSD @ 3661.20 SL 3649.80 TP 3684.00 +0.42R";
+   v.rows[2] = "... and 2 more open EA trade(s)";
+   v.warn0 = "USDJPY entries paused: spread above its cap | news: no calendar";
+   v.warn1 = "Close ALL EA positions? Click Close all again within 6 s.";
+   v.account = "Demo account 12345678 | news: off";
+  }
+
+//--- the least: three pairs, and the EA switched itself off
+void Few(NkPanelView &v)
+  {
+   NkPanelViewClear(v);
+   v.mode = NK_MODE_OFF;
+   v.status = "Mode: Off. The EA switched itself off; why is in red below.";
+   v.equity = 97.90;
+   v.currency = "USD";
+   v.day_pct = -2.1;
+   v.day_limit = 2;
+   v.drawdown_pct = 2.1;
+   v.drawdown_limit = 10;
+   Cell(v, "E1U", "XAUUSD", "Range breakout (US)", "");
+   Cell(v, "E2", "XAUUSD", "Order block", "outside session");
+   Cell(v, "E1L", "EURUSD", "Range breakout (London)", "outside entry window", false);
+   v.rows[0] = "No open EA trades.";
+   v.warn0 = "Switched off: daily loss 2.10% >= limit 2%";
+   v.account = "Demo account 12345678 | news: csv";
+  }
+
+string Shot(const NkPanelView &v, const string name, const int selected, const int scale)
+  {
+   CNkPanel *panel = new CNkPanel;
+   string result = name + ": the panel could not be created";
+   if(panel.BuildPreview(v, selected, 10, 10, scale))
+     {
+      ChartRedraw(0);
+      Sleep(700);
+      string file = "NekePreview\\" + name + ".png";
+      bool ok = ChartScreenShot(0, file, panel.PixelWidth() + 160, panel.PixelHeight() + 40, ALIGN_LEFT);
+      result = StringFormat("%s: %s, %d x %d px, scale %d%s", name, (ok ? "saved" : "NOT saved, error " + IntegerToString(GetLastError())),
+                            panel.PixelWidth(), panel.PixelHeight(), scale, (scale == 0 ? " (this screen's DPI)" : ""));
+     }
+   panel.Teardown(REASON_REMOVE);
+   delete panel;
+   ChartRedraw(0);
+   Sleep(300);
+   return(result);
+  }
+
+void OnStart()
+  {
+   FolderCreate("NekePreview");
+   //--- a plain chart behind the panel: the picture is read for the panel, not for the candles
+   ChartSetInteger(0, CHART_SHOW_GRID, false);
+   ChartSetInteger(0, CHART_SHOW_ONE_CLICK, false);
+   string out = StringFormat("screen DPI %d\r\n", (int)TerminalInfoInteger(TERMINAL_SCREEN_DPI));
+   NkPanelView v;
+   Quiet(v);
+   out += Shot(v, "quiet", -1, 0) + "\r\n";
+   out += Shot(v, "quiet-100", -1, 100) + "\r\n";
+   out += Shot(v, "quiet-selected", 10, 0) + "\r\n";
+   Busy(v);
+   out += Shot(v, "busy", 7, 0) + "\r\n";
+   out += Shot(v, "busy-auto", -1, 0) + "\r\n";
+   Few(v);
+   out += Shot(v, "few", -1, 0) + "\r\n";
+   int h = FileOpen("NekePreview\\result.txt", FILE_WRITE | FILE_TXT | FILE_ANSI);
+   if(h != INVALID_HANDLE)
+     {
+      FileWriteString(h, out);
+      FileClose(h);
+     }
+   Print(out);
+  }

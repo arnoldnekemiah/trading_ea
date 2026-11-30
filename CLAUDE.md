@@ -43,6 +43,12 @@ added as a second directory; Appendix A of the PRD maps rules to files.
 - MQL5 runs in the lab terminal: `scripts/lab_terminal.sh` (a portable copy under build/lab with the owner's saved
   demo login, algorithmic trading off on charts). `script Test_All`, DecisionDump and the Strategy Tester
   (`python -m tools.tester.e2e`) are allowed there; nothing in the lab attaches an EA to a live chart.
+- The lab runs on a demo account only: `lab_terminal.sh` refuses `script` and `tester` when the lab's own
+  `config/common.ini` names a server that is not a demo one (B43), and `tools.tester.e2e.run_tester` discards a run
+  whose terminal did not log "demo account". The owner's own MetaTrader is on a real account.
+- The panel: `Panel.mqh` draws an `NkPanelView` (`PanelView.mqh`, pure, suite `panel` in Test_All). Its layout is
+  checked on pictures: `scripts/lab_terminal.sh script PanelPreview` -> `build/lab/MQL5/Files/NekePreview/*.png`.
+  Clicks cannot be tested from here; the owner checks them on a chart.
 - Crypto: BTCUSD only (PRD section 16 B28). Per-pair settings: `tools/pairs.py` -> `PairSettings.mqh` (B29).
 - Fixtures: `python -m tools.fixtures reference` (needs the old bot) recomputes expected values;
   `python -m tools.fixtures mql5` regenerates `mql5/Scripts/Neke/cases/*.mqh` from them. Never edit a case file.

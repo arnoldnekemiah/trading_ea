@@ -243,6 +243,7 @@ def test_a_bar_is_closed_by_the_quote_clock_and_every_pair_has_a_panel_row():
     # 18 since E6 joined the EA (PRD 16 B35, B36): the owner's 15 pairs and E6 on two symbols
     assert re.search(r"#define NK_MAX_PAIRS\s+18\b", types)
     assert re.search(r"#define NK_PANEL_PAIRS\s+NK_MAX_PAIRS", panel)
+    assert "CButton           m_cell[NK_PANEL_PAIRS];" in panel  # a cell for every pair (PRD 16 B43)
     assert "virtual void      OnClickButtonClose" in panel  # the dialog's X must not remove the EA
 
 
@@ -281,7 +282,8 @@ def test_panel_lines_fit_a_chart_label():
     limit = 63
     defines = dict(re.findall(r"#define\s+(NK_PANEL_CHARS\w*)\s+(\d+)", panel))
     assert int(defines["NK_PANEL_CHARS"]) == limit
-    assert int(defines["NK_PANEL_CHARS_HALF"]) <= limit
+    assert int(defines["NK_PANEL_CHARS_BOX"]) <= limit  # a line of the selected pair's box
+    assert int(defines["NK_PANEL_CHARS_TILE"]) <= limit
     messages = re.findall(r'Say\("([^"]*)"\)', panel)
     assert messages, "no fixed panel message found"
     for message in messages:
@@ -289,6 +291,34 @@ def test_panel_lines_fit_a_chart_label():
     longest_mode = "Mode: Approve"
     for added in re.findall(r'status \+= "([^"]*)"', panel):
         assert len(longest_mode + added) <= limit, added
+
+
+def test_the_panel_reads_a_pairs_state_from_words_the_ea_really_writes():
+    """PRD 16 B43: a cell's state (idle, blocked, waiting) is told from the first words of the pair's last reason.
+    Those words must be the ones the engines and Trader.mqh write, and the state is for display only."""
+    view = code(MQL / "Include" / "Neke" / "PanelView.mqh")
+    cell = view[view.index("int NkPairCell") : view.index("string NkCellText")]
+    prefixes = re.findall(r'StringFind\(c\.reason, "([^"]+)"\) == 0', cell)
+    assert prefixes == ["signal blocked", "order failed", "outside "]
+    trader = (MQL / "Include" / "Neke" / "Trader.mqh").read_text()
+    assert 'last_reason = "signal blocked: "' in trader and 'last_reason = "order failed: "' in trader
+    hours = [
+        text
+        for p in SOURCES
+        if p.name not in ("PanelView.mqh", "TestPanel.mqh")
+        for text in re.findall(r'NkDecisionNone\(d, (?:[^"]*\? )?"(outside [^"]*)"', p.read_text())
+    ]
+    assert len(hours) >= 4, hours  # the breakout's window, the zones' and the profile's session, the overlap
+    # display only: nothing but the panel and its tests reads the state of a cell
+    assert users_of(r"\bNkPairCell\(") == {
+        "Include/Neke/PanelView.mqh",
+        "Include/Neke/Panel.mqh",
+        "Scripts/Neke/tests/TestPanel.mqh",
+    }
+    # the panel still draws through the standard dialog; a script (the preview) is the one exception
+    panel = (MQL / "Include" / "Neke" / "Panel.mqh").read_text()
+    assert "#define NK_PANEL_BASE CAppDialog" in panel and "class CNkPanel : public NK_PANEL_BASE" in panel
+    assert users_of(r"#define NK_PANEL_PREVIEW") == {"Scripts/Neke/PanelPreview.mq5"}
 
 
 def test_a_licence_watch_keeps_the_customers_choice_and_gives_it_back():

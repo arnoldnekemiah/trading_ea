@@ -60,14 +60,30 @@ to the trade server". The EA starts by itself once MetaTrader is connected.
 
 | Part | What it shows |
 |---|---|
-| **Off / Watch / Approve / Auto** | The mode. The EA starts in **Off** |
-| Mode line | The mode, and whether the EA switched itself off (the red line says why) |
-| Equity line | Equity, the EA's own result today and its drawdown, each against your limit |
-| One line per engine and symbol | An ON/OFF switch, the engine's code (E1L, E1U, E2, E3, E5, E6, as in the Inputs tab), the last decision with its reason, trades today |
-| Open trades | Each open EA trade with its stop, target and result so far in R |
-| Yes / No | A signal waiting for your answer in Approve mode, with a countdown |
-| Red lines | Warnings: why the EA switched itself off, a paused spread, no news data, a licence problem |
+| **Off / Watch / Approve / Auto** | The mode. The EA starts in **Off**. Beside the buttons: the account (demo or real) and where the news comes from |
+| **Equity**, **Today**, **Drawdown** | Equity, the EA's own result today and its drawdown. Under the two results a bar shows how much of your limit is used: green, amber from half, red from four fifths |
+| Mode line | The mode and, in Approve and Auto, why no trade is being taken, or "Waiting for a signal" |
+| The grid | One cell for each engine on each symbol: symbols down, engines across (E1L, E1U, E2, E3, E5, E6, as in the Inputs tab) |
+| The box beside the grid | The cell you clicked: its engine and symbol, its **ON / OFF** switch, trades today, and its last decision in full |
+| Trades and Yes / No | A signal waiting for your answer in Approve mode, with a countdown; then each open EA trade with its stop, target and result so far in R |
+| Red line | Warnings: why the EA switched itself off, a paused spread, no news data, a licence problem |
+| Grey line | The answer to your last click, or the open groups of positions |
 | **Close all**, **Report** | Close every position the EA opened; write a summary of results |
+
+What a cell says:
+
+| Cell | Meaning |
+|---|---|
+| **idle** (grey) | Outside the engine's hours. Nothing is wrong |
+| **wait** (blue) | In its hours, no signal yet |
+| **1 today** (light green) | It opened that many trades today |
+| **open** (green) | It has a trade open now |
+| **blocked** (red) | Its last signal was not taken, or its order failed. Click the cell to read why |
+| **spread** (amber) | Entries paused: the spread is above its cap |
+| **off** (dark grey) | You switched this engine off for this symbol |
+
+To switch one engine off on one symbol, click its cell, then **ON** in the box. Before you click any cell the box
+shows the one with the most to say: an open trade first, then a blocked signal, then today's trades.
 
 R is a trade's result divided by the amount it risked. +2R means it made twice what it risked.
 
@@ -92,8 +108,8 @@ R is a trade's result divided by the amount it risked. +2R means it made twice w
 1. Leave the mode on **Off** and check the red lines: there should be none.
 2. Open the EA's inputs (right-click the chart -> Expert List -> Properties) and set **Enable** to `true` for
    one engine. Every engine is experimental; none has passed our validation tests yet.
-3. Click **Watch**. Let it run for some days. Read the engine's line on the panel: it tells you what the engine
-   saw on each closed candle and why it did or did not act.
+3. Click **Watch**. Let it run for some days. Click the engine's cell on the panel: the box beside the grid tells you
+   what the engine saw on its last closed candle and why it did or did not act.
 4. Click **Report** to see the paper results.
 5. Only if you accept the risk: switch to **Approve** on a demo account first.
 
@@ -246,7 +262,7 @@ written again whenever the answer changes:
   waiting for its rules to give a signal (see "The hours" below).
 - `not trading: <reason>. What to do: <step>`: follow the step.
 
-The panel's top line says the same in short. For support, click **Report** on the panel and send the file it
+The panel's mode line says the same in short. For support, click **Report** on the panel and send the file it
 names (`MQL5\Files\Neke\<your account number>\report-<date>.html`): its Diagnostics section holds the mode, the
 licence answer, your broker's symbol names and each engine's last decision. It holds no password and only part
 of the licence key.
@@ -259,8 +275,8 @@ Then check these in order:
    that comes while the mode is Off is named in the Experts tab once a day for each engine and symbol, with "not
    traded, the mode is Off".
 2. **The hours.** Each engine enters only in its own hours, on weekdays (BTCUSD also at weekends). Outside them
-   the panel's row for that engine and the file `decisions.csv` say "outside entry window" or "outside session",
-   and nothing is wrong.
+   the panel's cell for that engine says **idle**, the box and the file `decisions.csv` say "outside entry window"
+   or "outside session", and nothing is wrong.
 
    | Engine | Enters (UTC) | In East Africa (UTC+3) |
    |---|---|---|

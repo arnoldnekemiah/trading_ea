@@ -3,6 +3,36 @@
 Every release has an entry (EA-FR-55). The version is `NK_VERSION` in `mql5/Include/Neke/Types.mqh` and is shown
 in the panel's title. The state file format is `NK_STATE_VERSION`; a newer EA reads an older file.
 
+## 0.11.0 (2026-11-30), not released
+
+A new layout for the panel (PRD 16 B43). No trading rule changed.
+
+- **A grid replaces the 18 lines of text.** One cell for each engine on each symbol, symbols down and engines
+  across. A cell says its state in a word and a colour: idle (outside its hours), wait, today's count, open,
+  blocked, spread, off.
+- **A box beside the grid** shows the pair you clicked: its last decision in full (no more lines cut with
+  "..."), today's count and its ON / OFF switch. Until you click one it shows the pair with the most to say.
+- **Switching a pair off or on now takes two clicks**: its cell, then ON / OFF in the box. It took one before.
+- **Equity, today's result and the drawdown are tiles.** Under the two results a bar shows how much of the
+  limit is used: green, amber from half, red from four fifths.
+- The mode line says "Waiting for a signal" in Approve and Auto when nothing holds the EA back. The account line
+  moved to the top, beside the mode buttons, and says Demo or Real first.
+- Signals waiting for Yes / No and open trades share three lines; the signals come first.
+- The panel is about a tenth shorter than before with 18 pairs (376 against 422 pixels at normal size).
+- Unchanged: the second click for Auto and Close all, the X that does not remove the EA, the fold button, the
+  four panel inputs, the limit of 18 pairs.
+
+For whoever builds the EA:
+
+- The panel draws from a plain view (`PanelView.mqh`), and its rules are unit-tested (`Test_All`, suite
+  `panel`). `scripts/lab_terminal.sh script PanelPreview` draws it from sample views and saves pictures to
+  `MQL5/Files/NekePreview/` in the lab.
+- The lab terminal refuses to run a script or a test unless it is logged in to a demo server, and a Strategy
+  Tester run whose terminal did not say "demo account" is discarded.
+- A seventh strategy search (PRD 16 B44, `docs/strategy-search.md`) found nothing that passes the gate. Its best
+  candidate, a grade over the engines' own signals with a capped 0.02-lot rule, is to be built next: off by
+  default, experimental. It is **not** in this version.
+
 ## 0.10.0 (2026-11-23), not released
 
 Three parts. (1) A customer's real account with an approved licence took no trades: fixed, with no trading

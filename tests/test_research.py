@@ -476,3 +476,164 @@ def test_the_raw_variants_only_read_the_spread_at_raw_and_btcusd_normal_exits_be
     assert s.expiry(datetime(2025, 3, 4, 22, 30, tzinfo=UTC)) == datetime(2025, 3, 5, 20, 55, tzinfo=UTC)
     s.symbol = "XAUUSD"
     assert s.expiry(datetime(2025, 3, 4, 10, 15, tzinfo=UTC)) == datetime(2025, 3, 6, 10, 15, tzinfo=UTC)
+
+
+# ----------------------------------------------------------------------------- the seventh search (PRD 16 B44)
+
+
+def m15(rows: list[tuple], start: str) -> pd.DataFrame:
+    """M15 bars from (open, high, low, close) rows."""
+    idx = pd.date_range(start, periods=len(rows), freq="15min", tz="UTC")
+    return pd.DataFrame(rows, columns=["open", "high", "low", "close"], index=idx).assign(spread=8.0)
+
+
+def quiet_day(start: str, level: float = 1.1000, bars_n: int = 96) -> pd.DataFrame:
+    """A day that stays within 10 pips of `level`: high level + 0.0010, low level - 0.0010."""
+    rows = [(level, level + 0.0010, level - 0.0010, level)] * bars_n
+    return m15(rows, start)
+
+
+@pytest.mark.parametrize("family", ["sweep_reclaim", "gap_fade"])
+def test_the_seventh_search_grids_are_the_ones_fixed_in_the_prd_and_never_look_ahead(family):
+    from tools.research import lab
+    from tools.research import strategies as st
+
+    grid = lab.GRIDS[family]
+    assert len(grid) == {"sweep_reclaim": 24, "gap_fade": 12}[family] == len({p.key() for p in grid})
+    assert len({p.label() for p in grid}) == len(grid)
+    if family == "sweep_reclaim":
+        assert {(p.level, p.bars, p.buffer_atr) for p in grid} == {
+            (lv, n, b) for lv in ("pdh", "asian") for n in (1, 3) for b in (0.1, 0.3)
+        }
+        assert {(p.target, p.rr) for p in grid} == {("rr", 1.5), ("rr", 2.5), ("mid", 0.0)}
+        assert lab.symbols_of(family) == ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "BTCUSD"]
+    else:
+        assert {(p.gap_atr, p.stop_gaps, p.exit_hour) for p in grid} == {
+            (g, k, x) for g in (1.0, 2.0, 4.0) for k in (1.0, 2.0) for x in (8, 20)
+        }
+        assert all(p.per_day == 1 for p in grid)  # one trade a gap
+        assert "BTCUSD" not in lab.symbols_of(family)
+    assert all(p.max_spread_stop_frac == 0.25 and p.tf == "M15" for p in grid)
+    # three weeks of bars with weekends in them: a setup on bar i is the same whether the later bars exist or not
+    b = bars(n=2000)
+    b = b[b.index.day_of_week < 5]
+    for p in grid:
+        s, config = st.build(p, "EURUSD")
+        full = s.prepare(b, config, "EURUSD")
+        for cut in (333, 777, 1200):
+            part = s.prepare(b.iloc[:cut], config, "EURUSD")
+            for col in ("side", "level", "target", "atr"):
+                np.testing.assert_allclose(
+                    full[col].to_numpy()[:cut], part[col].to_numpy(), equal_nan=True, err_msg=f"{p.label()} {col}"
+                )
+
+
+def test_a_sweep_of_the_previous_days_high_that_closes_back_inside_is_sold():
+    from tools.research import strategies as st
+
+    day1 = quiet_day("2024-03-05 00:00")  # Tuesday: high 1.1010, low 1.0990
+    flat = (1.1005, 1.1008, 1.1002, 1.1005)
+    sweep = (1.1006, 1.1016, 1.1003, 1.1004)  # trades through 1.1010 and closes back under it, a falling bar
+    day2 = m15([flat] * 40 + [sweep] + [flat] * 10, "2024-03-06 00:00")
+    b = pd.concat([day1, day2])
+    p = st.SweepParams(level="pdh", bars=1, buffer_atr=0.1, min_stop_atr=0.0, max_stop_atr=99.0)
+    f = st.sweep_setups(b, p)
+    i = 96 + 40
+    assert f["side"].to_numpy()[i] == -1 and int((f["side"] != 0).sum()) == 1
+    assert f["level"].to_numpy()[i] == pytest.approx(1.1016 + 0.1 * f["atr"].to_numpy()[i])  # beyond the sweep's high
+    assert np.isnan(f["target"].to_numpy()[i])  # an R target
+    mid = st.sweep_setups(b, st.SweepParams(level="pdh", target="mid", min_stop_atr=0.0, max_stop_atr=99.0))
+    assert mid["target"].to_numpy()[i] == pytest.approx(1.1000)  # the middle of the previous day's range
+    # a rising bar that does the same is not a rejection; nor is a bar that never traded through the level
+    up = (1.1003, 1.1016, 1.1002, 1.1004)
+    inside = (1.1006, 1.1009, 1.1003, 1.1004)
+    for other in (up, inside):
+        b2 = pd.concat([day1, m15([flat] * 40 + [other] + [flat] * 10, "2024-03-06 00:00")])
+        assert not (st.sweep_setups(b2, p)["side"] != 0).any()
+    # the stop must be within its band of ATR from the close: it is 12 pips and a bit here
+    stop_atr = (f["level"].to_numpy()[i] - 1.1004) / f["atr"].to_numpy()[i]
+    bands = ((0.0, stop_atr - 0.01, False), (stop_atr + 0.01, 99.0, False), (stop_atr - 0.01, stop_atr + 0.01, True))
+    for lo_k, hi_k, kept in bands:
+        q = st.SweepParams(level="pdh", min_stop_atr=lo_k, max_stop_atr=hi_k)
+        assert bool((st.sweep_setups(b, q)["side"] != 0).any()) is kept
+
+
+def test_a_close_beyond_the_level_may_come_back_within_three_bars_only():
+    from tools.research import strategies as st
+
+    day1 = quiet_day("2024-03-05 00:00")
+    flat = (1.1005, 1.1008, 1.1002, 1.1005)
+    out1 = (1.1005, 1.1018, 1.1004, 1.1014)  # closes above 1.1010
+    out2 = (1.1014, 1.1022, 1.1012, 1.1016)
+    back = (1.1016, 1.1017, 1.1003, 1.1005)  # the first close back inside, a falling bar
+
+    def setups(outside: list[tuple], n: int) -> pd.DataFrame:
+        b = pd.concat([day1, m15([flat] * 40 + outside + [back] + [flat] * 5, "2024-03-06 00:00")])
+        p = st.SweepParams(level="pdh", bars=n, buffer_atr=0.0, min_stop_atr=0.0, max_stop_atr=99.0)
+        return st.sweep_setups(b, p)
+
+    two = setups([out1, out2], 3)
+    i = 96 + 42
+    assert two["side"].to_numpy()[i] == -1
+    assert two["level"].to_numpy()[i] == pytest.approx(1.1022)  # the highest high of the whole sweep
+    assert not (setups([out1, out2], 1)["side"] != 0).any()  # "on the same bar" does not take it
+    assert not (setups([out1, out2, out2], 3)["side"] != 0).any()  # three closes outside: a breakout, not a sweep
+
+
+def test_the_asian_range_is_known_from_seven_and_sunday_evening_is_not_a_day():
+    from tools.research import strategies as st
+
+    # Friday, then two hours of Sunday evening, then Monday
+    friday = quiet_day("2024-03-08 00:00", 1.1000, 84)  # to 21:00
+    sunday = quiet_day("2024-03-10 22:00", 1.2000, 8)
+    monday = quiet_day("2024-03-11 00:00", 1.1500, 60)
+    b = pd.concat([friday, sunday, monday])
+    top, bottom = st.sweep_levels(b, "pdh")
+    assert np.isnan(top[:84]).all()  # no day before the first
+    assert top[84:92] == pytest.approx(1.1010)  # Sunday evening reads Friday
+    assert top[92:] == pytest.approx(1.1010) and bottom[92:] == pytest.approx(1.0990)  # and so does Monday
+    top, bottom = st.sweep_levels(b, "asian")
+    mon = np.arange(92, 152)
+    assert np.isnan(top[mon[:28]]).all()  # bars opening before 07:00: the range is not complete
+    assert top[mon[28:]] == pytest.approx(1.1510) and bottom[mon[28:]] == pytest.approx(1.1490)
+    assert np.isnan(top[84:92]).all()  # Sunday evening has no 00:00-07:00 range
+    # the entry hours and the exits
+    idx = pd.date_range("2024-03-11 00:00", periods=96, freq="15min", tz="UTC")
+    closes = idx + pd.Timedelta(minutes=15)
+    for level, first, last, out in (("pdh", "07:00", "19:00", "20:45"), ("asian", "07:15", "12:00", "16:00")):
+        s = st.SweepReclaim(st.SweepParams(level=level))
+        wanted = closes[s.wanted_mask(idx, None, "EURUSD")]
+        assert (wanted[0].strftime("%H:%M"), wanted[-1].strftime("%H:%M")) == (first, last)
+        assert s.expiry(wanted[0].to_pydatetime()).strftime("%d %H:%M") == f"11 {out}"
+
+
+def test_a_weekend_gap_is_faded_toward_the_last_close_while_it_is_open():
+    from tools.research import strategies as st
+
+    friday = quiet_day("2024-03-08 00:00", 1.1000, 84)  # last close 1.1000, ATR about 20 pips
+    up = (1.1060, 1.1065, 1.1055, 1.1060)  # Sunday opens 60 pips higher and stays there
+    sunday = m15([up] * 8, "2024-03-10 22:00")
+    b = pd.concat([friday, sunday])
+    p = st.GapParams(gap_atr=2.0, stop_gaps=1.0, exit_hour=8)
+    f = st.gap_setups(b, p)
+    side = f["side"].to_numpy()
+    assert (side[:84] == 0).all() and (side[84:] == -1).all()  # sell: back toward Friday's close
+    assert f["target"].to_numpy()[84:] == pytest.approx(1.1000)
+    assert f["level"].to_numpy()[84:] == pytest.approx(1.1060 + 0.0060)  # one gap beyond the close
+    assert st.gap_setups(b, st.GapParams(stop_gaps=2.0))["level"].to_numpy()[-1] == pytest.approx(1.1060 + 0.0120)
+    assert not (st.gap_setups(b, st.GapParams(gap_atr=4.0))["side"] != 0).any()  # 60 pips is not 4 ATR here
+    # once price has come back to the last close the gap is closed, for the rest of the day
+    fill = (1.1060, 1.1061, 1.0999, 1.1050)
+    filled = pd.concat([friday, m15([up] * 2 + [fill] + [up] * 5, "2024-03-10 22:00")])
+    assert st.gap_setups(filled, p)["side"].to_numpy()[84:].tolist() == [-1, -1, 0, 0, 0, 0, 0, 0]
+    # a night's pause is not a closure, and the day after the gap does not trade it
+    monday = m15([up] * 8, "2024-03-11 00:00")
+    assert (st.gap_setups(pd.concat([friday, sunday, monday]), p)["side"].to_numpy()[92:] == 0).all()
+    night = pd.concat([friday.iloc[:40], m15([up] * 8, "2024-03-08 22:00")])
+    assert not (st.gap_setups(night, p)["side"] != 0).any()
+    # entries on bars closing 22:15 to 23:45 UTC (the rollover's bars are skipped), out by 08:00 the next day
+    s = st.GapFade(p)
+    idx = sunday.index
+    wanted = (idx + pd.Timedelta(minutes=15))[s.wanted_mask(idx, None, "EURUSD")]
+    assert [t.strftime("%H:%M") for t in wanted] == ["22:15", "22:30", "22:45", "23:00", "23:15", "23:30", "23:45"]
+    assert s.expiry(wanted[0].to_pydatetime()) == pd.Timestamp("2024-03-11 08:00", tz="UTC").to_pydatetime()

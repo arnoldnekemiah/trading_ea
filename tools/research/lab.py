@@ -58,6 +58,8 @@ FAMILY_SYMBOLS = {
     "spec_scalp": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],
     "spec_normal_raw": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],
     "spec_scalp_raw": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],
+    "sweep_reclaim": ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "BTCUSD"],  # the seventh search (PRD 16 B44)
+    "gap_fade": ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY"],  # BTCUSD never closes for a weekend
 }
 # The setting each owner-built family runs in the EA (GRIDS index): with --owner-build the holdout runs this one on
 # every symbol, the one the EA trades, rather than a setting chosen per symbol
@@ -182,6 +184,17 @@ GRIDS["scalp_six"] = [
     for band in SIX_BANDS
     for x in SIX_EXITS
     for stop in SIX_STOPS
+]
+# the seventh batch (2026-11-30, PRD 16 B44): two families never tested, fixed there before any run
+GRIDS["sweep_reclaim"] = [
+    st.SweepParams(level=lv, bars=n, buffer_atr=b, target=t[0], rr=t[1])
+    for lv in ("pdh", "asian")
+    for n in (1, 3)
+    for b in (0.1, 0.3)
+    for t in (("rr", 1.5), ("rr", 2.5), ("mid", 0.0))
+]
+GRIDS["gap_fade"] = [
+    st.GapParams(gap_atr=g, stop_gaps=k, exit_hour=x) for g in (1.0, 2.0, 4.0) for k in (1.0, 2.0) for x in (8, 20)
 ]
 # the same with the spread rule at Raw spreads (0.4 x Standard): to be read on Raw pricing
 for _f in ("spec_normal", "spec_scalp"):
@@ -398,7 +411,7 @@ def select_results() -> dict:
             per[s] = score(w)
             oos.append(w)
             # each setting on the whole choosing period
-            if isinstance(grid[0], (st.RefParams, st.ScalpParams, st.SpecParams)):
+            if isinstance(grid[0], (st.RefParams, st.ScalpParams, st.SpecParams, st.SweepParams, st.GapParams)):
                 whole[s] = {p.label(): score(t[t["key"] == p.key()]) for p in grid}
         pooled = pd.concat(oos) if oos else pd.DataFrame()
         s = score(pooled)

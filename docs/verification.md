@@ -1,6 +1,6 @@
 # Verification record
 
-Version 0.10.0, updated 2026-11-27. What was verified, by what, and what was not. Written for the owner and for
+Version 0.11.0, updated 2026-11-30. What was verified, by what, and what was not. Written for the owner and for
 whoever continues the build.
 
 ## Since 2026-11-18: tested inside MetaTrader
@@ -102,6 +102,28 @@ B38's log lines.
 - The lock when the broker refuses a stop as too close (the tester accepts).
 - Real ticks: the group runs use "1 minute OHLC".
 - Everything listed as not exercised for B38 above, except the three log lines seen on the owner's chart.
+
+### 0.11.0 (2026-11-30): the panel's new layout, the demo-only lab, the seventh search (PRD 16 B43, B44)
+
+| Check | Result |
+|---|---|
+| `scripts/compile.sh`: both EA builds and all 11 scripts (new: `PanelPreview`, `Test_Panel`) | 0 errors, 0 warnings |
+| `.venv/bin/pytest`, `.venv/bin/ruff check .` | 515 passed, 4 skipped (E5 has no mirror); clean |
+| `Test_All` in the lab terminal | 22,435 checks, 0 failed (22,390 before: the 45 new ones are the suite `panel`: the state of a cell, the pair the box shows, the wrapping of a reason, the bar of a limit) |
+| The panel's layout, on pictures (`scripts/lab_terminal.sh script PanelPreview`, `out/panel-preview/`) | Drawn from three sample views on the lab's screen (192 DPI, the owner's): the owner's panel of 2026-11-30 (18 pairs, nothing open); everything at once (a signal waiting, open trades, a spread pause, a refusal with a 105-character reason, two pairs off, limits 63% and 84% used); three pairs with the EA switched off. Nothing overlaps, no reason is cut, the bars and colours follow the values. Size 1440 x 718 pixels there, against 808 high before |
+| The same code on the plain dialog | The preview compiles `Panel.mqh` on `CDialog` (`NK_PANEL_PREVIEW`), because a script cannot create the application dialog. Layout and drawing are the same code; the fold button and every click exist only in the EA and were **not exercised** |
+| The lab's demo guard (`scripts/lab_terminal.sh`) | The lab's own config (`Exness-MT5Trial9`) is accepted; a server named `Exness-MT5Real30` is refused with exit code 1 before anything starts; a server listed in `LAB_DEMO_SERVERS` is accepted |
+| A tester run is used only when its terminal said "demo account" (`tools/tester/e2e.py`) | Against the lab's logs so far: 660 account lines, all "demo account", accepted. A "real account" line and no line at all are both refused (checked in Python) |
+| Strategy Tester scenarios (`python -m tools.tester.e2e`, out/e2e/summary.md) | 20 of 20 pass, every run on the demo login. One (`forex-zones`) stopped early in its first run, while the Python tests were using every core, and passed when run again (121 trades) |
+| No trading rule moved: the EA of the last commit (0.10.0) and 0.11.0, run one after the other on the same day | Four scenarios (`e1u-managed`, `e1u-loss-limit`, `e1u-news`, `forex-zones`; 573 trades): every `trades.csv` byte for byte the same; the `orders.csv` differ only in the tester's measured latency (17 of 1,262 rows) |
+| The same scenarios against the journals of 2026-11-27 | 9 of 17 `trades.csv` differ, and **not because of the EA**: in the run of 27 November the tester refused every Thursday close with "Market closed" from 19:30 to about 23:01 UTC (40 of `e1u-auto`'s time exits came that late); today it refuses none. The likely cause is the broker's shortened hours for the US holiday of 26 November in the symbol specification that day, which the tester applies to all history. See the known gaps |
+| Seventh search, two new families (`tools.research.lab` families `sweep_reclaim`, `gap_fade`; `docs/strategy-search.md`) | 168 backtests on 2023-01 to 2025-10. Walk-forward out of sample: sweep and reclaim profit factor 0.74 (-222.7R, 1237 trades), weekend-gap fade 0.74 (-5.8R, 65 trades, 62% won). Both fail; holdout untouched for them. A look-ahead in the first draft of the previous-day level (a day's own bar count decided its level) was found by the truncation check before any run, and fixed |
+| Seventh search, the grade over the engines' signals (`python -m tools.research.grade`, `out/research/grade.md`) | 106 rules a window on the tester journals of 14 engine-pairs. Graded trades out of sample: 394, profit factor 1.47, t 3.35, +77.4R at the wider spread, drawdown 5.1%; 0.082R a trade above the rest (t 1.04). Holdout year, run once: 456 graded trades, profit factor 0.99, -2.6R. **Fails the gate at the holdout row.** Nothing built in MQL5 yet |
+| The grade tool's own checks (`tests/test_grade.py`) | A planted edge is found and graded out of sample; eight sets of pure noise give no grade worth having; a rule and its thresholds read only the 12 months before their window; no bar feature reads a later bar |
+
+Not verified in 0.11.0: every click on the new panel (mode buttons, the second click for Auto, a cell, ON / OFF,
+Yes / No, Close all, Report, the fold button) and how it looks on a chart shorter than it. These are the owner's
+to check on the demo chart (owner step 3 below).
 
 The table "First runs" further down is the owner's own first session; the sections after it describe how the
 logic was checked before MetaTrader was available.
@@ -272,6 +294,10 @@ any change with `scripts/lab_terminal.sh script Test_All` and `python -m tools.t
 3. **Demo chart** (Phase 7): attach the EA to a demo chart; try each mode; in Approve, approve one signal and
    reject one; switch an engine off and on; click Close all (two clicks) and Report; restart MetaTrader with a
    trade open and check that the panel shows it again.
+   **0.11.0 on a chart** (demo): the grid shows a cell for every enabled engine and symbol; click a cell and
+   the box beside it shows that pair; click ON and the cell says "off", click again and it is back; Auto still
+   asks for its second click; fold the panel and unfold it; make the chart shorter than the panel and taller
+   again (the panel must stay as it is).
    **0.10.0 on a chart** (demo first, then the real account): with the EA in Off, the Experts tab must say
    `not trading: the mode is Off. What to do: ...`; after Auto, `ready to trade: mode Auto, ...`. On the real
    account, attach with a wrong letter in the key: the panel must show the licence line and Watch; correct the
@@ -291,8 +317,18 @@ any change with `scripts/lab_terminal.sh script Test_All` and `python -m tools.t
 - The walk-forward's optimisation step is manual; `tools/tester/walkforward.py` prints the plan and writes the
   optimiser's range files.
 - The report's period is an input (`ReportDays`), not a date picker on the panel.
-- The panel shows every engine-symbol pair (at most 18, in two columns when there are more than 6), 3 open trades
-  and 2 pending approvals; further trades and approvals exist but are not listed.
+- The panel shows every engine-symbol pair as a cell (at most 18) and one pair's reason at a time, the selected
+  one. Approvals and open trades share 3 lines; further ones exist but are not listed.
+- A cell's state is read from the first words of the pair's last reason ("outside ", "signal blocked", "order
+  failed"; a repo rule holds them). A new engine that words "not my hours" differently would show "wait".
+- **Strategy Tester runs of 2026-11-27 carry late Thursday exits.** That day's symbol specification closed gold
+  on Thursdays from 19:30 UTC, so trades due out at 19:30 on a Thursday left about 23:01 instead (seen in the e2e
+  journals; cause inferred, not confirmed with the broker). The studies run that day were not run again:
+  `docs/selected-check.md` (69 of 514 E1U gold trades left late in its main run) and the group exits of
+  `docs/basket-check.md` (140 of 1,065). Their E1U gold figures may move a little. The seventh search's grade reads the journals of 2026-11-20, which are not affected.
+  A tester study should not be run in a week with holiday hours.
+- The lab's demo guard reads the server's name (Trial or Demo in it). A broker whose demo server is named
+  otherwise must be listed in `LAB_DEMO_SERVERS`.
 - The EA's clock for timed exits is the computer's (through MetaTrader's server-time estimate). A computer clock
   that is minutes wrong moves timed exits by as much. The install guide asks for automatic time.
 - `docs/PRD.md` is the PRD (it has section 16). The copy as first handed over, `standalone-ea-PRD.md` in the

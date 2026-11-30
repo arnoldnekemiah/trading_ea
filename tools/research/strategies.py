@@ -369,6 +369,10 @@ def build(p, symbol: str):
         return OverlapScalp(p), Config(p.family, symbol, p)
     if isinstance(p, SpecParams):
         return (SpecNormal if p.family.startswith("spec_normal") else SpecScalp)(p), Config(p.family, symbol, p)
+    if isinstance(p, SweepParams):
+        return SweepReclaim(p), Config(p.family, symbol, p)
+    if isinstance(p, GapParams):
+        return GapFade(p), Config(p.family, symbol, p)
     return make(p), Config(p.family, symbol, p)
 
 
@@ -877,3 +881,238 @@ class SpecScalp(_SpecMode):
 
     def expiry(self, close_t):
         return close_t + 6 * self.tf
+
+
+# ----------------------------------------------------------------------------- the seventh batch (2026-11-30)
+#
+# The owner's request for trades "predictable" enough to take at a fixed lot (PRD 16 B44), fixed there before any
+# run. Two families that were never tested (the third candidate, a grade over the engines' own signals, is in
+# tools/research/grade.py):
+#
+#   sweep_reclaim  M15. Price trades through a level and closes back inside it: on the same bar, or after at most
+#                  `bars` - 1 closes beyond it. The level is the previous UTC day's high or low ("pdh"; a day needs
+#                  12 hours of bars to count, so Monday reads Friday) or the day's 00:00-07:00 UTC range ("asian").
+#                  The closing bar moves the trade's way. Enter against the sweep; the stop `buffer_atr` ATR beyond
+#                  the sweep's extreme, 0.5 to 3 ATR from the close; the target `rr` R, or the middle of the level's
+#                  range when that is at least 1R away. The breakout of the same levels lost (first search)
+#   gap_fade       M15. After a closure of 36 hours or more, the first bar opens at least `gap_atr` ATR (the ATR of
+#                  the last bar before the closure) from the last close. On bars closing 22:15-23:45 UTC that day,
+#                  while the gap is still open: enter toward the last close, which is the target; the stop
+#                  `stop_gaps` gaps beyond the close; out by `exit_hour` UTC the next day; one trade a gap
+#
+# Both refuse a spread over 25% of the stop, as E1U and E6 do.
+
+SWEEP_WINDOWS = {"pdh": (7 * 60, 19 * 60, 20 * 60 + 45), "asian": (7 * 60 + 15, 12 * 60, 16 * 60)}
+ASIAN_END = 7 * 60
+GAP_CLOSURE_S = 36 * 3600
+GAP_WINDOW = (22 * 60 + 15, 23 * 60 + 45)
+
+
+@dataclass
+class SweepParams:
+    family: str = "sweep_reclaim"
+    tf: str = "M15"
+    level: str = "pdh"  # "pdh" or "asian"
+    bars: int = 1  # the close back inside comes on the sweeping bar (1) or within this many bars
+    buffer_atr: float = 0.1
+    target: str = "rr"  # "rr" or "mid" (the middle of the level's range)
+    rr: float = 1.5
+    min_stop_atr: float = 0.5
+    max_stop_atr: float = 3.0
+    min_rr: float = 1.0  # "mid": the target at least this many R away
+    max_spread_stop_frac: float = 0.25
+
+    def key(self) -> str:
+        import json
+
+        return json.dumps(self.__dict__, sort_keys=True)
+
+    def label(self) -> str:
+        level = "previous day's high/low" if self.level == "pdh" else "Asian range"
+        target = "the range's middle" if self.target == "mid" else f"{self.rr:g}R"
+        return f"{level}, within {self.bars} bar(s), stop buffer {self.buffer_atr:g} ATR, target {target}"
+
+
+@dataclass
+class GapParams:
+    family: str = "gap_fade"
+    tf: str = "M15"
+    gap_atr: float = 2.0
+    stop_gaps: float = 1.0
+    exit_hour: int = 8
+    per_day: int = 1
+    rr: float = 0.0  # unused: the target is the last close before the closure
+    min_rr: float = 0.0
+    max_spread_stop_frac: float = 0.25
+
+    def key(self) -> str:
+        import json
+
+        return json.dumps(self.__dict__, sort_keys=True)
+
+    def label(self) -> str:
+        stop = f"stop {self.stop_gaps:g} gap(s)"
+        return f"gap of {self.gap_atr:g} ATR or more, {stop}, out by {self.exit_hour:02d}:00 UTC"
+
+
+def _shift(x: np.ndarray, k: int) -> np.ndarray:
+    return x if k == 0 else np.concatenate([np.full(k, np.nan), x[:-k]])
+
+
+def _run_before(flag: np.ndarray) -> np.ndarray:
+    """For every bar: how many bars in a row, ending on the bar before it, had `flag`."""
+    s = pd.Series(flag.astype(int))
+    run = s.groupby((s == 0).cumsum()).cumsum().to_numpy()
+    return np.concatenate([[0], run[:-1]])
+
+
+def sweep_levels(bars: pd.DataFrame, level: str) -> tuple[np.ndarray, np.ndarray]:
+    """The level above and below each bar, from bars that closed before it opened; NaN where there is none."""
+    day = bars.index.normalize()
+    if level == "pdh":
+        daily = bars.groupby(day).agg(high=("high", "max"), low=("low", "min"), n=("high", "size"))
+        per_day = pd.Timedelta(days=1) // (bars.index[1] - bars.index[0]) if len(bars) > 1 else 96
+        # each day reads the last day before it that had half a day of bars: Sunday evening's two hours are not a
+        # day, so Monday reads Friday. A day's own bars never decide its level (it is not over yet)
+        full = daily[["high", "low"]].where(daily["n"] >= per_day // 2)
+        prev = full.shift(1).ffill().reindex(day)
+        return prev["high"].to_numpy(float), prev["low"].to_numpy(float)
+    asia = minute_of_day(bars.index) < ASIAN_END  # bars that close by 07:00 UTC
+    part = bars[asia]
+    rng = part.groupby(part.index.normalize()).agg(high=("high", "max"), low=("low", "min")).reindex(day)
+    return np.where(asia, np.nan, rng["high"].to_numpy(float)), np.where(asia, np.nan, rng["low"].to_numpy(float))
+
+
+def sweep_setups(bars: pd.DataFrame, p: SweepParams) -> pd.DataFrame:
+    """For every bar: the side (+1, -1, 0), the stop level and the target (NaN = `rr` R), from bars up to it only."""
+    o, h, lo, c = (bars[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+    a = atr(h, lo, c, 14)
+    top, bottom = sweep_levels(bars, p.level)
+    ok = np.isfinite(a) & (a > 0) & np.isfinite(top) & np.isfinite(bottom)
+    with np.errstate(invalid="ignore"):
+        run_up = _run_before(c > top)  # closes above the level, in a row, before this bar
+        run_down = _run_before(c < bottom)
+        swept_up = ((run_up == 0) & (h > top)) | ((run_up >= 1) & (run_up <= p.bars - 1))
+        swept_down = ((run_down == 0) & (lo < bottom)) | ((run_down >= 1) & (run_down <= p.bars - 1))
+        sell = ok & (c < top) & (c < o) & swept_up
+        buy = ok & (c > bottom) & (c > o) & swept_down
+        both = sell & buy
+        sell, buy = sell & ~both, buy & ~both
+        ext_h, ext_l = h.copy(), lo.copy()
+        for k in range(1, p.bars):
+            ext_h = np.where(run_up >= k, np.fmax(ext_h, _shift(h, k)), ext_h)
+            ext_l = np.where(run_down >= k, np.fmin(ext_l, _shift(lo, k)), ext_l)
+        level = np.where(sell, ext_h + p.buffer_atr * a, np.where(buy, ext_l - p.buffer_atr * a, np.nan))
+        side = np.where(buy, 1, np.where(sell, -1, 0))
+        dist = (c - level) * side
+        sized = (dist >= p.min_stop_atr * a) & (dist <= p.max_stop_atr * a)
+    side = np.where((side != 0) & sized, side, 0)
+    target = (top + bottom) / 2.0 if p.target == "mid" else np.full(len(c), np.nan)
+    return pd.DataFrame({"atr": a, "side": side, "level": level, "target": target}, index=bars.index)
+
+
+def gap_setups(bars: pd.DataFrame, p: GapParams) -> pd.DataFrame:
+    """For every bar: the side, the stop level and the target of the gap fade, from bars up to it only."""
+    o, h, lo, c = (bars[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+    a = atr(h, lo, c, 14)
+    t = bars.index.as_unit("s").asi8
+    first = np.concatenate([[False], np.diff(t) >= GAP_CLOSURE_S])  # the first bar after a closure
+    group = np.cumsum(first)
+    ref = pd.Series(np.where(first, _shift(c, 1), np.nan)).ffill().to_numpy()  # the last close before the closure
+    pa = pd.Series(np.where(first, _shift(a, 1), np.nan)).ffill().to_numpy()
+    gap = pd.Series(np.where(first, o - _shift(c, 1), np.nan)).ffill().to_numpy()
+    first_day = pd.Series(np.where(first, bars.index.normalize().asi8, np.nan)).ffill().to_numpy()
+    low_since = pd.Series(lo).groupby(group).cummin().to_numpy()
+    high_since = pd.Series(h).groupby(group).cummax().to_numpy()
+    same_day = bars.index.normalize().asi8 == first_day
+    with np.errstate(invalid="ignore"):
+        big = (group > 0) & same_day & np.isfinite(pa) & (pa > 0) & (np.abs(gap) >= p.gap_atr * pa)
+        sell = big & (gap > 0) & (low_since > ref)  # gapped up and never came back: fade it down
+        buy = big & (gap < 0) & (high_since < ref)
+        side = np.where(buy, 1, np.where(sell, -1, 0))
+        level = np.where(side != 0, c - side * p.stop_gaps * np.abs(gap), np.nan)
+    target = np.where(side != 0, ref, np.nan)
+    return pd.DataFrame({"atr": a, "side": side, "level": level, "target": target}, index=bars.index)
+
+
+class LevelCandidate(Candidate):
+    """A candidate whose setup names its own stop level and, optionally, its target price."""
+
+    def setups(self, bars: pd.DataFrame) -> pd.DataFrame:
+        raise NotImplementedError
+
+    def prepare(self, bars: pd.DataFrame, config, symbol: str) -> pd.DataFrame:
+        return self.setups(bars)
+
+    def evaluate_at(self, ctx: dict, i: int, symbol: str, spec, tick, config) -> Decision:
+        p = self.p
+        s = int(ctx["side"][i])
+        if s == 0:
+            return Decision(None, "no setup")
+        side = Side.BUY if s > 0 else Side.SELL
+        entry = tick.ask if s > 0 else tick.bid
+        sl = float(ctx["level"][i])
+        risk = (entry - sl) * s
+        if not risk > 0:
+            return Decision(None, "price beyond the stop")
+        tp = float(ctx["target"][i])
+        if np.isfinite(tp):
+            if (tp - entry) * s <= 0 or (tp - entry) * s < p.min_rr * risk:
+                return Decision(None, "no room to the target")
+        else:
+            tp = entry + s * p.rr * risk
+        if p.max_spread_stop_frac > 0 and tick.ask - tick.bid > p.max_spread_stop_frac * risk:
+            return Decision(None, "spread too wide for the stop")
+        bar_open = ctx["index"][i].to_pydatetime()
+        close_t = bar_open + self.tf
+        expires = self.expiry(close_t)
+        if expires <= close_t:
+            return Decision(None, "after the time exit")
+        entry_r, sl_r, tp_r = spec.round_price(entry), spec.round_price(sl), spec.round_price(tp)
+        if (s > 0 and not (sl_r < entry_r < tp_r)) or (s < 0 and not (tp_r < entry_r < sl_r)):
+            return Decision(None, "price beyond levels")
+        if (s < 0 and sl_r <= tick.ask) or (s > 0 and sl_r >= tick.bid):
+            return Decision(None, "SL inside the spread")
+        sig = Signal(
+            strategy=self.name,
+            symbol=symbol,
+            side=side,
+            entry=entry_r,
+            sl=sl_r,
+            tp=tp_r,
+            reason=f"{self.name} {side.value}",
+            bar_time=bar_open,
+            expires_at=expires,
+            config_version=1,
+            timeframe=p.tf,
+        )
+        return Decision(sig, sig.reason)
+
+
+class SweepReclaim(LevelCandidate):
+    name = "sweep_reclaim"
+
+    def setups(self, bars: pd.DataFrame) -> pd.DataFrame:
+        return sweep_setups(bars, self.p)
+
+    def window(self, close_minute: np.ndarray) -> np.ndarray:
+        start, end, _ = SWEEP_WINDOWS[self.p.level]
+        return (close_minute >= start) & (close_minute <= end)
+
+    def expiry(self, close_t: datetime) -> datetime:
+        out = SWEEP_WINDOWS[self.p.level][2]
+        return close_t.replace(hour=out // 60, minute=out % 60, second=0, microsecond=0)
+
+
+class GapFade(LevelCandidate):
+    name = "gap_fade"
+
+    def setups(self, bars: pd.DataFrame) -> pd.DataFrame:
+        return gap_setups(bars, self.p)
+
+    def window(self, close_minute: np.ndarray) -> np.ndarray:
+        return (close_minute >= GAP_WINDOW[0]) & (close_minute <= GAP_WINDOW[1])
+
+    def expiry(self, close_t: datetime) -> datetime:
+        day = close_t.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+        return day + timedelta(hours=self.p.exit_hour)

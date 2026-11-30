@@ -16,6 +16,7 @@
 #include "tests\TestRisk.mqh"
 #include "tests\TestManage.mqh"
 #include "tests\TestLicence.mqh"
+#include "tests\TestPanel.mqh"
 #include "tests\TestParity.mqh"
 
 void OnStart()
@@ -27,6 +28,7 @@ void OnStart()
    NkTestRisk(kit);
    NkTestManage(kit);
    NkTestLicence(kit);
+   NkTestPanel(kit);
    NkTestParity(kit);
    int failed = kit.Finish();
    Alert("Neke Test_All: ", (failed == 0 ? "ALL PASS" : IntegerToString(failed) + " FAILED"), " (see the Experts log)");

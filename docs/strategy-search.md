@@ -490,3 +490,77 @@ trend, only in a busy market (ATR rank 70-100). The H1 trend and the ATR rank ar
 would be an engine change (MQL5, mirror, fixtures, parity) and a decision for the owner, taken knowing the
 measured result is break-even at best.
 
+## Seventh search: trades "predictable" enough for a fixed lot (2026-11-30, PRD 16 B44)
+
+Owner's request, 2026-11-30: find trades predictable enough for the EA to take at a fixed 0.02 lots. Three
+candidates, fixed in the PRD before any run. "Predictable" was measured as the gate of PRD 9.3, with the win rate
+beside it: a high win rate alone says little (see W below).
+
+**Answer: none passes.** The two new families lose. A grade over the engines' own signals meets the gate's
+walk-forward numbers, then makes nothing on the holdout year. By the owner's decision the best of the three, the
+grade, is built anyway: off by default and experimental, as E6 was.
+
+### The candidates (fixed before any run)
+
+| | Candidate | Rule | Settings |
+|---|---|---|---|
+| G | A grade over the signals of E1-E5 | The engines' entries, stops and targets as they are. A rule on closed bars marks some signals "A". 15 conditions (H1 trend agrees; H4 trend agrees; ATR rank at least 50, at least 70, at most 50; stop in the lowest or highest third in ATR; spread's share of the stop at most the median; the previous day moved the same way; another engine entered the same side in the 4 hours before; each weekday), alone or in twos | 106 rules, chosen again for each window |
+| S | Sweep and reclaim, M15 | Price trades through the previous UTC day's high or low, or the 00:00-07:00 UTC range, and closes back inside on that bar or within 3 bars. Enter against the sweep; stop 0.1 or 0.3 ATR beyond its extreme; target 1.5R, 2.5R or the middle of the range | 24 a symbol, 5 symbols |
+| W | Weekend-gap fade, M15 | After a closure of 36 hours or more, a gap of 1, 2 or 4 ATR that is still open on a bar closing 22:15-23:45 UTC. Enter toward the last close before the closure (the target); stop 1 or 2 gaps away; out by 08:00 or 20:00 UTC | 12 a symbol, 4 symbols |
+
+S and W ran through the lab as the earlier searches did: 168 backtests on 2023-01 to 2025-10
+(`python -m tools.research.lab select --family sweep_reclaim --family gap_fade`). G reads the Strategy Tester
+journals of the 14 engine-pairs of `docs/hours-check.md` at their current hours
+(`python -m tools.research.grade select`, `out/research/grade.md`). In each 3-month window it uses the rule with
+the highest t-statistic in the 12 months before, among rules with at least 40 trades there.
+
+### Walk-forward, out of sample (2024-01 to 2025-10)
+
+| | Trades | Win | Profit factor | Total R | t | R at 1.5x spread | Drawdown | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| S, all five symbols | 1237 | 29% | 0.74 | -222.7 | -4.71 | -275.6 | 69.6% | fails |
+| W, all four symbols | 65 | 62% | 0.74 | -5.8 | -0.93 | -6.5 | 4.4% | fails |
+| G, trades graded A (one rule for all pairs) | 394 | 48% | 1.47 | +85.7 | 3.35 | +77.4 | 5.1% | meets the walk-forward rows |
+| G, the trades it left out | 854 | 44% | 1.27 | +115.6 | 2.99 | +92.4 | 11.4% | |
+| G, one rule for each engine, graded A | 386 | 47% | 1.49 | +81.7 | 3.30 | +73.8 | 5.0% | meets the walk-forward rows |
+
+By symbol, S lost on every one (profit factor 0.65 to 0.80). W made 36 trades on gold, 12 each on EURUSD and
+GBPUSD and 5 on USDJPY.
+
+### Holdout (2025-10-16 to 2026-11-01), G only, run once
+
+The rule chosen on the 12 months before the holdout was "the H1 trend agrees". It marked 456 of the year's 647
+trades.
+
+| | Trades | Win | Profit factor | Total R | t | R at 1.5x spread |
+|---|---|---|---|---|---|---|
+| Graded A | 456 | 39% | 0.99 | -2.6 | -0.10 | -15.2 |
+| The rest | 191 | 37% | 0.90 | -6.7 | -0.40 | -10.2 |
+| All trades | 647 | 38% | 0.96 | -9.3 | -0.29 | -25.3 |
+
+The holdout was not run for S and W: they failed the walk-forward and are not built.
+
+### What it shows
+
+- **The grade's walk-forward result is the engines' result, not the grade's.** In that window the trades it left
+  out also met four of the five rows (profit factor 1.27 against the bar of 1.3). The graded trades made 0.082R a
+  trade more than the rest, with a t of 1.04: within luck. The engines' settings were themselves chosen with this
+  period's data, so the window flatters every trade in it.
+- **The rule is not stable.** Seven windows chose seven different rules: a Tuesday three times, the H4 trend
+  three times, a Wednesday, the H1 trend. A real effect would be chosen again and again.
+- **On the holdout year the graded trades made nothing** (-2.6R in 456 trades), and less than nothing with the
+  spread 1.5 times wider. That year is not clean for these engines (the six combinations of
+  `docs/selected-check.md` were picked with it), which flatters it if anything.
+- **One condition is worth a note.** Over the whole choosing period, trades whose spread was a small share of
+  their stop made +107.3R (t 3.07), and the other half +21.0R, below zero at the wider spread. That is in sample
+  and partly says which symbols are cheap. It is the condition to watch in the demo forward test.
+- **A high win rate is not an edge.** The gap fade won 62% of its trades and lost money: its wins are smaller
+  than its losses. S won 29%.
+- **The sweep's breakout lost in the first search, and so does its reversal.** Costs take both sides.
+
+### What is built, and what it is not
+
+The grade (G) and the lot rule of B44 go into the EA in the next build step: off by default, experimental, in no
+shipped preset switched on. It did not pass the gate. A signal graded A would be sized at 0.02 lots only when
+that is more than its normal size and its stop-out costs at most 20% of equity. The evidence that would count is
+the 8-week demo forward test of PRD 9.3, on the owner's demo account.

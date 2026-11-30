@@ -25,6 +25,28 @@ server_name() {
   iconv -f UTF-16LE -t UTF-8 "$MT5_DIR/config/common.ini" 2>/dev/null | tr -d '\r' | grep -m1 '^Server=' | cut -d= -f2
 }
 
+# The lab runs on a demo account only (PRD 16 B43). Its own config/common.ini names the server it logs in to;
+# `setup` never replaces that file, but the saved accounts it copies follow your own MetaTrader 5, which may be on a
+# real account. So before anything is run: the lab's server must be a demo one (its name says Trial or Demo, or
+# it is listed in LAB_DEMO_SERVERS, separated by spaces). To fix a refusal: `open`, log in to the demo account, exit.
+lab_server() {
+  iconv -f UTF-16LE -t UTF-8 "$LAB/config/common.ini" 2>/dev/null | tr -d '\r' | grep -m1 '^Server=' | cut -d= -f2
+}
+
+require_demo() {
+  local server s
+  server="$(lab_server)"
+  case "$server" in
+    *Trial*|*trial*|*Demo*|*demo*) return 0 ;;
+  esac
+  for s in ${LAB_DEMO_SERVERS:-}; do
+    [ -n "$server" ] && [ "$server" = "$s" ] && return 0
+  done
+  echo "the lab terminal is set to the server '${server:-none}', which is not a demo server: nothing was run" >&2
+  echo "log it in to the demo account once (scripts/lab_terminal.sh open), or name the server in LAB_DEMO_SERVERS" >&2
+  exit 1
+}
+
 lab_running() {
   pgrep -f "build.lab.terminal64.exe" >/dev/null 2>&1
 }
@@ -86,7 +108,8 @@ setup() {
   done
   # our files
   cp "$ROOT"/build/ex5/NeketraderEA*.ex5 "$LAB/MQL5/Experts/Neke/"
-  for f in "$ROOT"/build/ex5/Test_*.ex5 "$ROOT/build/ex5/ExportBars.ex5" "$ROOT/build/ex5/DecisionDump.ex5"; do
+  for f in "$ROOT"/build/ex5/Test_*.ex5 "$ROOT/build/ex5/ExportBars.ex5" "$ROOT/build/ex5/DecisionDump.ex5" \
+    "$ROOT/build/ex5/PanelPreview.ex5"; do
     [ -f "$f" ] && cp "$f" "$LAB/MQL5/Scripts/Neke/"
   done
   cp "$ROOT"/mql5/Presets/Neke/*.set "$LAB/MQL5/Presets/Neke/"
@@ -97,12 +120,14 @@ setup() {
     rm -rf "$LAB/MQL5/Files/NekeTest"
     cp -R "$ROOT/mql5/Files/NekeTest" "$LAB/MQL5/Files/NekeTest"
   fi
-  echo "lab terminal ready in $LAB (account of server $server; algorithmic trading off)"
+  # what the lab logs in to is its own config's server, not the one of your MetaTrader 5 that the files came from
+  echo "lab terminal ready in $LAB (logs in to $(lab_server); algorithmic trading off)"
 }
 
 run_script() {
   local name="$1" params="${2:-}" ini="$LAB/start-script.ini"
   [ -n "${LAB_NO_SETUP:-}" ] || setup >/dev/null
+  require_demo
   {
     printf '[Experts]\r\nAllowLiveTrading=0\r\nAllowDllImport=0\r\nEnabled=1\r\nAccount=0\r\nProfile=0\r\n'
     printf '[StartUp]\r\nScript=Neke\\%s\r\nSymbol=XAUUSDm\r\nPeriod=M15\r\nShutdownTerminal=1\r\n' "$name"
@@ -116,6 +141,7 @@ run_script() {
 run_tester() {
   local ini="$1"
   [ -n "${LAB_NO_SETUP:-}" ] || setup >/dev/null
+  require_demo
   cp "$ini" "$LAB/start-tester.ini"
   start_lab "$WLAB\\start-tester.ini"
   wait_lab "${LAB_TIMEOUT:-3600}"

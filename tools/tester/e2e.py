@@ -351,6 +351,34 @@ def run(s: Scenario) -> Path:
     )
 
 
+def lab_log_sizes() -> dict[Path, int]:
+    """How long each of the lab terminal's own logs is now (they are appended to, one file a day)."""
+    return {f: f.stat().st_size for f in (LAB / "logs").glob("2*.log")}
+
+
+def account_lines(before: dict[Path, int]) -> list[str]:
+    """What the lab terminal wrote about its account since `before` (lab_log_sizes())."""
+    out = []
+    for f in sorted((LAB / "logs").glob("2*.log")):
+        with f.open("rb") as fh:
+            start = before.get(f, 0)
+            fh.seek(start - start % 2)  # UTF-16: never start inside a character
+            text = fh.read().decode("utf-16-le", "replace")
+        out += [line for line in text.splitlines() if " account" in line]
+    return out
+
+
+def require_demo_account(lines: list[str]) -> None:
+    """The lab runs on a demo account only (PRD 16 B43). A run whose terminal did not say "demo account" is not
+    used: the owner's own MetaTrader, whose saved accounts the lab copies, may be on a real one."""
+    if any("real account" in line for line in lines):
+        raise RuntimeError("the lab terminal logged in to a REAL account: the run is discarded. Log the lab in to "
+                           "the demo account (scripts/lab_terminal.sh open) before any other run")
+    if not any("demo account" in line for line in lines):
+        raise RuntimeError("the lab terminal did not say it is on a demo account: the run is discarded "
+                           "(build/lab/logs; scripts/lab_terminal.sh open shows which account it uses)")
+
+
 def run_tester(
     name: str,
     symbol: str,
@@ -383,12 +411,15 @@ def run_tester(
     for log in agent_logs.glob("Agent-*/logs/*.log"):
         log.unlink()
     started = time.time()
-    subprocess.run(
+    logs_before = lab_log_sizes()
+    done = subprocess.run(
         [str(ROOT / "scripts" / "lab_terminal.sh"), "tester", str(out / "tester.ini")],
         env={**__import__("os").environ, "LAB_NO_SETUP": "1", "LAB_TIMEOUT": "5400"},
         check=False,
         stdout=subprocess.DEVNULL,
     )
+    if done.returncode == 0:  # a refused start (not a demo server) has said so itself and left no journal
+        require_demo_account(account_lines(logs_before))
     (out / "seconds.txt").write_text(f"{time.time() - started:.0f}\n")
     if journal.exists():
         for f in journal.glob("*.csv"):

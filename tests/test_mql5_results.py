@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 RESULTS = Path(__file__).resolve().parents[1] / "out" / "mt5" / "tests" / "results.csv"
-SUITES = {"clock", "indicators", "risk", "manage", "licence", "parity"}
+SUITES = {"clock", "indicators", "risk", "manage", "licence", "panel", "parity"}
 
 
 @pytest.fixture(scope="module")
@@ -39,3 +39,4 @@ def test_the_run_checked_what_it_should(rows):
     counts = {r["suite"]: int(r["detail"].split(" passed")[0]) for r in rows if r["case"] == "summary"}
     assert counts["clock"] > 5000 and counts["indicators"] > 10000 and counts["risk"] > 300
     assert counts["manage"] >= 400 and counts["licence"] >= 15 and counts["parity"] >= 9 + 4 * 15
+    assert counts["panel"] >= 40
