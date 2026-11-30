@@ -260,4 +260,80 @@ bool NkPaperBar(NkTrade &t, const NkManagement &m, const datetime bar_open, cons
    return(false);
   }
 
+//+------------------------------------------------------------------+
+//| Group exits (EA-FR-56, PRD 16 B39): several positions of the EA  |
+//| on one symbol and one side, looked at together. No reference:    |
+//| the old bot held one position a symbol. Mirror:                  |
+//| tools/mirror/manage.py.                                          |
+//+------------------------------------------------------------------+
+//--- one position of a group
+struct NkGroupLeg
+  {
+   double            open_price;
+   double            volume;      // lots it still holds
+   double            risk_money;  // what it risked at its first stop
+   double            net;         // floating profit + swap now, money
+   double            swap;        // the swap part of `net`
+  };
+
+//--- the group's result in R: what its positions have made together, over what they risked at their first
+//    stops together. 0 when that risk is unknown
+double NkGroupR(const NkGroupLeg &legs[], const int n)
+  {
+   double net = 0.0, risk = 0.0;
+   for(int i = 0; i < n; i++)
+     {
+      net += legs[i].net;
+      risk += legs[i].risk_money;
+     }
+   return(risk > 0 ? net / risk : 0.0);
+  }
+
+//--- what the total take-profit and stop-loss ask for at this result: "group_tp", "group_sl" or "" (0 = off)
+string NkGroupExit(const double group_r, const double take_profit_r, const double stop_loss_r)
+  {
+   if(take_profit_r > 0 && group_r >= take_profit_r)
+      return("group_tp");
+   if(stop_loss_r > 0 && group_r <= -stop_loss_r)
+      return("group_sl");
+   return("");
+  }
+
+//--- the gain the lock holds at this result, in R; NK_NA while the group has not reached lock_at_r (or the
+//    lock is off). At lock_at_r the lock is lock_r, and it follows the result up at that same distance
+double NkGroupLockR(const double group_r, const double lock_at_r, const double lock_r)
+  {
+   if(!(lock_at_r > 0) || group_r < lock_at_r)
+      return(NK_NA);
+   return(group_r - (lock_at_r - lock_r));
+  }
+
+//--- the one price at which the group, closed there together, makes target_r: the stop the lock asks for.
+//    `tick_value` / `tick_size` is the money one lot makes per unit of price. NK_NA when it cannot be told
+double NkGroupLockPrice(const int side, const NkGroupLeg &legs[], const int n, const double target_r,
+                        const double tick_size, const double tick_value)
+  {
+   double risk = 0.0, volume = 0.0, volume_open = 0.0, swap = 0.0;
+   for(int i = 0; i < n; i++)
+     {
+      risk += legs[i].risk_money;
+      volume += legs[i].volume;
+      volume_open += legs[i].volume * legs[i].open_price;
+      swap += legs[i].swap;
+     }
+   if(!(risk > 0) || !(volume > 0) || !(tick_size > 0) || !(tick_value > 0))
+      return(NK_NA);
+   double per_price = tick_value / tick_size;
+   //--- target_r x risk = side x per_price x (price x volume - volume_open) + swap
+   return(((target_r * risk - swap) / (side * per_price) + volume_open) / volume);
+  }
+
+//--- is `price` a better stop than `current_sl` for this side (a higher one for a buy, a lower one for a sell)
+bool NkStopImproves(const int side, const double current_sl, const double price)
+  {
+   if(!(current_sl > 0))
+      return(true);
+   return((price - current_sl) * side > NK_PRICE_EPS);
+  }
+
 #endif // NEKE_MANAGE_MQH

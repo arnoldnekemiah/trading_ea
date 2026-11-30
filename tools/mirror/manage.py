@@ -247,3 +247,65 @@ def simulate_pin(path: list[float], config: dict, side: int, digits: int = 5) ->
             return [float(when), final, label, round(t.mfe_r, 6), round(t.mae_r, 6)]
     final = nk_round(blended_exit(t.partial_done, t.partial_price, m.partial_fraction, 1.1000), digits)
     return [7200.0, final, "time", round(t.mfe_r, 6), round(t.mae_r, 6)]
+
+
+# ----------------------------------------------------------------------------- group exits (EA-FR-56, B39)
+#
+# Several positions of the EA on one symbol and one side, looked at together. No reference: the old bot held one
+# position a symbol.
+
+
+@dataclass
+class GroupLeg:
+    open_price: float
+    volume: float  # lots it still holds
+    risk_money: float  # what it risked at its first stop
+    net: float  # floating profit + swap now, money
+    swap: float = 0.0  # the swap part of `net`
+
+
+def group_r(legs: list[GroupLeg]) -> float:
+    net = 0.0
+    risk = 0.0
+    for leg in legs:
+        net += leg.net
+        risk += leg.risk_money
+    return net / risk if risk > 0 else 0.0
+
+
+def group_exit(result_r: float, take_profit_r: float, stop_loss_r: float) -> str:
+    if take_profit_r > 0 and result_r >= take_profit_r:
+        return "group_tp"
+    if stop_loss_r > 0 and result_r <= -stop_loss_r:
+        return "group_sl"
+    return ""
+
+
+def group_lock_r(result_r: float, lock_at_r: float, lock_r: float) -> float:
+    if not lock_at_r > 0 or result_r < lock_at_r:
+        return NA
+    return result_r - (lock_at_r - lock_r)
+
+
+def group_lock_price(side: int, legs: list[GroupLeg], target_r: float, tick_size: float, tick_value: float) -> float:
+    risk = 0.0
+    volume = 0.0
+    volume_open = 0.0
+    swap = 0.0
+    for leg in legs:
+        risk += leg.risk_money
+        volume += leg.volume
+        volume_open += leg.volume * leg.open_price
+        swap += leg.swap
+    if not risk > 0 or not volume > 0 or not tick_size > 0 or not tick_value > 0:
+        return NA
+    per_price = tick_value / tick_size
+    # target_r x risk = side x per_price x (price x volume - volume_open) + swap
+    return ((target_r * risk - swap) / (side * per_price) + volume_open) / volume
+
+
+def stop_improves(side: int, current_sl: float, price: float) -> bool:
+    if not current_sl > 0:
+        return True
+    return (price - current_sl) * side > PRICE_EPS
+

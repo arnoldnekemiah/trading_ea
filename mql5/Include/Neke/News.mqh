@@ -76,8 +76,6 @@ public:
       ArrayResize(m_title, 0);
      }
 
-   int               Count(void) const { return(m_count); }
-   bool              Available(void) const { return(m_available); }
    string            Source(void) const { return(m_source); }
    string            Warning(void) const { return(m_warning); }
 
@@ -239,17 +237,6 @@ public:
                                 TimeToString(m_time[i], TIME_DATE | TIME_MINUTES)));
         }
       return("");
-     }
-
-   //--- the next event for the pair at or after `now`; 0 when none is known
-   datetime          NextEvent(const string base, const datetime now_utc) const
-     {
-      string first, second;
-      NkCurrencies(base, first, second);
-      for(int i = 0; i < m_count; i++)
-         if(m_time[i] >= now_utc && (m_currency[i] == first || m_currency[i] == second))
-            return(m_time[i]);
-      return(0);
      }
   };
 

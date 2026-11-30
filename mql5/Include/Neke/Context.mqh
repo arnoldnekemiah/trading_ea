@@ -14,6 +14,7 @@
 #include "Symbols.mqh"
 #include "News.mqh"
 #include "Risk.mqh"
+#include "Manage.mqh"
 #include "Journal.mqh"
 #include "Notify.mqh"
 #include "Engines\Engine.mqh"
@@ -80,6 +81,9 @@ public:
    //--- licence (EA-FR-51..54)
    bool              licensed;           // new real orders are allowed
    string            licence_note;
+   string            licence_detail;     // B38, for the report's diagnostics: the key in part, last and next check
+   string            group_note;         // EA-FR-56: the open groups in one line, for the panel ("" = none)
+   string            mode_history;       // B38: the last mode changes of this run, one per line, newest last
    //--- the EA's own result, refreshed each loop
    NkBotResult       result;
    double            week_pct;
@@ -112,6 +116,9 @@ public:
       dirty = false;
       licensed = false;
       licence_note = "";
+      licence_detail = "";
+      mode_history = "";
+      group_note = "";
       result.pnl_today = 0.0;
       result.drawdown = 0.0;
       result.day_pct = 0.0;
@@ -155,6 +162,9 @@ public:
       dirty = false;
       licensed = false;
       licence_note = "";
+      licence_detail = "";
+      mode_history = "";
+      group_note = "";
       warnings = "";
       news.Clear();
      }
@@ -231,17 +241,6 @@ public:
       return(engines[engine].label);
      }
 
-   //--- the spec of a base symbol, from any pair that trades it
-   bool              SpecOf(const string base, NkSpec &spec) const
-     {
-      for(int i = 0; i < pair_count; i++)
-         if(pairs[i].base == base)
-           {
-            spec = pairs[i].spec;
-            return(true);
-           }
-      return(false);
-     }
 
    //--- the spec to manage or close a trade with: the configured one when it is for the trade's own broker
    //    symbol, else read from the terminal (the engine was switched off, or the symbol mapping changed, while
@@ -311,14 +310,6 @@ public:
      {
       for(int i = 0; i < trade_count; i++)
          if(trades[i].paper == paper && trades[i].ticket == ticket)
-            return(i);
-      return(-1);
-     }
-
-   int               FindTradeBySignal(const string signal_id) const
-     {
-      for(int i = 0; i < trade_count; i++)
-         if(trades[i].signal_id == signal_id)
             return(i);
       return(-1);
      }
@@ -482,6 +473,38 @@ public:
       used_by += (StringLen(used_by) > 0 ? ", " : "") + name;
      }
 
+   //--- EA-FR-56, B40: one open trade as a leg of its group. A live trade: the position's own profit and swap.
+   //    A paper trade: from the quote, no swap. false when it cannot be read now
+   bool              GroupLeg(const NkTrade &t, NkGroupLeg &leg) const
+     {
+      NkSpec spec;
+      if(!SpecFor(t, spec) || !(spec.tick_size > 0))
+         return(false);
+      double open_price = t.entry, volume = t.volume;
+      leg.swap = 0.0;
+      if(!t.paper)
+        {
+         if(!PositionSelectByTicket(t.ticket))
+            return(false);
+         open_price = PositionGetDouble(POSITION_PRICE_OPEN);
+         volume = PositionGetDouble(POSITION_VOLUME);
+         leg.swap = PositionGetDouble(POSITION_SWAP);
+         leg.net = PositionGetDouble(POSITION_PROFIT) + leg.swap;
+        }
+      else
+        {
+         NkTick tick;
+         if(!NkGetTick(spec.name, clock, tick))
+            return(false);
+         double price = (t.side == NK_BUY) ? tick.bid : tick.ask;      // the closing side
+         leg.net = (price - open_price) * t.side / spec.tick_size * spec.tick_value * volume;
+        }
+      leg.open_price = open_price;
+      leg.volume = volume;
+      leg.risk_money = MathAbs(open_price - t.initial_sl) / spec.tick_size * spec.tick_value * volume;
+      return(true);
+     }
+
    //--- what the risk check sees for this signal. In Watch the open trades and today's count are the paper
    //    ones; the loss limits always read the real trades (EA-FR-36: paper trades never count toward them).
    void              AccountStateFor(const NkSignal &signal, const bool paper, const datetime now_utc,
@@ -502,6 +525,14 @@ public:
          s.open_total++;
          if(trades[i].base == signal.base)
             s.open_on_symbol++;
+         //--- B40: the open trades on the signal's symbol and side, and what they make together now
+         if(trades[i].base == signal.base && trades[i].side == signal.side)
+           {
+            s.group_open++;
+            NkGroupLeg leg;
+            if(GroupLeg(trades[i], leg))
+               s.group_net += leg.net;
+           }
          int k = ArraySize(s.open_bases);
          ArrayResize(s.open_bases, k + 1);
          ArrayResize(s.open_sides, k + 1);

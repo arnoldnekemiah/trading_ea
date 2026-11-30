@@ -165,6 +165,57 @@ void NkTestManage(CNkTestKit &t)
    t.Check(NkResolveTickExit(NK_BUY, 1.0990, 1.1010, 1.0989, 1.0991, reason, px) && reason == "sl", "a quote at the stop");
    t.Near(NkBlendedExit(true, 1.1010, 0.5, 1.0990), 1.1000, 1e-12, "a partial exit blends into one price");
    t.Near(NkRMultiple(NK_SELL, 1.1000, 1.0980, 1.1010), 2.0, 1e-9, "R of a sell");
+   //--- group exits (EA-FR-56, B39): the cases of tests/test_groups.py, same numbers. Gold: 100 USD for 1.000 of
+   //    price on one lot. Two buys of 0.05 from 2000 (risk 25) and 2004 (risk 20, swap -1), price now 2006
+   NkGroupLeg legs[2];
+   legs[0].open_price = 2000.0;
+   legs[0].volume = 0.05;
+   legs[0].risk_money = 25.0;
+   legs[0].net = 30.0;
+   legs[0].swap = 0.0;
+   legs[1].open_price = 2004.0;
+   legs[1].volume = 0.05;
+   legs[1].risk_money = 20.0;
+   legs[1].net = 9.0;
+   legs[1].swap = -1.0;
+   double group_r = NkGroupR(legs, 2);
+   t.Near(group_r, 39.0 / 45.0, 1e-12, "a group's result is what it made over what it risked");
+   NkGroupLeg none[];
+   t.Near(NkGroupR(none, 0), 0.0, 1e-12, "no positions, no result");
+   t.EqualS(NkGroupExit(2.0, 2.0, 0.6), "group_tp", "the total take-profit at its level");
+   t.EqualS(NkGroupExit(1.99, 2.0, 0.6), "", "not before it");
+   t.EqualS(NkGroupExit(-0.6, 2.0, 0.6), "group_sl", "the total stop-loss at its level");
+   t.EqualS(NkGroupExit(-0.59, 2.0, 0.6), "", "not before it");
+   t.EqualS(NkGroupExit(5.0, 0.0, 0.6) + NkGroupExit(-0.9, 2.0, 0.0), "", "0 switches each of them off");
+   t.Check(NkIsNA(NkGroupLockR(0.99, 1.0, 0.25)) && NkIsNA(NkGroupLockR(3.0, 0.0, 0.25)), "no lock below its level, or when off");
+   t.Near(NkGroupLockR(1.0, 1.0, 0.25), 0.25, 1e-12, "the lock starts at GroupLockR");
+   t.Near(NkGroupLockR(1.6, 1.0, 0.25), 0.85, 1e-12, "and follows the result up at the same distance");
+   double lock = NkGroupLockR(group_r, 0.5, 0.1);
+   double lock_price = NkGroupLockPrice(NK_BUY, legs, 2, lock, 0.001, 0.1);
+   t.Near(lock_price, 2004.2, 1e-9, "the lock price: stopped out there together the group keeps the locked gain");
+   t.Near(((lock_price - 2000.0) * 100.0 * 0.05 + (lock_price - 2004.0) * 100.0 * 0.05 - 1.0) / 45.0, lock, 1e-9,
+          "closed at the lock price the group makes the locked R, swap included");
+   NkGroupLeg sells[2];
+   sells[0].open_price = 2006.0;
+   sells[0].volume = 0.02;
+   sells[0].risk_money = 10.0;
+   sells[0].net = 12.0;
+   sells[0].swap = 0.0;
+   sells[1].open_price = 2002.0;
+   sells[1].volume = 0.03;
+   sells[1].risk_money = 9.0;
+   sells[1].net = 6.0;
+   sells[1].swap = 0.0;
+   double sell_lock = NkGroupLockR(NkGroupR(sells, 2), 0.5, 0.25);
+   double sell_stop = NkGroupLockPrice(NK_SELL, sells, 2, sell_lock, 0.001, 0.1);
+   t.Check(sell_stop > 2000.0, "a sell group's lock is above the price");
+   t.Near(((2006.0 - sell_stop) * 100.0 * 0.02 + (2002.0 - sell_stop) * 100.0 * 0.03) / 19.0, sell_lock, 1e-9,
+          "a sell group stopped out at its lock price keeps the locked gain");
+   t.Check(NkIsNA(NkGroupLockPrice(NK_BUY, none, 0, 0.5, 0.001, 0.1)) && NkIsNA(NkGroupLockPrice(NK_BUY, legs, 2, 0.5, 0.0, 0.1)),
+           "no lock price without positions or without the symbol's tick size");
+   t.Check(NkStopImproves(NK_BUY, 1995.0, 2004.2) && !NkStopImproves(NK_BUY, 2005.0, 2004.2), "a buy's stop only moves up");
+   t.Check(NkStopImproves(NK_SELL, 2010.0, 2003.0) && !NkStopImproves(NK_SELL, 2001.0, 2003.0), "a sell's stop only moves down");
+   t.Check(!NkStopImproves(NK_BUY, 2004.2, 2004.2) && NkStopImproves(NK_BUY, 0.0, 2004.2), "the same price is no move; no stop yet is");
    t.End();
   }
 

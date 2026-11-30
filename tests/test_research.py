@@ -217,6 +217,62 @@ def test_the_overlap_scalper_reads_the_london_clock_and_is_priced_three_ways():
     assert (chosen.rule, chosen.rr, chosen.hold_min) == ("pullback", 1.0, 60)
 
 
+def test_the_sixth_search_starts_from_the_rule_as_shipped_and_uses_the_eas_own_filters():
+    """PRD 16 B41. The grid is the one written into docs/strategy-search.md before the runs; its first setting is
+    E6 as shipped, so the comparison is like for like; and the two filters it adds are the definitions the EA
+    already has (Indicators.mqh through the mirror), so a setting that won could be ported rule for rule."""
+    import json
+
+    from tools.mirror import indicators as ind
+    from tools.research import lab
+    from tools.research import strategies as st
+
+    grid = lab.GRIDS["scalp_six"]
+    assert len(grid) == 3 * 2 * 3 * 6 * 2 == 216 and len({p.key() for p in grid}) == 216
+    assert len({p.label() for p in grid}) == 216 and "scalp_six" in lab.PRICED
+    assert lab.symbols_of("scalp_six") == ["XAUUSD", "BTCUSD"] and "scalp_six" not in lab.OWNER_SETTING
+    first, shipped = json.loads(grid[0].key()), json.loads(lab.GRIDS["overlap_scalp"][1].key())
+    first.pop("family"), shipped.pop("family")
+    assert first == shipped
+    assert all(p.rule == "pullback" and p.per_day == 4 and p.hours == "overlap" for p in grid)
+    windows = {(p.session_start, p.entry_end, p.exit_time) for p in grid}
+    assert windows == {(780, 945, 960), (780, 1185, 1200), (480, 945, 960)}
+    bands = {(p.vol_band, p.vol_min_pct, p.vol_max_pct) for p in grid}
+    assert bands == {(False, 0.0, 100.0), (True, 50.0, 100.0), (True, 70.0, 100.0)}
+    assert {(p.rr, p.hold_min) for p in grid} == {(1.0, 60), (1.5, 60), (1.5, 120), (2.0, 120)}
+    assert {(p.sl_buffer_atr, p.min_stop_atr) for p in grid} == {(0.2, 0.5), (0.5, 1.0)}
+    managed = {p.key() for p in grid if p.management is not None}
+    assert len(managed) == 2 * 36 and all(p.rr == 2.0 for p in grid if p.management is not None)
+    # the settings of the earlier searches keep their keys (their stored results are read by key)
+    assert "htf" not in grid[0].key() and "vol_band" not in lab.GRIDS["scalp_always"][0].key()
+
+    # the filters on made-up bars: a rising then falling market, 5-minute bars over 40 days
+    n = 40 * 288
+    index = pd.date_range("2025-01-06", periods=n, freq="5min", tz="UTC")
+    rng = np.random.default_rng(7)
+    close = 2000 + np.cumsum(np.where(np.arange(n) < n // 2, 0.05, -0.05) + rng.normal(0, 0.4, n))
+    spread = np.abs(rng.normal(0.5, 0.2, n)) + 0.1
+    ohlc = {"open": close - 0.1, "high": close + spread, "low": close - spread, "close": close}
+    bars = pd.DataFrame(ohlc, index=index)
+    p = st.ScalpParams("scalp_six", htf=1, vol_band=True, vol_min_pct=70.0, vol_lookback=400)
+    plain = st.scalp_setups(bars, st.ScalpParams("scalp_six"))
+    both = st.scalp_setups(bars, p)
+    # the rank is the mirror's atr_percentile, the trend the mirror's htf_trend
+    want_rank = np.asarray(ind.atr_percentile(both["atr"].tolist(), 400), float)
+    assert np.allclose(both["pct"].to_numpy(), want_rank, equal_nan=True)
+    x = ind.BarCtx(300, (index.as_unit("s").asi8).tolist(), [], [], [], close.tolist(), [])
+    assert both["htf"].tolist() == ind.htf_trend(x, ind.HTF_H1)
+    # a filter only removes setups, and what is left agrees with both
+    kept = both["side"].to_numpy() != 0
+    assert kept.sum() > 0 and (plain["side"].to_numpy() != 0).sum() > kept.sum()
+    assert (both["side"].to_numpy()[kept] == plain["side"].to_numpy()[kept]).all()
+    assert (both["side"].to_numpy()[kept] == both["htf"].to_numpy()[kept]).all()
+    assert (both["pct"].to_numpy()[kept] >= 70.0).all()
+    # no lookahead: the same values when later bars are cut off
+    cut = st.scalp_setups(bars.iloc[: n // 2], p)
+    assert cut["side"].tolist() == both["side"].iloc[: n // 2].tolist()
+
+
 # ----------------------------------------------------------------------------- the owner's dual-mode spec
 
 

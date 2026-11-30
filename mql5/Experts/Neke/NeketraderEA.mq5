@@ -32,7 +32,6 @@
 #include <Neke\State.mqh>
 #include <Neke\Licence.mqh>
 #include <Neke\Panel.mqh>
-#include <Neke\Dump.mqh>
 
 //--- General -----------------------------------------------------------------
 input group "General"
@@ -55,13 +54,13 @@ input double              InpRiskPerTradePct          = 0.5;         // RiskPerT
 input double              InpMaxDailyLossPct          = 2.0;         // MaxDailyLossPct: the EA's own loss today that switches it Off
 input double              InpMaxDrawdownPct           = 10.0;        // MaxDrawdownPct: the EA's own drawdown that switches it Off
 input double              InpMaxWeeklyLossPct         = 0.0;         // MaxWeeklyLossPct: the same for the week (0 = off)
-input int                 InpMaxOpenTradesTotal       = 4;           // MaxOpenTradesTotal
-input int                 InpMaxOpenTradesPerSymbol   = 1;           // MaxOpenTradesPerSymbol
-input int                 InpMaxTradesPerSymbolPerDay = 1;           // MaxTradesPerSymbolPerDay
+input int                 InpMaxOpenTradesTotal       = 6;           // MaxOpenTradesTotal
+input int                 InpMaxOpenTradesPerSymbol   = 6;           // MaxOpenTradesPerSymbol: no adding while the open ones on that symbol and side lose together
+input int                 InpMaxTradesPerSymbolPerDay = 6;           // MaxTradesPerSymbolPerDay
 input ENUM_NK_COUNT_SCOPE InpTradesPerDayScope        = NK_SCOPE_PAIR; // TradesPerDayScope: who shares the daily count
 input double              InpMaxEntryDriftR           = 0.3;         // MaxEntryDriftR: refuse when price moved more than this part of the stop
 input double              InpMinLotMaxRiskPct         = 0.0;         // MinLotMaxRiskPct: small accounts, trade the minimum lot up to this risk % (0 = off)
-input double              InpMaxOpenRiskPct           = 0.0;         // MaxOpenRiskPct: cap on the open trades' total risk (0 = off)
+input double              InpMaxOpenRiskPct           = 2.0;         // MaxOpenRiskPct: cap on the open trades' total risk (0 = off)
 input int                 InpMaxSameCurrencyDirection = 0;           // MaxSameCurrencyDirection: trades holding one currency the same way (0 = off)
 input int                 InpSpreadBreachSeconds      = 120;         // SpreadBreachSeconds: spread above its cap this long pauses the symbol
 input bool                InpWeekendRule              = true;        // WeekendRule: no forex entries from Friday 20:00 to Sunday 22:00 UTC (crypto trades every day)
@@ -71,6 +70,14 @@ input string              InpDrawdownPeakSince        = "";          // Drawdown
 input string              InpAdaptiveDrawdownSteps    = "";          // AdaptiveDrawdownSteps: e.g. 5:0.5,10:0.25 (empty = off)
 input double              InpHighVolAtrRatio          = 0.0;         // HighVolAtrRatio: ATR over its median from which risk is cut (0 = off)
 input double              InpHighVolMultiplier        = 1.0;         // HighVolMultiplier: the risk multiplier in high volatility
+
+//--- Group exits (EA-FR-56, PRD 16 B39) ----------------------------------------
+input group "Group exits: the EA's open trades on one symbol and side, together (2 or more)"
+input bool                InpGroupExits               = true;        // GroupExits: total take-profit, total stop-loss and the lock below
+input double              InpGroupTakeProfitR         = 3.0;         // GroupTakeProfitR: close them all when together they made this many R (0 = off)
+input double              InpGroupStopLossR           = 0.0;         // GroupStopLossR: close them all when together they lost this many R (0 = off; in the tests it cost results)
+input double              InpGroupLockAtR             = 1.5;         // GroupLockAtR: from this result on, move the stops so that the group keeps GroupLockR (0 = off)
+input double              InpGroupLockR               = 0.5;         // GroupLockR: what the lock keeps; it follows the result up at the same distance
 
 //--- News --------------------------------------------------------------------
 input group "News"
@@ -83,16 +90,13 @@ input group "Licence (real accounts; demo accounts need no key)"
 input string              InpLicenceKey         = "";                // LicenceKey: the key you received
 input string              InpLicenceServerUrl   = "";                // LicenceServerUrl: leave empty (only change it if support asks you to)
 
-//--- Strategy Tester and development ----------------------------------------
-input group "Strategy Tester and development"
+//--- Strategy Tester only -----------------------------------------------------
+input group "Strategy Tester only (no effect on a chart)"
 input double              InpTesterServerUtcOffsetHours = 0.0;       // TesterServerUtcOffsetHours: server time minus UTC (tester only)
 input ENUM_NK_DST         InpTesterServerDst    = NK_DST_NONE;       // TesterServerDst: the server's daylight-saving rule (tester only)
 input ENUM_NK_MODE        InpTesterMode         = NK_MODE_AUTO;      // TesterMode: the mode a tester run uses
 input bool                InpTesterJournal      = true;              // TesterJournal: write the CSV journals in the tester
 input int                 InpDevRestartMinutes  = 0;                 // DevRestartMinutes: simulate a restart this often in the tester (0 = off)
-input bool                InpDecisionDump       = false;             // DecisionDump: write every bar's decision and stop (parity check)
-input string              InpDumpFrom           = "";                // DumpFrom: first day, UTC, YYYY.MM.DD (empty = all bars)
-input string              InpDumpTo             = "";                // DumpTo: day after the last, UTC (empty = now)
 
 //--- globals -----------------------------------------------------------------
 CNkContext g_ctx;
@@ -113,6 +117,8 @@ datetime   g_minute_seen = 0;
 bool       g_tick_seen = false;      // a tick of the chart's symbol arrived since the last loop (Strategy Tester)
 datetime   g_last_loop = 0;          // UTC of the last full loop (Strategy Tester)
 string     g_start_note = "";
+string     g_symbol_note = "";      // B38: symbols found by search although SymbolMap names another
+string     g_why_logged = "";       // B38: the last "not trading: ..." line written to the Experts log
 int        g_panel_tries = 0;        // panel builds that failed in a row
 uint       g_panel_try_at = 0;       // GetTickCount of the last one
 
@@ -195,6 +201,14 @@ string ReadRiskInputs(void)
       return("MinLotMaxRiskPct must be between 0 (off) and 100");
    if(InpMaxOpenRiskPct < 0 || InpMaxOpenRiskPct > 100)
       return("MaxOpenRiskPct must be between 0 (off) and 100");
+   if(InpGroupTakeProfitR < 0 || InpGroupStopLossR < 0 || InpGroupLockAtR < 0)
+      return("GroupTakeProfitR, GroupStopLossR and GroupLockAtR must be 0 (off) or above");
+   if(InpGroupStopLossR >= 1.0)
+      return("GroupStopLossR must be below 1: at 1R every position has reached its own stop already");
+   if(InpGroupLockAtR > 0 && !(InpGroupLockR < InpGroupLockAtR))
+      return("GroupLockR must be below GroupLockAtR: the lock holds less than the result that starts it");
+   if(InpGroupLockAtR > 0 && InpGroupTakeProfitR > 0 && !(InpGroupLockAtR < InpGroupTakeProfitR))
+      return("GroupLockAtR must be below GroupTakeProfitR");
    if(InpMaxSameCurrencyDirection < 0)
       return("MaxSameCurrencyDirection must not be negative");
    if(InpSpreadBreachSeconds < 1)
@@ -219,6 +233,13 @@ string ReadRiskInputs(void)
    g_ctx.risk.max_entry_drift_r = InpMaxEntryDriftR;
    g_ctx.risk.min_lot_max_risk_pct = InpMinLotMaxRiskPct;
    g_ctx.risk.max_open_risk_pct = InpMaxOpenRiskPct;
+   //--- B40: never an input. B39 / EA-FR-56: the group exits
+   g_ctx.risk.no_add_to_losing_group = true;
+   g_ctx.risk.group_exits = InpGroupExits;
+   g_ctx.risk.group_take_profit_r = InpGroupTakeProfitR;
+   g_ctx.risk.group_stop_loss_r = InpGroupStopLossR;
+   g_ctx.risk.group_lock_at_r = InpGroupLockAtR;
+   g_ctx.risk.group_lock_r = InpGroupLockR;
    g_ctx.risk.max_same_currency_direction = InpMaxSameCurrencyDirection;
    g_ctx.risk.spread_breach_seconds = InpSpreadBreachSeconds;
    g_ctx.risk.weekend_rule = InpWeekendRule;
@@ -298,6 +319,14 @@ string BuildPairs(void)
                       "for example " + bases[s] + "=" + bases[s] + "m";
             break;
            }
+         //--- B38: SymbolMap names a symbol this broker does not have, and the search found the broker's own
+         string mapped = NkMappedName(InpSymbolMap, bases[s]);
+         if(StringLen(mapped) > 0 && mapped != name && StringFind(g_symbol_note, bases[s] + " ") < 0)
+           {
+            Print(NK_PRODUCT, ": SymbolMap says ", bases[s], "=", mapped, ", which this broker does not have; using ",
+                  name, ". Correct SymbolMap to remove this message");
+            g_symbol_note += (StringLen(g_symbol_note) > 0 ? ", " : "") + bases[s] + " -> " + name;
+           }
          spec.max_spread_points = NkMappedNumber(InpMaxSpreadPoints, bases[s]);
          spec.deviation_points = NkDefaultDeviation(spec.max_spread_points);
          if(g_ctx.pair_count >= NK_MAX_PAIRS)
@@ -362,6 +391,8 @@ void RefreshWarnings(void)
            "now: SL, TP and time exit stay, no stop management";
    if(StringLen(g_start_note) > 0)
       w += (StringLen(w) > 0 ? " | " : "") + g_start_note;
+   if(StringLen(g_symbol_note) > 0)
+      w += (StringLen(w) > 0 ? " | " : "") + "SymbolMap names symbols this broker does not have; using " + g_symbol_note;
    g_ctx.warnings = w;
   }
 
@@ -411,17 +442,58 @@ void CheckLicence(const bool force)
    datetime now = g_ctx.clock.NowUtc();
    if(!force && !g_licence.Due(now))
       return;
+   string note_before = g_ctx.licence_note;
    bool changed = g_licence.Check(now);
    g_ctx.licensed = g_licence.Licensed();
    g_ctx.licence_note = g_licence.Note();
-   if(changed || force)
-      g_ctx.notify.Log("licence: " + g_ctx.licence_note);
-   //--- EA-FR-53 / EA-FR-54: without a valid licence no new real entries; open trades are still managed
-   if(!g_ctx.licensed && (g_ctx.mode == NK_MODE_APPROVE || g_ctx.mode == NK_MODE_AUTO))
-      g_trader.SetMode(NK_MODE_WATCH, "no valid licence (" + g_ctx.licence_note + ")", false);
+   g_ctx.licence_detail = "key " + g_licence.KeyShown() + "; server " + g_licence.Url() + "; last answer: "
+                          + g_licence.Status() + " at " + TimeToString(g_licence.LastCheck(), TIME_DATE | TIME_SECONDS)
+                          + " UTC; next check " + TimeToString(g_licence.NextCheck(), TIME_DATE | TIME_SECONDS) + " UTC";
+   //--- every new answer is in the Experts log, also when it is another reason for the same "not licensed"
+   if(changed || force || g_ctx.licence_note != note_before)
+     {
+      //--- when the server will be asked again by itself; a missing key is not asked about at all
+      long wait = (long)g_licence.NextCheck() - (long)now;
+      bool soon = (!g_ctx.licensed && wait > 0 && wait <= 3600);
+      g_ctx.notify.Log("licence: " + g_ctx.licence_note + (soon ? StringFormat(" (asked again in %d s)", (int)wait) : ""));
+     }
+   //--- EA-FR-53 / EA-FR-54: without a valid licence no new real entries; open trades are still managed.
+   //    B38: this is not the customer's choice of mode, which is kept for RestoreChosenMode()
+   if(!g_ctx.licensed && NkLicenceMode(g_ctx.mode, g_ctx.chosen_mode, false) != g_ctx.mode)
+      g_trader.SetMode(NK_MODE_WATCH, "no valid licence (" + g_ctx.licence_note + ")", false, true);
    string warning = g_licence.ExpiryWarning(now);
    if(StringLen(warning) > 0)
       g_ctx.notify.Send(warning);
+  }
+
+//--- B38: the licence put the EA in Watch and is valid again: back to the mode the customer chose. Only that
+//    case leaves `mode` at Watch while `chosen_mode` is Approve or Auto. Nothing else is undone here: a loss
+//    limit or a refused account check keeps the EA where EA-FR-8 put it
+void RestoreChosenMode(void)
+  {
+   if(!g_ctx.licensed)
+      return;
+   ENUM_NK_MODE back = NkLicenceMode(g_ctx.mode, g_ctx.chosen_mode, true);
+   if(back == g_ctx.mode)
+      return;
+   //--- not while a loss limit or the terminal's own switches stand in the way: looked at again next second
+   if(StringLen(g_trader.ModeRefused(back)) > 0)
+      return;
+   g_trader.SetMode(back, "the licence is valid again", false, true);
+  }
+
+//--- B38: the Experts log says why no trade is being taken, and what to do, whenever the answer changes
+void LogWhyNoTrades(void)
+  {
+   string todo;
+   string why = g_trader.WhyNoTrades(todo);
+   string text = (StringLen(why) > 0) ? "not trading: " + why + ". What to do: " + todo
+                 : StringFormat("ready to trade: mode %s, waiting for a signal on %d engine-symbol pair(s)",
+                                NkModeName(g_ctx.mode), g_ctx.pair_count);
+   if(text == g_why_logged)
+      return;
+   g_why_logged = text;
+   g_ctx.notify.Log(text);
   }
 
 void SaveStateIfNeeded(const datetime now, const bool force)
@@ -437,38 +509,6 @@ void SaveStateIfNeeded(const datetime now, const bool force)
    //--- EA-FR-42: on every change and at least every 60 seconds
    if(NkSaveState(g_ctx))
       g_saved_at = now;
-  }
-
-//--- DecisionDump (PRD 9.1): every enabled engine-symbol pair over the terminal's history
-void RunDecisionDump(void)
-  {
-   datetime from_utc = 0, to_utc = g_ctx.clock.NowUtc();
-   string a = InpDumpFrom, b = InpDumpTo;
-   StringReplace(a, "-", ".");
-   StringReplace(b, "-", ".");
-   if(StringLen(a) > 0)
-      from_utc = StringToTime(a);
-   if(StringLen(b) > 0)
-      to_utc = StringToTime(b);
-   int flags = g_ctx.tester ? FILE_COMMON : 0;
-   for(int i = 0; i < g_ctx.pair_count; i++)
-     {
-      CNkEngine *engine = g_ctx.pairs[i].impl;
-      int tf_s = PeriodSeconds(engine.tf);
-      //--- warm-up bars before the first decision
-      datetime load_from = (from_utc > 0) ? from_utc - (datetime)engine.HistoryBars() * tf_s * 2 : 0;
-      CBarCtx x;
-      datetime server_from = (load_from > 0) ? g_ctx.clock.UtcToServer(load_from) : (datetime)86400;
-      if(!NkLoadHistory(g_ctx.pairs[i].spec.name, engine.tf, server_from, g_ctx.clock.UtcToServer(to_utc), g_ctx.clock, x))
-        {
-         Print(NK_PRODUCT, ": DecisionDump: no bars for ", g_ctx.pairs[i].spec.name, " ", NkTfName(engine.tf));
-         continue;
-        }
-      string summary;
-      string name = engine.name + "-" + g_ctx.pairs[i].base;
-      NkDumpEngine(engine, g_ctx.pairs[i].spec, x, from_utc, to_utc + 1, name, flags, summary);
-      Print(NK_PRODUCT, ": DecisionDump ", summary);
-     }
   }
 
 //+------------------------------------------------------------------+
@@ -497,6 +537,7 @@ int Start(void)
    string problem = ReadRiskInputs();
    if(StringLen(problem) > 0)
       return(Refuse("input " + problem));
+   g_symbol_note = "";
    problem = BuildPairs();
    if(StringLen(problem) > 0)
       return(Refuse(problem));
@@ -510,15 +551,6 @@ int Start(void)
    g_orders.Init(GetPointer(g_ctx.journal), GetPointer(g_ctx.clock));
    g_trader.Init(GetPointer(g_ctx), GetPointer(g_orders));
    datetime now = g_ctx.clock.NowUtc();
-   //--- DecisionDump: write and stop
-   if(InpDecisionDump)
-     {
-      RunDecisionDump();
-      Print(NK_PRODUCT, ": DecisionDump done; the EA removes itself");
-      ReleaseLock();
-      ExpertRemove();
-      return(INIT_SUCCEEDED);
-     }
    //--- state (EA-FR-7, EA-FR-40)
    g_start_note = "";
    if(g_ctx.tester)
@@ -561,6 +593,8 @@ int Start(void)
    //--- licence (EA-FR-51..54)
    g_licence.Init(InpLicenceServerUrl, InpLicenceKey, g_ctx.login, g_ctx.server, g_ctx.demo, g_ctx.tester);
    CheckLicence(true);
+   if(!g_ctx.tester)
+      RestoreChosenMode();
    //--- an account or terminal that does not allow trading cannot be in Approve or Auto (EA-FR-5, EA-FR-8)
    if(!g_ctx.tester && (g_ctx.mode == NK_MODE_APPROVE || g_ctx.mode == NK_MODE_AUTO))
      {
@@ -586,6 +620,9 @@ int Start(void)
    Print(NK_PRODUCT, " ", NK_VERSION, " started: mode ", NkModeName(g_ctx.mode), ", ", g_ctx.pair_count,
          " engine-symbol pair(s), account ", g_ctx.login, (g_ctx.demo ? " (demo)" : " (real)"),
          ", server time is UTC", (g_ctx.clock.OffsetNow() >= 0 ? "+" : ""), DoubleToString(g_ctx.clock.OffsetNow() / 3600.0, 1));
+   g_why_logged = "";
+   if(!g_ctx.tester)
+      LogWhyNoTrades();
    SaveStateIfNeeded(now, true);
    return(INIT_SUCCEEDED);
   }
@@ -710,6 +747,7 @@ void OnTimer()
    if(!g_ctx.tester)
      {
       CheckLicence(false);
+      RestoreChosenMode();
       if(g_ctx.mode == NK_MODE_APPROVE || g_ctx.mode == NK_MODE_AUTO)
         {
          string refused = Entry::TradingRefused();
@@ -717,6 +755,7 @@ void OnTimer()
             g_trader.SetMode(NK_MODE_OFF, refused, false);
         }
       LoadNews(false);
+      LogWhyNoTrades();
      }
    //--- 3. spread watch
    g_trader.SpreadWatch(now);
@@ -735,6 +774,8 @@ void OnTimer()
    g_trader.ManageLive(now);
    //--- 6. paper trades
    g_trader.UpdatePaper(now);
+   //--- 6b. groups: total take-profit, total stop-loss and the lock (EA-FR-56)
+   g_trader.ManageGroups(now);
    //--- 7. approvals, panel, state
    g_trader.ExpireApprovals(now);
    if(g_panel.IsCreated())

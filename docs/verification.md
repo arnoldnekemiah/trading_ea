@@ -1,6 +1,6 @@
 # Verification record
 
-Version 0.9.1, updated 2026-11-21. What was verified, by what, and what was not. Written for the owner and for
+Version 0.10.0, updated 2026-11-27. What was verified, by what, and what was not. Written for the owner and for
 whoever continues the build.
 
 ## Since 2026-11-18: tested inside MetaTrader
@@ -36,6 +36,72 @@ the broker (CLAUDE.md): the Strategy Tester trades a simulated account on the br
 | One EA for everyone (PRD 16 B36) | no owner build, no `NEKE_OWNER_BUILD`; E6 compiled into `NeketraderEA.ex5`, off by default; both shipped presets carry `E6_Enable=false` (tests). `Test_All` 22,338 checks, 0 failed, with E6 Always matching its mirror on 7,255 gold and 10,897 BTCUSD signals, 0 differences. The 19 scenarios after the merge: 19 of 19 pass, every trades.csv and orders.csv identical (but for latency) |
 | Customer package (`python -m tools.package`, `dist/NeketraderEA-0.9.1.zip`) | built again 2026-11-22 after B36 and B37 (`--no-compile`); checksums verify; the packaged `.ex5` (SHA-256 `ae4f1650...`) is byte for byte the one the 19 Strategy Tester scenarios ran; both presets have every engine off (E6 included) and no licence input |
 | The two fixes of 0.9.1 (licence message and 15-second wait; panel built again after a failure) | compile with zero warnings; **not exercised**: the lab cannot make the licence server slow or a panel fail to draw. The owner sees them on a chart |
+| **0.10.0, PRD 16 B38: a licensed real account that took no trades** (2026-11-23) | See "0.10.0" below |
+| The six combinations that lost in neither period, together, and more trades a day (`python -m tools.tester.selected`, 2026-11-27; `docs/selected-check.md`) | 10 runs, all clean (every order with SL and TP). Standard counts: profit factor 1.19 (+95.6R, 1085 trades) on 2023-01 to 2025-10 and 1.13 (+25.5R, 383 trades) on the holdout; the selection used both periods, so this is not an out-of-sample result. 3 or 5 trades a day for each engine: the second and later trades lost on the holdout (-1.5R, -3.9R) and deepened its fall from 9.5% to 14.3%. On 100 USD, forex only: switched off at the 20% drawdown limit in July 2023 in one period, +30% in the other. No change to the EA or a shipped preset |
+| Sixth strategy search: a better scalper rule (`tools.research.lab` family `scalp_six`, 2026-11-27, PRD 16 B41; `docs/strategy-search.md`) | 432 backtests on gold and BTCUSD, 2023-01 to 2025-10; the fourth search's baseline reproduced first (gold 0.90, -27.9R, 687 trades). Walk-forward out of sample: gold profit factor 0.95 (-8.1R), BTCUSD 1.02 (+9.2R), both below zero at 1.5x spread; together +1.1R in 1087 trades. Bar not met: E6 unchanged, nothing built in MQL5, holdout untouched. The two new filters are the EA's own definitions (the H1 trend through the mirror's function; the ATR rank checked equal to the mirror's, `tests/test_research.py`) |
+
+### 0.10.0 (2026-11-23): licence recovery, symbol fallback, "why no trade"
+
+What prompted it: a customer's real account with an approved licence took no trades. The cause on the customer's
+terminal is **not known**: no log of it was seen. The owner's own real session of 2026-11-19 (0.9.0, read from
+the terminal's Experts log) showed the pattern the code allows: the licence check failed twice (no key, then
+MetaTrader code 1001), then succeeded; the EA was in Auto for 9 seconds and in Off for the rest of the evening,
+outside every engine's hours. 0.10.0 removes the code-side causes found (PRD 16 B38).
+
+| Check | Result |
+|---|---|
+| `scripts/compile.sh`: both EA builds and all 9 scripts | 0 errors, 0 warnings |
+| `.venv/bin/pytest`, `.venv/bin/ruff check .` | 480 passed, 4 skipped (E5 has no mirror); clean |
+| `Test_All` in the lab terminal | 22,363 checks, 0 failed (22,338 before; the 25 new ones are in the licence suite: the key as pasted, the request's escaping, the waits 30 to 600 s, the key shown in part, and the nine cases of `NkLicenceMode`) |
+| The 19 Strategy Tester scenarios (`python -m tools.tester.e2e`) | 19 of 19 pass; every `trades.csv` byte for byte the one of 2026-11-22, every `orders.csv` identical but for the measured latency: no trading rule moved |
+| Key cleaning and retry waits against their Python mirror (`tools/licence/rsa_ref.py`, `tests/test_licence_rsa.py`) | pass; the mirror's constants are read from `Licence.mqh` |
+| The repo rules for the new behaviour (`tests/test_repo_rules.py`): only the licence path keeps the chosen mode; the symbol search runs after a mapped name that does not exist | pass (these read the source text; they do not run it) |
+| The relay and the pasted key of `tools/licence/mt5_e2e.py` (`tests/test_licence_e2e_tools.py`) | pass, in Python only |
+
+**Not exercised in a terminal:**
+
+- The licence request itself (`WebRequest`), the second request after an unanswered one, and the 10-minute
+  re-check after a refusal: `python -m tools.licence.mt5_e2e` covers them (now with a pasted key and a server
+  that leaves the first request unanswered) but needs owner step 1 below, which is still open. The lab terminal's
+  `WebRequest` list is empty.
+- The return from a licence Watch to the chosen mode, the "not trading: ..." line, the daily "not traded, the mode
+  is Off" line, the panel's new texts and the report's Diagnostics section: they run only with the EA on a chart
+  (the Strategy Tester needs no licence and writes none of these). The decision behind the return
+  (`NkLicenceMode`) is tested in MetaTrader; its wiring in `NeketraderEA.mq5` is not.
+- The symbol search after a wrong `SymbolMap`: the lab's broker has the `m` names, so the fallback never ran.
+- Anything on a real account, and the live server `https://trader.ikondesoft.com`.
+
+### 0.10.0 (2026-11-27): several positions a symbol, group exits, cleanup (PRD 16 B39, B40, B42)
+
+| Check | Result |
+|---|---|
+| `scripts/compile.sh`: both EA builds and all 9 scripts | 0 errors, 0 warnings |
+| `.venv/bin/pytest`, `.venv/bin/ruff check .` | 497 passed, 4 skipped (E5 has no mirror); clean |
+| `Test_All` in the lab terminal | 22,390 checks, 0 failed (22,363 before: 18 new in the management suite for the group arithmetic, 9 in the risk suite for "no adding to a group in loss") |
+| The group arithmetic and the entry guard against their Python mirror (`tools/mirror/manage.py`, `tools/mirror/risk.py`, `tests/test_groups.py`) | pass; the same hand-worked cases run in MQL5 with the same numbers. There is no reference for these rules (the old bot held one position a symbol) |
+| The 19 earlier Strategy Tester scenarios, with the counts of their recorded runs pinned (`e2e.STANDARD_COUNTS`, group exits off) | 19 of 19 pass, same trade counts as every run before. Seven gold US-open scenarios show slightly other results than on 2026-11-22 (for example +23.89R against +23.99R on 423 trades): **the broker's history changed, not the EA.** The 0.9.1 binary of 2026-11-22, run on 2026-11-27 on the same scenario, gives the same 423 trades as the new build, row for row. The scenarios that do not trade gold on E1U are identical to the record |
+| The new scenario `e1u-groups` (gold breakouts, up to 3 open, 6 a day, the exits set tight) | pass: 742 trades, at most 3 open on the symbol; 50 closed by the total take-profit, 145 by the total stop-loss; 310 stop moves by the lock, every one an improvement at the broker; 201 entries refused for adding to a group in loss; every order with SL and TP |
+| The default values of the group exits (`python -m tools.tester.groups`, `docs/basket-check.md`) | 10 runs, all clean. No variant beat "no group exits"; the default (total take-profit 3R, no total stop-loss, lock 0.5R from 1.5R) is the one that did least harm (2.1R less on each period). A total stop-loss of 0.6R cost 45R on 2023 to 2025 |
+| The repo rules for the new behaviour (`tests/test_repo_rules.py`): the guard is a rule and not an input; group exits close and modify only through `CNkOrders`; a stop is only improved; the reference's defaults stay in `NkRiskDefaults` | pass (these read the source text) |
+| Cleanup (B42): ten unused helpers, the EA's DecisionDump mode and its inputs, two root files | compiles with 0 warnings; every check above was run after it |
+| The owner's presets (`python -m tools.tester.selected presets`) | three files in `build/presets/`; the small one with gold tested from 100 USD (`docs/selected-check.md`, SG) |
+
+**Seen on a chart, in the owner's own terminal (its Experts log, 2026-11-27, the build of 2026-11-23):** the
+licence accepted on the real account at the first request; `not trading: Algo Trading is switched off in the
+terminal. What to do: ...`; `not trading: the mode is Off. What to do: click Auto ...`; after Auto, `ready to
+trade: mode Auto, waiting for a signal on 3 engine-symbol pair(s)`. These are the first on-chart observations of
+B38's log lines.
+
+**Not exercised:**
+
+- Group exits on a live or demo chart: only the Strategy Tester and the paper-trade code path's unit logic. The
+  panel's group line was never seen drawn.
+- Paper trades in a group (Watch mode with several positions a symbol): the code is there, no tester scenario
+  runs it.
+- A group exit whose close fails and is asked again (the tester fills every close).
+- The lock when the broker refuses a stop as too close (the tester accepts).
+- Real ticks: the group runs use "1 minute OHLC".
+- Everything listed as not exercised for B38 above, except the three log lines seen on the owner's chart.
 
 The table "First runs" further down is the owner's own first session; the sections after it describe how the
 logic was checked before MetaTrader was available.
@@ -198,13 +264,19 @@ any change with `scripts/lab_terminal.sh script Test_All` and `python -m tools.t
    Expert Advisors, tick "Allow WebRequest for listed URL" and add `http://127.0.0.1:18765`; close the terminal;
    then `.venv/bin/python -m tools.licence.mt5_e2e`. It starts a local licence server with a throwaway key pair
    and checks: an address not yet allowed (the EA must name it), a valid, an expired, a revoked and an unknown key,
-   a key already used by another account, and the 72-hour offline grace. MetaTrader keeps that list only when it
-   is set in its own window, so this one click cannot be scripted.
+   a key already used by another account, the valid key as a customer pastes it, a server that leaves the first
+   request unanswered (the EA must ask again at once), and the 72-hour offline grace. MetaTrader keeps that list
+   only when it is set in its own window, so this one click cannot be scripted.
 2. **Watch a visual run once** (Phase 4): any e2e scenario in MetaTrader's tester with "Visual mode" ticked. The
    panel shows; its buttons do not work in the tester.
 3. **Demo chart** (Phase 7): attach the EA to a demo chart; try each mode; in Approve, approve one signal and
    reject one; switch an engine off and on; click Close all (two clicks) and Report; restart MetaTrader with a
    trade open and check that the panel shows it again.
+   **0.10.0 on a chart** (demo first, then the real account): with the EA in Off, the Experts tab must say
+   `not trading: the mode is Off. What to do: ...`; after Auto, `ready to trade: mode Auto, ...`. On the real
+   account, attach with a wrong letter in the key: the panel must show the licence line and Watch; correct the
+   key in the inputs and the EA must be back in the mode it had within a minute. Click Report and open the file:
+   the Diagnostics section must show the licence answer and each engine's last decision.
 4. **The licence server live**: deploy `../neketrader-licence`, point the domain at it (its README, "Cloudflare
    DNS"), build the EA with its public key and address, and check one real key from one MT5 account.
 5. **Validation** (Phase 8): `docs/validation.md`, then the 8-week demo forward test.
@@ -219,9 +291,9 @@ any change with `scripts/lab_terminal.sh script Test_All` and `python -m tools.t
 - The walk-forward's optimisation step is manual; `tools/tester/walkforward.py` prints the plan and writes the
   optimiser's range files.
 - The report's period is an input (`ReportDays`), not a date picker on the panel.
-- The panel shows every engine-symbol pair (at most 16, in two columns when there are more than 6), 3 open trades
+- The panel shows every engine-symbol pair (at most 18, in two columns when there are more than 6), 3 open trades
   and 2 pending approvals; further trades and approvals exist but are not listed.
 - The EA's clock for timed exits is the computer's (through MetaTrader's server-time estimate). A computer clock
   that is minutes wrong moves timed exits by as much. The install guide asks for automatic time.
-- There are two copies of the PRD: `docs/PRD.md` is the living one (it has section 16);
-  `standalone-ea-PRD.md` in the root is the original as handed over and can be deleted.
+- `docs/PRD.md` is the PRD (it has section 16). The copy as first handed over, `standalone-ea-PRD.md` in the
+  root, was deleted on 2026-11-27 (PRD 16 B42); it is in the git history.

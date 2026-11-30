@@ -24,7 +24,10 @@
 #define NK_RSA_BYTES        256
 #define NK_LIC_GRACE_S      (72 * 3600) // EA-FR-52: up to 72 hours without reaching the server
 #define NK_LIC_RECHECK_S    (12 * 3600)
-#define NK_LIC_RETRY_S      600
+#define NK_LIC_RETRY_S      600         // the longest wait between two tries to reach the server
+#define NK_LIC_RETRY_FIRST_S 30         // B38: the first wait; it doubles up to NK_LIC_RETRY_S
+#define NK_LIC_REFUSED_S    600         // B38: a refusal is asked again after 10 minutes (a correction on the
+                                        // admin page reaches the customer without attaching the EA again)
 #define NK_LIC_TIMEOUT_MS   15000       // a licence server that was asleep answers its first request slowly
 #define NK_LIC_WARN_DAYS    7
 
@@ -275,6 +278,56 @@ string NkLicenceMessage(const string status, const string key, const long login,
           + "|" + IntegerToString(issued) + "|" + nonce);
   }
 
+//--- the key as the server knows it (B38): upper case, any Unicode dash is "-", and every other character
+//    outside A-Z, 0-9 and "-" is dropped. A key pasted from a mail or a chat can carry an invisible space or a
+//    long dash, which the server answers with "not known" or refuses outright
+string NkCleanLicenceKey(const string raw)
+  {
+   string key = raw;
+   StringToUpper(key);
+   string out = "";
+   int n = StringLen(key);
+   for(int i = 0; i < n; i++)
+     {
+      ushort ch = StringGetCharacter(key, i);
+      if((ch >= 0x2010 && ch <= 0x2015) || ch == 0x2212 || ch == 0xFE58 || ch == 0xFE63 || ch == 0xFF0D)
+         ch = '-';
+      if((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-')
+         out += ShortToString(ch);
+     }
+   return(out);
+  }
+
+//--- a text inside a JSON string of the request
+string NkJsonEscape(const string text)
+  {
+   string out = text;
+   StringReplace(out, "\\", "\\\\");
+   StringReplace(out, "\"", "\\\"");
+   return(out);
+  }
+
+//--- seconds until the next try after `failures` checks in a row got no usable answer: 30, 60, 120 ... 600 (B38)
+int NkLicenceRetryDelay(const int failures)
+  {
+   int delay = NK_LIC_RETRY_FIRST_S;
+   for(int i = 1; i < failures && delay < NK_LIC_RETRY_S; i++)
+      delay *= 2;
+   return(MathMin(delay, NK_LIC_RETRY_S));
+  }
+
+//--- the mode the licence allows (EA-FR-53, B38). Without a valid licence Approve and Auto fall to Watch. With
+//    one, a Watch that the licence caused goes back to what the customer chose: only that case has `mode` at
+//    Watch while `chosen` is Approve or Auto. Everything else stays where it is: Off is never left by the EA
+ENUM_NK_MODE NkLicenceMode(const ENUM_NK_MODE mode, const ENUM_NK_MODE chosen, const bool licensed)
+  {
+   if(!licensed)
+      return((mode == NK_MODE_APPROVE || mode == NK_MODE_AUTO) ? NK_MODE_WATCH : mode);
+   if(mode == NK_MODE_WATCH && (chosen == NK_MODE_APPROVE || chosen == NK_MODE_AUTO))
+      return(chosen);
+   return(mode);
+  }
+
 //+------------------------------------------------------------------+
 //| The licence itself                                               |
 //+------------------------------------------------------------------+
@@ -291,6 +344,9 @@ private:
    string            m_note;
    datetime          m_expires;       // UTC; 0 = not known / not needed
    datetime          m_next_check;    // UTC
+   datetime          m_last_check;    // UTC; 0 = never
+   string            m_status;        // the last check in one word, for the diagnostics: ok, login_limit, unreachable ...
+   int               m_failures;      // checks in a row without a usable answer from the server
    bool              m_warned_expiry;
 
    string            CacheName(void) const
@@ -364,6 +420,9 @@ public:
       m_note = "not checked yet";
       m_expires = 0;
       m_next_check = 0;
+      m_last_check = 0;
+      m_status = "";
+      m_failures = 0;
       m_warned_expiry = false;
      }
 
@@ -377,20 +436,32 @@ public:
          m_url = NK_LIC_DEFAULT_URL;      // the address this build was made for (LicenceKey.mqh)
       while(StringLen(m_url) > 0 && StringGetCharacter(m_url, StringLen(m_url) - 1) == '/')
          m_url = StringSubstr(m_url, 0, StringLen(m_url) - 1);
-      m_key = key;
-      StringTrimLeft(m_key);
-      StringTrimRight(m_key);
+      m_key = NkCleanLicenceKey(key);
       m_login = login;
       m_server = server;
       m_demo = demo;
       m_tester = tester;
       m_next_check = 0;
+      m_failures = 0;
      }
 
    bool              Licensed(void) const { return(m_licensed); }
    string            Url(void) const { return(m_url); }
    string            Note(void) const { return(m_note); }
    datetime          Expires(void) const { return(m_expires); }
+   string            Status(void) const { return(m_status); }
+   datetime          LastCheck(void) const { return(m_last_check); }
+   datetime          NextCheck(void) const { return(m_next_check); }
+   //--- the key for a report the customer sends on: its first and last group only
+   string            KeyShown(void) const
+     {
+      int n = StringLen(m_key);
+      if(n == 0)
+         return("(none)");
+      if(n < 12)
+         return("(" + IntegerToString(n) + " characters)");
+      return(StringSubstr(m_key, 0, 7) + "-...-" + StringSubstr(m_key, n - 4));
+     }
    bool              Due(const datetime now_utc) const { return(m_next_check == 0 || now_utc >= m_next_check); }
 
    //--- "licence expiring" once, a week before (EA-FR-45); "" otherwise
@@ -410,71 +481,117 @@ public:
      {
       bool before = m_licensed;
       datetime far = now_utc + 365 * 86400;
+      m_last_check = now_utc;
       if(m_tester)
         {
+         m_status = "tester";
          Set(true, "Strategy Tester: no licence needed", 0, far);
          return(before != m_licensed);
         }
 #ifdef NEKE_MARKET_BUILD
+      m_status = "market";
       Set(true, "MQL5 Market licence", 0, far);
       return(before != m_licensed);
 #else
       if(m_demo)
         {
+         m_status = "demo";
          Set(true, "demo account: no licence key needed", 0, far);
          return(before != m_licensed);
         }
       if(StringLen(m_key) == 0)
         {
-         Set(false, "no licence key entered", 0, far);
+         m_status = "no key";
+         Set(false, "no licence key entered: type it into the input LicenceKey", 0, far);
          return(before != m_licensed);
         }
       if(NK_LIC_KEY_PRESENT == 0)
         {
+         m_status = "no public key";
          Set(false, "this build has no licence public key compiled in", 0, far);
          return(before != m_licensed);
         }
       if(StringLen(m_url) == 0)
         {
+         m_status = "no address";
          Set(false, "no licence server address", 0, far);
          return(before != m_licensed);
         }
-      string nonce = NewNonce();
-      string body = "{\"key\":\"" + m_key + "\",\"login\":" + IntegerToString(m_login) + ",\"server\":\"" + m_server
-                    + "\",\"version\":\"" + NK_VERSION + "\",\"nonce\":\"" + nonce + "\",\"demo\":false}";
-      uchar post[];
-      int len = StringToCharArray(body, post, 0, WHOLE_ARRAY, CP_UTF8);
-      if(len > 0 && post[len - 1] == 0)
-         ArrayResize(post, len - 1);
-      uchar answer[];
-      string answer_headers;
-      ResetLastError();
-      int code = WebRequest("POST", m_url + "/v1/licence/check", "Content-Type: application/json\r\n",
-                            NK_LIC_TIMEOUT_MS, post, answer, answer_headers);
-      int err = GetLastError();
-      if(code != 200)
+      string nonce = "";
+      string json = "";
+      string why = "";
+      string failed = "";              // one word for the diagnostics
+      bool answered = false;
+      bool not_allowed = false;
+      bool cached = false;
+      datetime cached_expiry = 0;
+      //--- B38: a server that was asleep answers its first request too late, so a request that got no HTTP answer
+      //    at all is sent a second time at once. Not when the stored answer already allows entries
+      for(int attempt = 0; attempt < 2 && !answered; attempt++)
         {
+         nonce = NewNonce();
+         string body = "{\"key\":\"" + m_key + "\",\"login\":" + IntegerToString(m_login) + ",\"server\":\""
+                       + NkJsonEscape(m_server) + "\",\"version\":\"" + NK_VERSION + "\",\"nonce\":\"" + nonce
+                       + "\",\"demo\":false}";
+         uchar post[];
+         int len = StringToCharArray(body, post, 0, WHOLE_ARRAY, CP_UTF8);
+         if(len > 0 && post[len - 1] == 0)
+            ArrayResize(post, len - 1);
+         uchar answer[];
+         string answer_headers;
+         ResetLastError();
+         int code = WebRequest("POST", m_url + "/v1/licence/check", "Content-Type: application/json\r\n",
+                               NK_LIC_TIMEOUT_MS, post, answer, answer_headers);
+         int err = GetLastError();
+         if(code == 200)
+           {
+            json = CharArrayToString(answer, 0, WHOLE_ARRAY, CP_UTF8);
+            answered = true;
+            break;
+           }
          //--- the server was not reached: the stored answer keeps entries allowed for up to 72 hours.
          //    A code outside 100..599 is not an HTTP status: MetaTrader returns its own code (1001 and up) when
          //    the connection failed or timed out
-         string why;
-         if(code == -1)
-            why = (err == 4014) ? "add " + m_url + " under Tools -> Options -> Expert Advisors -> "
-                  "Allow WebRequest for listed URL"
-                  : StringFormat("the licence server could not be reached (error %d)", err);
+         bool transport = false;
+         if(code == -1 && err == 4014)
+           {
+            not_allowed = true;
+            failed = "not allowed";
+            why = "add " + m_url + " under Tools -> Options -> Expert Advisors -> Allow WebRequest for listed URL";
+           }
          else
             if(code >= 100 && code <= 599)
+              {
+               failed = "http " + IntegerToString(code);
                why = StringFormat("the licence server answered HTTP %d", code);
+               if(code == 400 || code == 422)
+                  why += ": check the licence key for typing errors";
+              }
             else
-               why = StringFormat("the licence server could not be reached (MetaTrader code %d)", code);
-         datetime cached_expiry = 0;
-         if(CacheValid(now_utc, cached_expiry))
+              {
+               transport = true;
+               failed = "unreachable";
+               why = (code == -1) ? StringFormat("the licence server could not be reached (error %d)", err)
+                     : StringFormat("the licence server could not be reached (MetaTrader code %d)", code);
+               why += ": check the internet connection; the EA keeps trying";
+              }
+         if(attempt == 0)
+            cached = CacheValid(now_utc, cached_expiry);
+         if(!transport || cached)
+            break;
+        }
+      if(!answered)
+        {
+         m_failures++;
+         m_status = failed;
+         //--- the allow-list is asked locally, without the network: look again soon, the customer is fixing it
+         int wait = not_allowed ? NK_LIC_RETRY_FIRST_S : NkLicenceRetryDelay(m_failures);
+         if(cached)
             Set(true, "licence valid (stored answer; " + why + ")", cached_expiry, now_utc + NK_LIC_RETRY_S);
          else
-            Set(false, why + " and there is no stored answer from the last 72 hours", 0, now_utc + NK_LIC_RETRY_S);
+            Set(false, why + " and there is no stored answer from the last 72 hours", 0, now_utc + wait);
          return(before != m_licensed);
         }
-      string json = CharArrayToString(answer, 0, WHOLE_ARRAY, CP_UTF8);
       string status = NkJsonValue(json, "status");
       long expires = StringToInteger(NkJsonValue(json, "expires"));
       long issued = StringToInteger(NkJsonValue(json, "issued"));
@@ -482,9 +599,13 @@ public:
       string message = NkLicenceMessage(status, m_key, m_login, m_server, expires, issued, nonce);
       if(NkJsonValue(json, "nonce") != nonce || !NkRsaVerify(NK_LIC_N, NK_LIC_R2, NK_LIC_N0INV, message, sig))
         {
-         Set(false, "the licence server's answer could not be verified", 0, now_utc + NK_LIC_RETRY_S);
+         m_failures++;
+         m_status = "unverified";
+         Set(false, "the licence server's answer could not be verified", 0, now_utc + NkLicenceRetryDelay(m_failures));
          return(before != m_licensed);
         }
+      m_failures = 0;
+      m_status = status;
       if(status == "ok" && (long)now_utc < expires)
         {
          SaveCache(status, expires, issued, nonce, sig);
@@ -493,19 +614,21 @@ public:
          return(before != m_licensed);
         }
       FileDelete(CacheName());
-      string why = "licence not valid (" + status + ")";
+      why = "licence not valid (" + status + ")";
       if(status == "ok" || status == "expired")
-         why = "the licence has expired";
+         why = "the licence has expired: ask the seller to extend it";
       else
          if(status == "revoked")
             why = "the licence was revoked";
          else
             if(status == "unknown_key")
-               why = "the licence key is not known";
+               why = "the licence key is not known: check it for typing errors";
             else
                if(status == "login_limit")
-                  why = "the licence is already used on its maximum number of accounts";
-      Set(false, why, (datetime)expires, now_utc + NK_LIC_RECHECK_S);
+                  why = StringFormat("the licence is already used on its maximum number of accounts (this account is "
+                                     "%I64d): ask the seller to release the other account", m_login);
+      //--- B38: asked again after 10 minutes, not 12 hours: the seller's correction then arrives by itself
+      Set(false, why, (datetime)expires, now_utc + NK_LIC_REFUSED_S);
       return(before != m_licensed);
 #endif
      }

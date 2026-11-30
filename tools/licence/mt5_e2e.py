@@ -15,8 +15,11 @@ The demo account's own login is sent, with the "real account" path forced (a dem
 check). Runs, in order:
 
   1. the server's address NOT in MetaTrader's allowed list: the EA must say which address to allow;
-  2. online: a valid key, an expired one, a revoked one, an unknown one, one already used by another account;
-  3. offline (server stopped): the valid key from the stored answer (72-hour grace), another key refused.
+  2. online: a valid key, an expired one, a revoked one, an unknown one, one already used by another account,
+     and the valid key as a customer pastes it (lower case, a space inside, a full stop at the end: B38);
+  3. a server that does not answer the first request (as one that was asleep): the EA must ask a second time at
+     once and come back licensed from that one check (B38). The local server runs behind a small relay for this;
+  4. offline (server stopped): the valid key from the stored answer (72-hour grace), another key refused.
 
 Results: out/licence-e2e/results.csv and the verdicts printed. The throwaway key pair lives in build/lictest and
 is never used for anything else.
@@ -31,6 +34,7 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -116,7 +120,80 @@ with Session(engine) as s:
 
 EXPECT_ONLINE = {"ok": (True, "licence valid until"), "expired": (False, "has expired"),
                  "revoked": (False, "was revoked"), "unknown": (False, "not known"),
-                 "login_limit": (False, "maximum number of accounts")}
+                 "login_limit": (False, "maximum number of accounts"), "pasted": (True, "licence valid until")}
+
+
+def pasted(key: str) -> str:
+    """The key as it arrives from a chat: lower case, a space inside, a full stop after it. No comma or "=" (the
+    script's own separators) and nothing outside ASCII (its results file is ANSI)."""
+    return key.lower().replace("-", " -", 1) + "."
+
+
+class Relay:
+    """In front of the local licence server: passes every request on, except that it closes the next `drop`
+    connections without an answer. MetaTrader then reports a connection error, as it does for a licence server
+    that was asleep. `seen` counts the requests that arrived."""
+
+    def __init__(self, listen_port: int, upstream_port: int):
+        self.upstream_port = upstream_port
+        self.drop = 0
+        self.seen = 0
+        self.socket = socket.create_server(("0.0.0.0", listen_port))
+        self.port = self.socket.getsockname()[1]
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self) -> None:
+        while True:
+            try:
+                conn, _ = self.socket.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._handle, args=(conn,), daemon=True).start()
+
+    @staticmethod
+    def _request(conn: socket.socket) -> bytes:
+        data = b""
+        while b"\r\n\r\n" not in data:
+            chunk = conn.recv(65536)
+            if not chunk:
+                return data
+            data += chunk
+        head, _, body = data.partition(b"\r\n\r\n")
+        length = 0
+        for line in head.split(b"\r\n")[1:]:
+            name, _, value = line.partition(b":")
+            if name.strip().lower() == b"content-length":
+                length = int(value.strip())
+        while len(body) < length:
+            chunk = conn.recv(65536)
+            if not chunk:
+                break
+            body += chunk
+        return head + b"\r\n\r\n" + body
+
+    def _handle(self, conn: socket.socket) -> None:
+        with conn:
+            conn.settimeout(20)
+            try:
+                data = self._request(conn)
+                if not data:
+                    return
+                self.seen += 1
+                if self.drop > 0:
+                    self.drop -= 1
+                    return
+                # one request per connection: the answer ends when the server closes
+                head, sep, body = data.partition(b"\r\n\r\n")
+                lines = [ln for ln in head.split(b"\r\n") if not ln.lower().startswith(b"connection:")]
+                with socket.create_connection(("127.0.0.1", self.upstream_port), timeout=20) as up:
+                    up.sendall(b"\r\n".join(lines) + b"\r\nConnection: close" + sep + body)
+                    while chunk := up.recv(65536):
+                        conn.sendall(chunk)
+            except OSError:
+                return
+
+    def close(self) -> None:
+        self.socket.close()
 
 
 def header(n: int) -> str:
@@ -160,8 +237,9 @@ def build(public_pem: Path | None) -> Path:
     return private
 
 
-def start_local_server(private: Path) -> tuple[subprocess.Popen, dict]:
-    """A local copy of licence-server/ on SQLite, seeded with one key per case."""
+def start_local_server(private: Path) -> tuple[subprocess.Popen, dict, Relay]:
+    """A local copy of licence-server/ on SQLite, seeded with one key per case, behind a Relay on PORT (the
+    address MetaTrader is allowed to call); the server itself listens on PORT + 1."""
     db = WORK / "licence.sqlite"
     db.unlink(missing_ok=True)
     overlay = WORK / "overlay"
@@ -180,11 +258,11 @@ def start_local_server(private: Path) -> tuple[subprocess.Popen, dict]:
     cases = json.loads(seeded.stdout.strip().splitlines()[-1])
     log = open(WORK / "server.log", "w")  # noqa: SIM115 (kept open for the server's lifetime)
     server = subprocess.Popen([str(SERVER_PY), "-m", "uvicorn", "--factory", "app.main:create_app", "--host", "0.0.0.0",
-                               "--port", str(PORT)], env=env, stdout=log, stderr=subprocess.STDOUT)
+                               "--port", str(PORT + 1)], env=env, stdout=log, stderr=subprocess.STDOUT)
     for _ in range(60):
         try:
-            with socket.create_connection(("127.0.0.1", PORT), timeout=1):
-                return server, cases
+            with socket.create_connection(("127.0.0.1", PORT + 1), timeout=1):
+                return server, cases, Relay(PORT, PORT + 1)
         except OSError:
             time.sleep(0.5)
     server.kill()
@@ -229,16 +307,27 @@ def main(argv: list[str] | None = None) -> int:
     cache = list((LAB / "MQL5" / "Files" / "Neke").glob("licence-*.dat"))
     for f in cache:
         f.unlink()
-    server = None
+    server = relay = None
     if args.url:
         url, cases = args.url.rstrip("/"), json.loads(args.cases.read_text())
     else:
-        server, cases = start_local_server(private)
+        server, cases, relay = start_local_server(private)
         url = f"http://127.0.0.1:{PORT}"   # allow this address once in the lab: scripts/lab_terminal.sh open
+    cases = {**cases, "pasted": pasted(cases["ok"])}
+    second_request = None
     try:
         run_script(url, {"ok": cases["ok"]}, None, "not-allowed")
         run_script(url, cases, url, "online")
+        if relay is not None:
+            # no stored answer, and the first request gets none: one check must still end licensed
+            for f in (LAB / "MQL5" / "Files" / "Neke").glob("licence-*.dat"):
+                f.unlink()
+            relay.drop, before = 1, relay.seen
+            run_script(url, {"ok": cases["ok"]}, url, "asleep")
+            second_request = relay.seen - before == 2
     finally:
+        if relay is not None:
+            relay.close()
         if server is not None:
             server.terminate()
             server.wait(timeout=10)
@@ -257,6 +346,8 @@ def main(argv: list[str] | None = None) -> int:
             want = (False, "Allow WebRequest for listed URL")
         elif tag == "online":
             want = EXPECT_ONLINE[case]
+        elif tag == "asleep":
+            want = (True, "licence valid until")
         elif case == "ok":
             want = (True, "stored answer")
         else:
@@ -266,9 +357,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{'pass' if ok else 'FAIL'}  {row['case']:22s} licensed={got[0]!s:5s} {got[1]}")
         if not ok:
             failures.append(row["case"])
-    expected_rows = 1 + len(cases) + (2 if server is not None else 0)
+    expected_rows = 1 + len(cases) + (3 if server is not None else 0)
     if len(rows) != expected_rows:
         failures.append(f"{len(rows)} results, expected {expected_rows}")
+    if second_request is not None:
+        print(f"{'pass' if second_request else 'FAIL'}  the EA sent a second request after the unanswered one")
+        if not second_request:
+            failures.append("no second request")
     print("ALL PASS" if not failures else f"FAILED: {failures}")
     return 0 if not failures else 1
 

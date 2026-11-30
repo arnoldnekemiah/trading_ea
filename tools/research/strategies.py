@@ -415,17 +415,46 @@ class ScalpParams:
     max_stop_atr: float = 2.0
     max_spread_stop_frac: float = 0.25
     hours: str = "overlap"  # or "always": every bar, every day, out after hold_min (PRD 16 B37)
+    # the sixth search (PRD 16 B41): filters and exits the EA's E6 does not have yet. At these defaults the rule
+    # is the one of the fourth search, bar for bar, and key() is the same text
+    htf: int = 0  # 1: only with the H1 trend (the last closed H1 bar against its EMA(50), as E2's HtfTrend)
+    vol_band: bool = False  # only when the ATR's rank over vol_lookback bars is inside the band (as E1's VolBand)
+    vol_min_pct: float = 0.0
+    vol_max_pct: float = 100.0
+    vol_lookback: int = 1920
+    management: Management | None = field(default=None, compare=False)  # break-even, trailing (PRD 7.6)
+
+    SIXTH = {"htf": 0, "vol_band": False, "vol_min_pct": 0.0, "vol_max_pct": 100.0, "vol_lookback": 1920}
 
     def key(self) -> str:
         import json
 
-        return json.dumps(
-            {k: v for k, v in self.__dict__.items() if not (k == "hours" and v == "overlap")}, sort_keys=True
-        )
+        d = {k: v for k, v in self.__dict__.items() if not (k == "hours" and v == "overlap") and k != "management"}
+        if all(d[k] == v for k, v in self.SIXTH.items()):
+            for k in self.SIXTH:
+                d.pop(k)
+        if self.management is not None:
+            d["management"] = self.management.model_dump(exclude_none=True, exclude_defaults=True)
+        return json.dumps(d, sort_keys=True)
 
     def label(self) -> str:
         hours = ", at every hour" if self.hours == "always" else ""
-        return f"{self.rule}, target {self.rr:g}R, out within {self.hold_min} min{hours}"
+        if self.hours != "always" and (self.session_start, self.entry_end) != (13 * 60, 15 * 60 + 45):
+            hours = (f", {self.session_start // 60:02d}:{self.session_start % 60:02d}-"
+                     f"{self.entry_end // 60:02d}:{self.entry_end % 60:02d} London")
+        extra = ""
+        if self.htf:
+            extra += ", with the H1 trend"
+        if self.vol_band:
+            extra += f", ATR rank {self.vol_min_pct:g}-{self.vol_max_pct:g}"
+        if (self.sl_buffer_atr, self.min_stop_atr) != (0.2, 0.5):
+            extra += f", stop buffer {self.sl_buffer_atr:g} ATR and at least {self.min_stop_atr:g} ATR"
+        m = self.management
+        if m is not None and m.breakeven_at_r:
+            extra += f", break-even at {m.breakeven_at_r:g}R"
+        if m is not None and m.trail_atr_mult:
+            extra += f", trail {m.trail_atr_mult:g} ATR" + (f" after {m.trail_after_r:g}R" if m.trail_after_r else "")
+        return f"{self.rule}, target {self.rr:g}R, out within {self.hold_min} min{hours}{extra}"
 
 
 LONDON = "Europe/London"
@@ -504,7 +533,27 @@ def scalp_setups(bars: pd.DataFrame, p: ScalpParams, tf_s: int = 300) -> pd.Data
     dist = (c - level) * side
     sized = (dist >= p.min_stop_atr * a) & ((p.max_stop_atr <= 0) | (dist <= p.max_stop_atr * a))
     side = np.where((side != 0) & sized, side, 0)
-    return pd.DataFrame({"atr": a, "side": side, "level": level}, index=bars.index)
+    trend, rank = scalp_filters(bars, a, p, tf_s)
+    if p.htf:
+        side = np.where(side == trend, side, 0)  # a warming-up trend (0) lets nothing through
+    if p.vol_band:
+        side = np.where(np.isfinite(rank) & (rank >= p.vol_min_pct) & (rank <= p.vol_max_pct), side, 0)
+    return pd.DataFrame({"atr": a, "side": side, "level": level, "htf": trend, "pct": rank}, index=bars.index)
+
+
+def scalp_filters(bars: pd.DataFrame, a: np.ndarray, p: ScalpParams, tf_s: int = 300) -> tuple[np.ndarray, np.ndarray]:
+    """The two filters of the sixth search, as the EA's other engines define them (Indicators.mqh, mirrored in
+    tools/mirror/indicators.py): the H1 trend at each bar's close (+1, -1, 0 while warming up) and the ATR's
+    percentile rank over the last vol_lookback bars. Both use bars up to that one only."""
+    from tools.mirror import indicators as ind  # noqa: PLC0415
+
+    t = bars.index.as_unit("s").asi8.tolist()  # Unix seconds of each bar's open, whatever unit the index holds
+    x = ind.BarCtx(tf_s, t, [], [], [], bars["close"].tolist(), [])
+    trend = np.asarray(ind.htf_trend(x, ind.HTF_H1), float)
+    rank = (
+        pd.Series(a).rolling(p.vol_lookback, min_periods=max(p.vol_lookback // 4, 5)).rank(pct=True).to_numpy() * 100.0
+    )
+    return trend, np.where(np.isfinite(a), rank, np.nan)
 
 
 class OverlapScalp(Candidate):

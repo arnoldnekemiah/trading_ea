@@ -53,6 +53,7 @@ FAMILY_SYMBOLS = {
     "scalp_quick": ["XAUUSD", "BTCUSD"],
     "overlap_scalp": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],  # BTCUSD on the owner's request (PRD 16 B35)
     "scalp_always": ["XAUUSD", "BTCUSD"],  # E6 at every hour (PRD 16 B37)
+    "scalp_six": ["XAUUSD", "BTCUSD"],  # the sixth search (PRD 16 B41)
     "spec_normal": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],  # the owner's dual-mode spec (fifth search)
     "spec_scalp": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],
     "spec_normal_raw": ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],
@@ -68,6 +69,7 @@ PRICED = {
     "scalp_quick",
     "overlap_scalp",
     "scalp_always",
+    "scalp_six",
     "spec_normal",
     "spec_scalp",
     "spec_normal_raw",
@@ -146,6 +148,41 @@ GRIDS: dict[str, list] = {
         for h in ("spec", "overlap")
     ],
 }
+# the sixth batch (2026-11-27, PRD 16 B41): can filters, hours or exits improve E6's pullback rule? Fixed in
+# docs/strategy-search.md before any run. The first setting is the rule as shipped (GRIDS["overlap_scalp"][1])
+SIX_WINDOWS = ((13 * 60, 15 * 60 + 45, 16 * 60), (13 * 60, 19 * 60 + 45, 20 * 60), (8 * 60, 15 * 60 + 45, 16 * 60))
+SIX_BANDS = ((False, 0.0), (True, 50.0), (True, 70.0))
+SIX_EXITS = (
+    (1.0, 60, None),
+    (1.5, 60, None),
+    (1.5, 120, None),
+    (2.0, 120, None),
+    (2.0, 120, {"breakeven_at_r": 1.0}),
+    (2.0, 120, {"trail_atr_mult": 2.0, "trail_after_r": 1.0}),
+)
+SIX_STOPS = ((0.2, 0.5), (0.5, 1.0))
+GRIDS["scalp_six"] = [
+    st.ScalpParams(
+        "scalp_six",
+        rule="pullback",
+        session_start=w[0],
+        entry_end=w[1],
+        exit_time=w[2],
+        htf=h,
+        vol_band=band[0],
+        vol_min_pct=band[1],
+        rr=x[0],
+        hold_min=x[1],
+        management=st.Management(**x[2]) if x[2] else None,
+        sl_buffer_atr=stop[0],
+        min_stop_atr=stop[1],
+    )
+    for w in SIX_WINDOWS
+    for h in (0, 1)
+    for band in SIX_BANDS
+    for x in SIX_EXITS
+    for stop in SIX_STOPS
+]
 # the same with the spread rule at Raw spreads (0.4 x Standard): to be read on Raw pricing
 for _f in ("spec_normal", "spec_scalp"):
     GRIDS[f"{_f}_raw"] = [dataclasses.replace(p, family=f"{_f}_raw", spread_scale=0.4) for p in GRIDS[_f]]
@@ -429,7 +466,14 @@ def report() -> str:
         if r["whole"]:
             lines += ["", "Each setting on the whole choosing period (in sample: to read, not to choose from):", ""]
             lines += HEAD
-            lines += [f"| {s}: {k} | {fmt(v)} |" for s, per in r["whole"].items() for k, v in per.items()]
+            for s, per in r["whole"].items():
+                rows = list(per.items())
+                if len(rows) > 24:  # a long grid: the rule as first listed, then its best and worst by total R
+                    ranked = sorted(rows[1:], key=lambda kv: kv[1]["sum_r"], reverse=True)
+                    rows = [rows[0], *ranked[:10], *ranked[-3:]]
+                    note = f"({len(per)} settings; the first, the 10 best and the 3 worst follow)"
+                    lines += [f"| {s}: {note} | | | | | | | | |"]
+                lines += [f"| {s}: {k} | {fmt(v)} |" for k, v in rows]
         lines.append("")
     held = [f for f in GRIDS if any((OUT / "holdout" / f"{f}-{s}.parquet").exists() for s in symbols_of(f))]
     lines += ["## Holdout (2025-10-16 to 2026-10-15, run once)", ""]

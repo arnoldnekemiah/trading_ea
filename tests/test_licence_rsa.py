@@ -5,6 +5,7 @@ Test_Licence.mq5."""
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -113,3 +114,43 @@ def test_the_committed_key_file_is_the_placeholder_or_a_public_key():
     assert "BEGIN" not in text and "NK_LIC_KEY_PRESENT" in text and "NK_LIC_DEFAULT_URL" in text
     if "#define NK_LIC_KEY_PRESENT 0" in text:
         assert text == gen_mqh.placeholder()
+
+
+# ------------------------------------------------------------------ B38: the key as pasted, the waits between tries
+
+LICENCE_MQH = (Path(__file__).parent.parent / "mql5" / "Include" / "Neke" / "Licence.mqh").read_text()
+
+
+def test_a_pasted_key_reaches_the_server_as_the_server_knows_it():
+    want = "NK-7Q4M-X2PD-9KTA-HC3W"
+    assert rsa_ref.clean_key(want) == want
+    assert rsa_ref.clean_key("  nk-7q4m-x2pd-9kta-hc3w \t\r\n") == want
+    # a no-break space, a zero-width space, an en dash, an em dash and a minus sign, as mail programs paste them
+    assert rsa_ref.clean_key("\u00a0NK\u20137Q4M\u2014X2PD\u22129KTA-HC3W\u200b") == want
+    assert rsa_ref.clean_key('NK-7Q4M-X2PD-9KTA-HC3W"') == want
+    assert rsa_ref.clean_key("") == "" and rsa_ref.clean_key(" \u200b ") == ""
+
+
+def test_the_waits_between_tries_grow_to_ten_minutes():
+    assert [rsa_ref.retry_delay(n) for n in range(1, 9)] == [30, 60, 120, 240, 480, 600, 600, 600]
+    assert rsa_ref.retry_delay(0) == 30
+
+
+def test_the_mirror_and_the_ea_use_the_same_numbers():
+    """The mirror's constants are the EA's, and the EA cleans the key before anything else uses it."""
+    defines = dict(re.findall(r"#define (NK_LIC_\w+)\s+(\d+)\b", LICENCE_MQH))
+    assert int(defines["NK_LIC_RETRY_FIRST_S"]) == rsa_ref.RETRY_FIRST_S
+    assert int(defines["NK_LIC_RETRY_S"]) == rsa_ref.RETRY_MAX_S
+    assert int(defines["NK_LIC_REFUSED_S"]) == 600
+    for code in sorted(rsa_ref.DASHES - set(range(0x2010, 0x2016))):
+        assert f"0x{code:04X}" in LICENCE_MQH
+    assert "ch >= 0x2010 && ch <= 0x2015" in LICENCE_MQH
+    assert "m_key = NkCleanLicenceKey(key);" in LICENCE_MQH
+
+
+def test_a_refusal_is_asked_again_soon_and_a_lost_connection_twice_at_once():
+    check = LICENCE_MQH[LICENCE_MQH.index("bool              Check(const datetime now_utc)") :]
+    assert "for(int attempt = 0; attempt < 2 && !answered; attempt++)" in check
+    assert check.count("WebRequest(") == 1  # one place sends; the loop repeats it
+    # only a valid answer waits 12 hours; a refusal waits NK_LIC_REFUSED_S
+    assert check.count("NK_LIC_RECHECK_S") == 1 and "now_utc + NK_LIC_REFUSED_S" in check

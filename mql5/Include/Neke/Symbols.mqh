@@ -72,11 +72,14 @@ bool NkSymbolUsable(const string name)
 //--- the broker's symbol for our name: the mapping input, the name itself, then a search of the terminal's
 //    symbols for the base name with a prefix or suffix (XAUUSDm, XAUUSD.r, #XAUUSD); gold is also "GOLD".
 //    "" when nothing fits.
+//    B38: a mapped name the broker does not have is not the end: the search runs as it does without a mapping
+//    (a preset written for XAUUSDm must start on an account whose gold is XAUUSD or XAUUSDc). The caller sees
+//    that the answer differs from the mapping and says so
 string NkResolveSymbol(const string base, const string mapping)
   {
    string mapped = NkMappedName(mapping, base);
-   if(StringLen(mapped) > 0)
-      return(SymbolInfoInteger(mapped, SYMBOL_EXIST) ? mapped : "");
+   if(StringLen(mapped) > 0 && SymbolInfoInteger(mapped, SYMBOL_EXIST))
+      return(mapped);
    if(NkSymbolUsable(base))
       return(base);
    string best = "";

@@ -59,7 +59,7 @@ LONDON = "Europe/London"
 def inputs_of(account: str, symbols: str = E6_SYMBOLS, when: str = "always") -> dict[str, str]:
     """The account's preset, the tester's switches (not its symbol lists), every engine off but E6."""
     if account == "standard":
-        out = read_set(STANDARD)
+        out = e2e.standard_preset()
     else:
         out = {k: v for k, v in read_set(hours.OWNER_PRESET).items() if k not in NOT_IN_PRESETS}
     out.update({k: v for k, v in e2e.BASE.items() if not k.endswith("_Symbols")})

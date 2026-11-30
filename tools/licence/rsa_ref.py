@@ -154,3 +154,32 @@ def rsa_verify(n: list[int], r2: list[int], n0inv: int, message: str, sig_hex: s
 def licence_message(status: str, key: str, login: int, server: str, expires: int, issued: int, nonce: str) -> str:
     """The string the licence server signs (docs/licence-protocol.md)."""
     return f"v1|{status}|{key}|{login}|{server}|{expires}|{issued}|{nonce}"
+
+
+# --- B38: the two pure helpers of the licence check that are not cryptography, mirrored like the rest
+
+DASHES = {*range(0x2010, 0x2016), 0x2212, 0xFE58, 0xFE63, 0xFF0D}
+RETRY_FIRST_S = 30
+RETRY_MAX_S = 600
+
+
+def clean_key(raw: str) -> str:
+    """NkCleanLicenceKey: upper case, any Unicode dash is "-", every other character outside A-Z, 0-9 and "-" is
+    dropped (a key pasted from a mail can carry an invisible space or a long dash)."""
+    out = ""
+    for ch in raw.upper():
+        if ord(ch) in DASHES:
+            ch = "-"
+        if "A" <= ch <= "Z" or "0" <= ch <= "9" or ch == "-":
+            out += ch
+    return out
+
+
+def retry_delay(failures: int) -> int:
+    """NkLicenceRetryDelay: seconds until the next try after `failures` checks in a row got no usable answer."""
+    delay = RETRY_FIRST_S
+    i = 1
+    while i < failures and delay < RETRY_MAX_S:
+        delay *= 2
+        i += 1
+    return min(delay, RETRY_MAX_S)

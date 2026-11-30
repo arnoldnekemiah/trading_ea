@@ -5,7 +5,7 @@
 #ifndef NEKE_TYPES_MQH
 #define NEKE_TYPES_MQH
 
-#define NK_VERSION        "0.9.1"
+#define NK_VERSION        "0.10.0"
 #define NK_PRODUCT        "Neketrader EA"
 #define NK_DIR            "Neke\\"
 #define NK_NA             EMPTY_VALUE     // "not available" for indicator values (the reference's NaN)
@@ -238,7 +238,7 @@ struct NkTrade
    double            spread_pts;
    double            slippage_pts;
    bool              adopted;    // found at the broker with no saved state (EA-FR-40)
-   string            pending_close; // why the EA asked to close it ("time", "stale", "manual"); "" = it did not
+   string            pending_close; // why the EA asked to close it ("time", "stale", "manual", "group_tp", "group_sl"); "" = it did not
    //--- waiting times of failed requests, one per purpose so that one cannot hold another back (not saved)
    datetime          close_at;   // UTC: do not retry a failed close before this
    int               close_n;
@@ -263,7 +263,7 @@ struct NkClosed
    double            net;        // profit + commission + swap (0 for paper)
    double            equity_at_entry;
    double            r;
-   string            label;      // tp, sl, be, trail, time, stale, manual
+   string            label;      // tp, sl, be, trail, time, stale, manual, group_tp, group_sl
   };
 
 //--- a signal waiting for the customer's Yes / No (Approve mode)
@@ -281,11 +281,6 @@ struct NkApproval
 bool NkIsNA(const double v)
   {
    return(v == NK_NA || !MathIsValidNumber(v));
-  }
-
-int NkSign(const int side)
-  {
-   return(side >= 0 ? 1 : -1);
   }
 
 string NkSideName(const int side)
@@ -333,6 +328,16 @@ double NkRound(const double price, const int digits)
    return(NormalizeDouble(price, digits));
   }
 
+//--- a text inside an HTML page (the report)
+string NkHtml(const string text)
+  {
+   string s = text;
+   StringReplace(s, "&", "&amp;");
+   StringReplace(s, "<", "&lt;");
+   StringReplace(s, ">", "&gt;");
+   return(s);
+  }
+
 //--- "%g"-like text for a number in a message (no trailing zeros)
 string NkNum(const double v, const int max_digits = 4)
   {
@@ -368,11 +373,6 @@ string NkTimeText(const datetime utc)
    if(utc <= 0)
       return("");
    return(TimeToString(utc, TIME_DATE | TIME_MINUTES | TIME_SECONDS));
-  }
-
-int NkTfSeconds(const ENUM_TIMEFRAMES tf)
-  {
-   return(PeriodSeconds(tf));
   }
 
 string NkTfName(const ENUM_TIMEFRAMES tf)

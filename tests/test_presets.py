@@ -51,6 +51,8 @@ def test_every_preset_passes_the_eas_input_checks(name):
         assert int(v[count]) >= 1, count
     assert int(v["InpTradesPerDayScope"]) in (ps.ENUMS["NK_SCOPE_PAIR"], ps.ENUMS["NK_SCOPE_ENGINE_PAIR"])
     assert not set(v) & set(ps.NOT_IN_PRESETS)  # loading a preset keeps the licence key
+    assert not set(v) & set(ps.TESTER_ONLY)  # nor does it carry the Strategy Tester's own inputs (PRD 16 B42)
+    assert set(ps.TESTER_ONLY) <= set(ps.default_inputs())
 
 
 def test_a_variant_that_switches_an_engine_on_is_refused(monkeypatch):

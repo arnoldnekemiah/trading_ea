@@ -132,15 +132,6 @@ bool NkInWindow(const int minute_of_day, const int start_min, const int end_min)
    return(minute_of_day >= start_min || minute_of_day < end_min);
   }
 
-string NkTzName(const ENUM_NK_TZ tz)
-  {
-   if(tz == NK_TZ_LONDON)
-      return("London time");
-   if(tz == NK_TZ_NEWYORK)
-      return("New York time");
-   return("UTC");
-  }
-
 //+------------------------------------------------------------------+
 //| The broker clock                                                 |
 //+------------------------------------------------------------------+
@@ -181,9 +172,6 @@ public:
       m_known = false;
       Refresh(true);
      }
-
-   bool              IsFixed(void) const { return(m_fixed); }
-   bool              IsKnown(void) const { return(m_known); }
 
    //--- re-read the live offset when a minute has passed (EA-FR-1)
    void              Refresh(const bool force = false)

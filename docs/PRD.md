@@ -93,7 +93,8 @@ R is the result of a trade as a multiple of the amount risked on it.
 5. The EA trades only positions it opened (its own magic numbers). It never touches the customer's manual trades.
 6. Loss limits count only the EA's own trades, each as a % of the equity it was sized on. Deposits, withdrawals
    and manual trades never trip them.
-7. Defaults are safe: first attach starts in Off; risk per trade 0.5%; all optional exits off.
+7. Defaults are safe: first attach starts in Off; risk per trade 0.5%; all optional exits off. One exception, by
+   the owner's decision: the group exits of B39 are on by default once they are built.
 8. Nothing ships switched on that has not passed the validation gate (Section 9.3).
 9. No promise of profit anywhere in the product, the documentation or the website.
 
@@ -151,7 +152,7 @@ symbol or timeframe.
 | `Bars.mqh` | Closed-bar access per symbol and timeframe; new-bar detection; gap checks |
 | `Indicators.mqh` | Wilder ATR, EMA, ATR percentile rank, confirmed swings, higher-timeframe trend |
 | `Symbols.mqh` | Symbol mapping (suffixes such as `XAUUSDm`), specs, currency legs |
-| `Engines/RangeBreakout.mqh`, `Engines/Zones.mqh`, `Engines/TrendPullback.mqh` | The signal engines (Section 7.2) |
+| `Engines/RangeBreakout.mqh` (E1), `Engines/Zones.mqh` (E2, E3), `Engines/VolumeProfile.mqh` (E5), `Engines/OverlapScalper.mqh` (E6) | The signal engines (Section 7.2). E4 trend pullback is not built (B10, B29) |
 | `Risk.mqh` | Sizing, guards, loss-limit accounting, adaptive risk |
 | `Entry.mqh` | The one entry decision |
 | `Orders.mqh` | Order check and send, filling modes, retries, modify, close |
@@ -198,7 +199,8 @@ broker **server** time.
 - **EA-FR-7.** First attach starts in **Off**. After a terminal restart the EA returns to the last mode the
   customer chose when `ResumeModeAfterRestart = true` (default), else Off. (Open decision D1.)
 - **EA-FR-8.** A loss-limit breach or a refused account check switches the mode to Off, says why on the panel,
-  and sends a push notification. Only the customer switches it back.
+  and sends a push notification. Only the customer switches it back. A switch to Watch for the licence
+  (EA-FR-53) is different: the mode the customer chose returns by itself when the licence is valid again (B38).
 - **EA-FR-9.** Switching to Auto, and closing all positions, ask for a second click to confirm. Switching to Off
   or Watch never asks.
 - **EA-FR-10.** Each engine-symbol pair has its own on/off switch on the panel. Switches survive a restart.
@@ -340,7 +342,7 @@ off by default like every engine. It **failed** the gate (`docs/strategy-search.
 | `Rule` / `RR` / `MaxHoldMinutes` / `TradesPerDay` | Pullback / 1.0 / 60 / 4 |
 | Magic | 270106 |
 
-#### Engines for later versions (built only after they pass Section 9.3)
+#### The other engines (E3 and E5 were built by B29, switched off like every engine; E4 is not built)
 
 - **E3 Supply/demand** (same framework as E2; `SupplyDemand` in `zones.py`): a base of 1 to `BaseMaxCandles` (3)
   candles, each with range <= `BaseMaxRangeAtr` (0.8) x ATR, directly before a leg-out candle with body >=
@@ -350,8 +352,8 @@ off by default like every engine. It **failed** the gate (`docs/strategy-search.
   EMA(50). Buy when, within the last `PullbackBars` (3) bars, a low came within `BufferAtr` (0.2) ATR of EMA(20)
   and the current bar is bullish and closes above EMA(20). Stop below the lowest low of those bars by 0.3 ATR,
   target 2R, hold up to 3 days.
-- **E5 Volume profile** (`bot/strategies/volume_profile.py`) and the **band fade**: not planned. The band fade
-  failed every lab test.
+- **E5 Volume profile** (`bot/strategies/volume_profile.py`): built by B29 for USDJPY, as the old bot ran it.
+  The **band fade** is not planned: it failed every lab test.
 
 ### 7.3 The entry decision (`Entry::Decide`)
 
@@ -377,17 +379,19 @@ Reference: `bot/risk.py`.
 - **EA-FR-18. Small accounts.** When the size is below the minimum lot the trade is refused, unless
   `MinLotMaxRiskPct` is set and the minimum lot's stop-out costs at most that % of equity. Then the minimum lot is
   traded and the journal and panel say what % is really at risk.
-- **EA-FR-19. Checks before every order,** in this order: loss limits (EA-FR-20); `MaxOpenTradesTotal` (4);
-  `MaxOpenTradesPerSymbol` (1); trades per pair per day (EA-FR-21); the signal's time window has not ended;
+- **EA-FR-19. Checks before every order,** in this order: loss limits (EA-FR-20); `MaxOpenTradesTotal` (6);
+  `MaxOpenTradesPerSymbol` (6); no adding to a group in loss (the EA's open positions on the same symbol and
+  side must not be in loss together: B40); trades per pair per day (EA-FR-21); the signal's time window has not
+  ended;
   spread <= the symbol's `MaxSpreadPoints` (no cap set: refused); weekend rule (EA-FR-22); news blackout
-  (EA-FR-23); currency exposure cap (EA-FR-25); adaptive risk (EA-FR-26); size; `MaxOpenRiskPct` if set.
+  (EA-FR-23); currency exposure cap (EA-FR-25); adaptive risk (EA-FR-26); size; `MaxOpenRiskPct` (2.0; 0 = off).
 - **EA-FR-20. Loss limits.** `MaxDailyLossPct` (2.0), `MaxDrawdownPct` (10.0), optional `MaxWeeklyLossPct`.
   They count the EA's own trades only. Each trade's result is a % of the account equity when it opened; the %s
   compound; floating results of open trades are included. Drawdown is measured from the peak of that compounded
   result, optionally since `DrawdownPeakSince`. A breach blocks entries and switches to Off (EA-FR-8).
   The equity at entry of each trade is stored in the state file and the trades journal, because the broker's
   history does not hold it.
-- **EA-FR-21. Trades per day.** `MaxTradesPerSymbolPerDay` (1), counted per pair (`TradesPerDayScope = Pair`,
+- **EA-FR-21. Trades per day.** `MaxTradesPerSymbolPerDay` (6), counted per pair (`TradesPerDayScope = Pair`,
   all engines share it) or per engine and pair (`EnginePair`).
 - **EA-FR-22. Weekend rule.** No new entries from Friday 20:00 UTC to Sunday 22:00 UTC.
 - **EA-FR-23. News blackout.** No new entries from `NewsMinutesBefore` (30) before to `NewsMinutesAfter` (30)
@@ -401,8 +405,9 @@ Reference: `bot/risk.py`.
   5%, 0.25 from 10%), and by `HighVolMultiplier` when the engine's ATR is at least `HighVolAtrRatio` times its
   median.
 
-Default risk inputs: `RiskPerTradePct 0.5`, `MaxDailyLossPct 2.0`, `MaxDrawdownPct 10.0`, `MaxOpenTradesTotal 4`,
-`MaxOpenTradesPerSymbol 1`, `MaxTradesPerSymbolPerDay 1`, `MaxEntryDriftR 0.3`, `MinLotMaxRiskPct off`.
+Default risk inputs: `RiskPerTradePct 0.5`, `MaxDailyLossPct 2.0`, `MaxDrawdownPct 10.0`, `MaxOpenTradesTotal 6`,
+`MaxOpenTradesPerSymbol 6`, `MaxTradesPerSymbolPerDay 6`, `MaxOpenRiskPct 2.0`, `MaxEntryDriftR 0.3`,
+`MinLotMaxRiskPct off` (the counts were 4, 1 and 1 and the open-risk cap off until B40).
 Spread caps have no default: the preset for each broker and account type sets them (Exness Standard gold: 300
 points, where 1 point is $0.001).
 
@@ -424,7 +429,8 @@ Reference: `bot/orders.py`.
 
 ### 7.6 Managing open trades
 
-Reference: `bot/fills.py` (`TradeManager`, `managed_sl`). All optional rules are **off** by default.
+Reference: `bot/fills.py` (`TradeManager`, `managed_sl`). All optional rules are **off** by default, except
+the group exits (EA-FR-56), which are on by the owner's decision (B39).
 
 - **EA-FR-27. Stop management runs after each closed M1 bar**, not on every tick, using that bar's closing price
   on the closing side (bid for a buy, bid + spread for a sell). This matches what was tested.
@@ -439,7 +445,21 @@ Reference: `bot/fills.py` (`TradeManager`, `managed_sl`). All optional rules are
   position, the rest runs. Needs at least two minimum lots.
 - **EA-FR-34. Time exit** (checked every second): at the signal's expiry the position is closed at market.
 - **EA-FR-35.** A stop the customer tightens by hand becomes the stop the EA continues from. A closed trade is
-  labelled `tp`, `sl`, `be` (stop at entry), `trail`, `time`, `stale` or `manual`.
+  labelled `tp`, `sl`, `be` (stop at entry), `trail`, `time`, `stale`, `manual`, `group_tp` or `group_sl`.
+- **EA-FR-56. Group exits** (`GroupExits`, on; B39). A group is the EA's own open positions on one symbol and
+  one side, when there are at least two; positions of an engine that is no longer enabled are left out. The
+  group's result is in R: the floating profit and swap of its positions together, over what they risked at their
+  first stops together. No reference: the old bot held one position a symbol.
+  - **Total take-profit** (`GroupTakeProfitR`; 0 = off), checked every second: at that result every position of
+    the group is closed at market, labelled `group_tp`.
+  - **Total stop-loss** (`GroupStopLossR`; 0 = off), checked every second: at minus that result every position
+    is closed, labelled `group_sl`.
+  - **Lock** (`GroupLockAtR`, `GroupLockR`; 0 = off), checked once a minute: from a result of `GroupLockAtR` on,
+    the stops are moved to the one price at which the group, stopped out together, still makes `GroupLockR`. As
+    the result grows the lock follows it at the same distance. A position's stop is moved only when that is an
+    improvement for that position (EA-FR-27), and the stop stays at the broker, so the lock holds through a
+    restart or a lost connection. A stop-out at a locked stop is labelled as any moved stop (`be`, `trail`).
+  - Every position keeps its own SL and TP. Paper trades follow the same rules.
 
 ### 7.7 Watch mode (paper trades)
 
@@ -484,7 +504,8 @@ Reference: `bot/fills.py` (`TradeManager`, `managed_sl`). All optional rules are
 - **EA-FR-49.** Presets ship as `.set` files per broker and account type (first: Exness Standard). A preset
   carries the symbol mapping, spread caps and the engine settings that passed validation.
 - **EA-FR-50.** Symbol mapping: `XAUUSD` is resolved to the broker's name (`XAUUSDm`, `GOLD`, ...) from an input
-  list, else by searching the terminal's symbols for the base name.
+  list, else by searching the terminal's symbols for the base name. A name in the list that the broker does not
+  have is searched for in the same way, with a warning (B38).
 
 ### 7.12 Licensing and trial
 
@@ -497,7 +518,8 @@ Two channels; the owner chooses one or both (open decision D2).
   answer carries the expiry and a signature the EA verifies. One key binds to a set number of account logins.
   The answer is cached: the EA keeps trading for up to 72 hours without reaching the server.
 - **EA-FR-53. Trial:** demo accounts run without a key. On a real account without a valid licence the EA runs in
-  Watch only.
+  Watch only, says why and what to do about it, and keeps asking the server (B38); once the licence is valid it
+  returns to the mode the customer chose.
 - **EA-FR-54.** An expired or revoked licence never closes or abandons open trades: the EA stops taking new
   entries and keeps managing what is open.
 - **Licence server** (direct sale only): `POST /v1/licence/check`; an admin page to issue, extend and revoke
@@ -676,7 +698,7 @@ overrule any of them; the code then follows.
 | B19 | Principle 7, EA-FR-7, EA-FR-9 | Resume is for a terminal restart. When the EA is removed from its chart (or the chart is closed, or a template replaces it) the saved mode becomes Off: attaching it again starts in Off, and Auto again needs its two clicks. A change of inputs or of the chart's timeframe keeps the mode |
 | B20 | EA-FR-9, EA-FR-44 | The panel's X does not remove the EA (the standard dialog would, without asking). The panel is folded with its own button; the EA is removed from the chart's Expert List |
 | B21 | EA-FR-41 | A trade whose position is gone is journaled only from its deals. While the closing deal is not in the account history the trade stays in the book as open (it blocks a new trade on its symbol), and after five minutes the EA says so once. It is never written off with a zero result: that loss would be missing from the loss limits |
-| B22 | EA-FR-10 | Every engine-symbol pair has its row and its switch on the panel. At most 16 pairs (was 8 until B29 added the forex pairs), shown in two columns when there are more than 6 |
+| B22 | EA-FR-10 | Every engine-symbol pair has its row and its switch on the panel. At most 18 pairs (8 until B29 added the forex pairs, 16 until B36), shown in two columns when there are more than 6 |
 | B23 | 6.1 OnInit | When MetaTrader starts the EA before it has reached the trade server, the EA waits (the chart says so) and does its start-up checks once connected. While the connection is lost the main loop decides nothing and writes nothing off |
 | B24 | EA-FR-40 | An open trade whose engine is no longer enabled (or whose symbol mapping changed) is still looked after: stop, target, time exit and the customer's Close all work from the position's own symbol; break-even, trailing and the stale exit stop, and the panel says so |
 | B25 | EA-FR-42 | A state file that exists but cannot be used (damaged, from another account, from a newer version) is renamed and kept, never overwritten; the EA starts clean in Off and the panel says why. The file also names the trade server, so two brokers with the same login number do not share state |
@@ -692,6 +714,11 @@ overrule any of them; the code then follows.
 | B35 | 7.2 E6, EA-FR-10 | **Owner decision 2026-11-21.** E6 trades BTCUSD as well as gold (`Symbols` XAUUSD,BTCUSD), with the same inputs. Because BTCUSD trades every day, E6 enters Monday to Friday only (London clock), as the overlap exists only then; gold's decisions do not change. BTCUSD is tested as gold was (lab grid and walk-forward, the holdout run once on the EA's setting, Strategy Tester, parity on the recorded BTCUSD M5 bars). The owner build allows 18 engine-symbol pairs instead of 16 (`NK_MAX_PAIRS`, only under `NEKE_OWNER_BUILD`): the owner's preset runs 15, and E6 on two symbols makes 17. The panel shows them in two columns of 9 rows. The customer EA keeps 16 |
 | B36 | 7.2 E6, EA-FR-10, EA-FR-49, principle 8 | **Owner decision 2026-11-22.** No separate owner build: E6 and the 18-pair limit are part of the one EA (`NeketraderEA.mq5`, also the Market build) for everyone. `NeketraderEA_Owner.mq5` and the `NEKE_OWNER_BUILD` switch are removed; E6's inputs sit in `EngineInputs.mqh` with the other engines'. E6 starts off, as every engine does, and the shipped presets carry it off (no preset ships an engine on unless it passed 9.3; E6 failed it on gold and BTCUSD). The customer documents describe it as experimental. This replaces B34's "never ships" |
 | B37 | 7.2 E6 | **Owner decision 2026-11-22.** "When I enable it, scalping works throughout; we use the results to learn." E6 gains `Hours`: Always (the default: every bar, every day the symbol trades, BTCUSD at weekends included, out after `MaxHoldMinutes`) or Overlap (the window of B34 and B35). The rule itself is unchanged. Always was measured in the lab before the build (`docs/strategy-search.md`, fourth search); it fails the gate like the rest of E6 |
+| B38 | EA-FR-8, EA-FR-50, EA-FR-52, EA-FR-53 | **Version 0.10.0, built.** A customer's licensed real account took no trades. Five changes, none to a trading rule. (1) A switch to Watch that the EA makes for the licence is no longer the customer's choice: the mode the customer chose is kept, and comes back by itself when the licence is valid again. A loss limit and a refused account check stay as EA-FR-8 says. (2) A licence check that did not reach the server is tried a second time at once, then again after 30 s, 60 s, 120 s and so on up to 600 s (was 600 s flat). A refusal by the server (`login_limit`, `unknown_key`, `revoked`, `expired`) is asked again after 10 minutes (was 12 hours), so a correction on the admin page reaches the customer without attaching the EA again. (3) The key is cleaned before it is sent: upper case, any Unicode dash becomes `-`, every other character outside `A-Z`, `0-9` and `-` is dropped; the server's name is escaped in the request. (4) A name in `SymbolMap` that the broker does not have no longer refuses the start: the EA searches for the base name as it does without a mapping, and says so. A preset written for Exness Standard (`XAUUSDm`) then starts on an account whose symbols carry another suffix. (5) The panel and the Experts log say why no trade is being taken, in one line, and the report carries a diagnostics section the customer can send to the seller |
+| B39 | Principle 7, 7.6, EA-FR-27, EA-FR-35, EA-FR-56 | **Owner decision 2026-11-23, built 2026-11-27 (0.10.0).** Group exits (EA-FR-56): a total take-profit, a total stop-loss and a profit lock that moves up, over the EA's open positions on one symbol and one side when there are at least two. **On by default for every customer**: the owner overrules principle 7 ("all optional exits off") and section 7.6 for this exit, knowing the record: the replay of 2026-11-20 (`docs/basket-check.md`, 67 fixed rules) did not improve the results. One change from the decision as first written: the group's result is measured in **R** (what its positions have made together, over what they risked at their first stops), not in % of equity. A threshold in % would fire on ordinary noise on an account that trades the minimum lot at several % a trade; R is the same at every size. The lock is sent as broker-side stops and never loosens a position's stop; the total TP and SL close through the EA with the labels `group_tp` and `group_sl`; every position keeps its own SL and TP. The values of the defaults were chosen in the Strategy Tester; the numbers are in `docs/basket-check.md`, whichever way they fell |
+| B40 | EA-FR-19, EA-FR-21, section 2 | **Owner decision 2026-11-23, built 2026-11-27 (0.10.0).** Up to 6 positions on one symbol: `MaxOpenTradesTotal` 6 (was 4), `MaxOpenTradesPerSymbol` 6 (was 1), `MaxTradesPerSymbolPerDay` 6 (was 1). Two guards come with it. The non-goal "no averaging down" stays: a new position on a symbol and side is refused while the EA's open positions on that symbol and side are in loss together (always on; not an input). `MaxOpenRiskPct` defaults to 2.0 (was off), the daily loss limit, so the open stops together cannot lose more than a day may. Every position is still one signal through `Entry::Decide`, sized by `Risk.mqh`, with its own SL and TP. The record the owner decided against: on the holdout year the second and later trades of a day lost (`docs/selected-check.md`). The low-balance preset keeps its own counts (2 open a pair, 8 in all, 5 a day for each engine) and no open-risk cap: its minimum lot may risk up to 20% on one trade, which a 2% cap would refuse every time. The Strategy Tester tools pin the counts and exits their recorded runs used (`tools/tester/e2e.py` `BEFORE_B40`), so those checks keep meaning what their documents say |
+| B41 | 7.2 E6, 9.3 | **Owner decision 2026-11-23, after B40.** A sixth search for a better scalper rule. E6 changes only if the walk-forward numbers of 9.3 improve on the rule as shipped (gold: profit factor 0.90, -27.9R, 687 trades) and stay positive with the spread 1.5 times wider, on at least 100 trades. The list of variants is fixed here before any run: session windows chosen on the training folds; agreement with the H1 trend; the volatility band of E1 and E2; RR 1, 1.5 and 2; break-even and ATR trailing through the rules of 7.6; the stop buffer and the minimum stop; gold alone against gold and BTCUSD; BTCUSD without weekends. Added 2026-11-27, before any run: a 120-minute hold next to 60 for the targets above 1R (in 2023 only 2% of the rule's trades reached 1.5R within an hour, so those targets could not be judged at 60 minutes). The exact grid of 216 settings a symbol is in `docs/strategy-search.md` (sixth search). The holdout year is run once, on one final candidate. The number of variants tried is reported with the result. No figure is promised: the search may end with "no better rule", and E6 then stays as it is. E6 stays off by default unless it passes the whole gate. **Result (2026-11-27, `docs/strategy-search.md`, sixth search): the bar is not met and E6 is not changed.** 432 backtests; out of sample gold profit factor 0.95 (-8.1R, 401 trades), BTCUSD 1.02 (+9.2R, 686 trades), both below zero with the spread 1.5 times wider (-15.6R, -20.1R); together +1.1R in 1087 trades (t 0.03). The H1 trend and a busy market take the rule from a clear loser to about break-even, no further. The holdout year was not touched |
+| B42 | EA-FR-48, B11 | **Owner decision 2026-11-23, built 2026-11-27 (0.10.0).** Cleanup. Removed: the EA's own DecisionDump mode and its three inputs (`DecisionDump`, `DumpFrom`, `DumpTo`; the script `DecisionDump.mq5` stays and does the same, which replaces "an EA input and also a script" in B11); ten helpers that nothing called (`NkSign`, `NkTfSeconds`, `NkTzName`, `CNkClock::IsFixed` and `IsKnown`, `CNkNews::Count`, `Available` and `NextEvent`, `CNkContext::SpecOf` and `FindTradeBySignal`); the root files `standalone-ea-PRD.md` (the PRD as first handed over; `docs/PRD.md` is the living one) and `settings.dat` (a file MetaTrader wrote, committed by accident). The Strategy Tester inputs stay, in a group named "Strategy Tester only", because customers need them to backtest; shipped presets no longer carry them (`tools/presets.py` `TESTER_ONLY`). **Kept, against the first plan:** `E2_RolloverUtc`, `E3_RolloverUtc` and `E5_RolloverUtc`. They are the reference's own parameter of each engine (`exit.rollover_utc`), each built-in pair setting carries its own, and the DecisionDump script and the hours tool read them: they do not repeat the global `RolloverUtc`, which serves the crypto rule. `CNkLicence::Url` and `Expires` are used now (the report's diagnostics, the licence end-to-end script). All six engines, the mirrors and the Market build stay |
 
 ---
 
@@ -743,8 +770,8 @@ added as a second directory; Appendix A of the PRD maps rules to files.
 - Every entry goes through `Entry::Decide`. Do not add a second copy of that decision.
 - The EA touches only positions with its own magic numbers.
 - Loss limits count only the EA's own trades, each in % of the equity it was sized on.
-- First attach starts in Off. Optional exits default to off. No preset ships switched on unless it passed the
-  gate in PRD 9.3.
+- First attach starts in Off. Optional exits default to off, except the group exits of PRD 16 B39 (owner's
+  decision of 2026-11-23). No preset ships an engine switched on unless it passed the gate in PRD 9.3.
 - No DLLs. No network calls except the licence check.
 - Never commit licence-server secrets.
 

@@ -45,7 +45,7 @@ PRESET = ROOT / "mql5" / "Presets" / "Neke" / "exness-standard.set"
 WINE_USERS = Path.home() / "Library/Application Support/net.metaquotes.wine.metatrader5/drive_c/users"
 NEWS_SOURCE = Path.home() / "Documents/projects/trading_bot/research/data/news/history.csv"
 
-LABELS = {"sl", "tp", "be", "trail", "time", "stale", "manual"}
+LABELS = {"sl", "tp", "be", "trail", "time", "stale", "manual", "group_tp", "group_sl"}
 # the engine names the EA writes -> their input slot
 SLOT_OF = {
     "range_breakout_london": "E1L",
@@ -81,12 +81,33 @@ BASE = {
     "InpShowPanel": "false",
     "InpPushNotifications": "false",
     "InpTerminalAlerts": "false",
+    # the recorded runs had no group exits (PRD 16 B39 switched them on by default); a scenario that tests them
+    # switches them on itself
+    "InpGroupExits": "false",
     "E1L_Symbols": "XAUUSD",
     "E1U_Symbols": "XAUUSD",
     "E2_Symbols": "XAUUSD",
     "E3_Symbols": "XAUUSD",
     "E5_Symbols": "USDJPY",
 }
+
+# The counts every run from the standard preset was made with, before PRD 16 B40 changed the EA's defaults to 6
+# open a symbol, 6 in all, 6 a day and an open-risk cap of 2%. The tester tools pin them, so that each recorded
+# check keeps meaning what its document says; a scenario that tests several positions a symbol sets its own.
+STANDARD_COUNTS = {
+    "InpMaxOpenTradesTotal": "4",
+    "InpMaxOpenTradesPerSymbol": "1",
+    "InpMaxTradesPerSymbolPerDay": "1",
+    "InpMaxOpenRiskPct": "0.0",
+}
+
+
+def standard_preset() -> dict:
+    """The shipped standard preset as the tester tools run it: with the counts of STANDARD_COUNTS."""
+    inputs = read_set(PRESET) if PRESET.exists() else {k: str(v) for k, v in default_inputs().items()}
+    inputs.update(STANDARD_COUNTS)
+    return inputs
+
 
 SCENARIOS = [
     Scenario(
@@ -267,6 +288,34 @@ SCENARIOS = [
         symbol="BTCUSDm",
         expect={"refused_start": "no crypto other than BTCUSD", "max_trades": 0},
     ),
+    Scenario(
+        "e1u-groups",
+        "several positions a symbol (PRD 16 B39, B40): up to 3 gold breakouts open at once, 6 a day; the total "
+        "take-profit, the total stop-loss and the lock, set tight so that each is reached; no adding to a group in "
+        "loss",
+        {
+            "E1U_Enable": "true",
+            "InpMaxOpenTradesPerSymbol": "3",
+            "InpMaxOpenTradesTotal": "6",
+            "InpMaxTradesPerSymbolPerDay": "6",
+            "InpMaxOpenRiskPct": "2.0",
+            "InpGroupExits": "true",
+            "InpGroupTakeProfitR": "0.8",
+            "InpGroupStopLossR": "0.3",
+            "InpGroupLockAtR": "0.4",
+            "InpGroupLockR": "0.1",
+        },
+        date(2025, 1, 1),
+        date(2026, 11, 1),
+        expect={
+            "several": 3,
+            "per_day": 6,
+            "min_trades": 100,
+            "labels": {"group_tp", "group_sl"},
+            "blocked": "in loss together",
+            "modifies": True,
+        },
+    ),
 ]
 
 
@@ -294,7 +343,7 @@ def prepare_news(kind: str = "history") -> None:
 
 
 def run(s: Scenario) -> Path:
-    inputs = read_set(PRESET) if PRESET.exists() else {k: str(v) for k, v in default_inputs().items()}
+    inputs = standard_preset()
     inputs.update(BASE)
     inputs.update(s.inputs)
     return run_tester(
@@ -529,17 +578,27 @@ def audit(s: Scenario, out: Path) -> dict:
                 problems.append(
                     f"trade {row.ticket} ({row.engine} {row.base}) opened at {row.open_t} outside its window"
                 )
-        # one trade per pair per day (TradesPerDayScope = Pair) and one open at a time per symbol
+        # one trade per pair per day (TradesPerDayScope = Pair) and one open at a time per symbol; a scenario
+        # with several positions a symbol (`several`: its cap for both) is held to that cap instead
+        cap = int(s.expect.get("several", 1))
+        day_cap = int(s.expect.get("per_day", cap))
         per_day = trades.groupby([trades["base"], trades["open_t"].dt.date]).size()
-        if (per_day > 1).any():
-            problems.append(f"more than one trade per pair per day: {per_day[per_day > 1].head(3).to_dict()}")
+        if (per_day > day_cap).any():
+            over = per_day[per_day > day_cap].head(3).to_dict()
+            problems.append(f"more than {day_cap} trade(s) per pair per day: {over}")
         ordered = trades.sort_values("open_t")
+        most_open = 0
         for base, group in ordered.groupby("base"):
-            prev_close = None
+            closes: list = []
             for row in group.itertuples():
-                if prev_close is not None and row.open_t < prev_close:
-                    problems.append(f"{base}: trade {row.ticket} opened before the previous one closed")
-                prev_close = row.close_t
+                closes = [c for c in closes if c > row.open_t]
+                if len(closes) >= cap:
+                    problems.append(f"{base}: trade {row.ticket} opened while {len(closes)} were open (cap {cap})")
+                closes.append(row.close_t)
+                most_open = max(most_open, len(closes))
+        facts["most_open_a_symbol"] = most_open
+        if cap > 1 and most_open < 2:
+            problems.append("no two positions were ever open on one symbol: the group rules were not exercised")
 
     # --- decisions: refusals and mode changes
     if len(decisions):

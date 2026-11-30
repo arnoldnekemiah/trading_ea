@@ -48,6 +48,13 @@ struct NkRiskConfig
    double            high_vol_multiplier;
    datetime          drawdown_peak_since;        // UTC; 0 = all time
    int               approval_timeout_seconds;
+   //--- several positions on one symbol (PRD 16 B39, B40; no reference: the old bot held one a symbol)
+   bool              no_add_to_losing_group;     // no new position while those on its symbol and side lose together
+   bool              group_exits;                // EA-FR-56
+   double            group_take_profit_r;        // 0 = off
+   double            group_stop_loss_r;          // 0 = off
+   double            group_lock_at_r;            // 0 = off
+   double            group_lock_r;
   };
 
 void NkRiskDefaults(NkRiskConfig &c)
@@ -81,6 +88,13 @@ void NkRiskDefaults(NkRiskConfig &c)
    c.high_vol_multiplier = 1.0;
    c.drawdown_peak_since = 0;
    c.approval_timeout_seconds = 300;
+   //--- the reference's behaviour: one position a symbol, so no group. The EA's inputs switch these on (B39, B40)
+   c.no_add_to_losing_group = false;
+   c.group_exits = false;
+   c.group_take_profit_r = 0.0;
+   c.group_stop_loss_r = 0.0;
+   c.group_lock_at_r = 0.0;
+   c.group_lock_r = 0.0;
   }
 
 //--- "5:0.5,10:0.25" -> drawdown steps; false when the text cannot be read
@@ -291,6 +305,8 @@ struct NkAccountState
    double            open_risk_pct;    // the open trades' risk to their stops, % of equity
    string            open_bases[];     // the open EA trades, for the currency exposure cap
    int               open_sides[];
+   int               group_open;       // open EA trades on the signal's symbol AND side (B40)
+   double            group_net;        // their floating result together, money (profit + swap)
   };
 
 void NkAccountStateClear(NkAccountState &s)
@@ -307,6 +323,8 @@ void NkAccountStateClear(NkAccountState &s)
    s.open_risk_pct = 0.0;
    ArrayResize(s.open_bases, 0);
    ArrayResize(s.open_sides, 0);
+   s.group_open = 0;
+   s.group_net = 0.0;
   }
 
 //--- why a loss limit is breached, "" when none is (reference: account_breach)
@@ -428,7 +446,8 @@ void NkRiskRefuse(NkRiskDecision &d, const ENUM_NK_VERDICT verdict, const string
    d.risk_amount = 0.0;
   }
 
-//--- in the PRD's order: loss limits; open trades in total; open trades on the symbol; trades per pair per
+//--- in the PRD's order: loss limits; open trades in total; open trades on the symbol; no adding to a group in
+//    loss (B40); trades per pair per
 //    day; the signal's time window; the spread cap (no cap set: refused); the weekend rule; the news blackout;
 //    the currency exposure cap; adaptive risk; the size; the open-risk cap.
 void NkCheckEntry(const NkSignal &signal, const NkSpec &spec, const NkTick &tick, const NkRiskConfig &c,
@@ -449,6 +468,14 @@ void NkCheckEntry(const NkSignal &signal, const NkSpec &spec, const NkTick &tick
    if(s.open_on_symbol >= c.max_open_per_symbol)
      {
       NkRiskRefuse(d, NK_BLOCK, StringFormat("open trades on %s >= max %d", signal.base, c.max_open_per_symbol));
+      return;
+     }
+   //--- B40: the non-goal "no averaging down". A position is added only to a group that is not in loss
+   if(c.no_add_to_losing_group && s.group_open > 0 && s.group_net < 0)
+     {
+      NkRiskRefuse(d, NK_BLOCK, StringFormat("the %d open %s %s trade(s) are in loss together (%.2f): no adding to a "
+                                             "losing group", s.group_open, NkSideName(signal.side), signal.base,
+                                             s.group_net));
       return;
      }
    if(s.trades_today >= c.max_trades_per_symbol_per_day)

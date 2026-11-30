@@ -4,6 +4,12 @@ Part of the one EA, `NeketraderEA.ex5`, for everyone (PRD 7.2 E6, section 16 B34
 switched off. **It failed the validation gate on gold and BTCUSD.** It is there to learn from on a demo account, not
 to make money: in every test it lost, and at every hour it lost much more than in the London-New York overlap.
 
+**A search for a better rule (2026-11-27) did not find one.** 216 combinations of hours, an H1 trend filter, a
+busy-market filter, larger targets, longer holds, break-even, trailing and wider stops were tested on each symbol
+(`docs/strategy-search.md`, sixth search). The best the test could choose, out of sample, was about break-even
+(gold -8.1R in 401 trades, BTCUSD +9.2R in 686) and below zero with a slightly wider spread. The rule was not
+changed.
+
 ## What it does
 
 On 5-minute bars of gold and BTCUSD, in the direction of the short-term trend, after a dip to the 20-bar average:
@@ -14,7 +20,7 @@ On 5-minute bars of gold and BTCUSD, in the direction of the short-term trend, a
 - **Stop:** 0.2 ATR beyond the low (high) of those 3 bars, and only when that is 0.5 to 2 ATR from the price.
 - **Target:** 1R (as far as the stop). **Time exit:** 60 minutes after the entry.
 - **How many:** at most 4 trades a day on each symbol, on its own count, so it never uses up another engine's
-  turn; one open trade a symbol with the standard preset. No trade while the spread is over 25% of the stop.
+  turn; up to 6 open trades a symbol with the standard preset (one until 0.9.1), never added to losing ones. No trade while the spread is over 25% of the stop.
 - **When** (input **Hours**):
   - **Always** (the default): every bar, at any hour, every day the market is open. BTCUSD trades at weekends
     too; gold from Sunday night to Friday night.

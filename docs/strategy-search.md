@@ -177,6 +177,7 @@ t -2.37).
 | Gold, EURUSD, GBPUSD, BTCUSD, overlap pullback and burst | fourth search | 3032 | -398.8R |
 | Gold and BTCUSD, the same pullback at every hour | fourth search (B37) | 4322 | -605.0R |
 | The spec's band-fade scalp in quiet regimes, four symbols | fifth search | 308 | -16.2R |
+| Gold and BTCUSD, the overlap pullback with filters, hours and exits chosen walk-forward | sixth search | 1087 | +1.1R (-35.7R at 1.5x spread) |
 
 ## Fourth search: the owner's overlap scalper (2026-11-21)
 
@@ -388,3 +389,104 @@ within 2R, the swaps it leaves out.)
   significant on 154 trades), nothing at Raw, and made the Standard scalp worse. The free-roll lock held: no
   layered basket closed below zero in the replay, at the lab's slippage. A fast market that gaps past several
   stops at once can still break it.
+
+## Sixth search: a better scalper rule? (2026-11-27, PRD 16 B41)
+
+The owner asked for the scalper (E6) to be improved. The bar, fixed in B41 before any run: E6 changes only if the
+walk-forward numbers improve on the rule as shipped (gold: profit factor 0.90, -27.9R, 687 trades) and stay
+positive with the spread 1.5 times wider, on at least 100 trades. No figure was promised.
+
+### A look at 2023 first (in sample for every fold)
+
+2023 is never a test window of the walk-forward, so it can be looked at freely. The pullback rule at every hour,
+up to 20 trades a day, 1R target, out within 60 minutes:
+
+| 2023, after costs | Gold: trades | Win | Profit factor | BTCUSD: trades | Win | Profit factor |
+|---|---|---|---|---|---|---|
+| Every hour | 2785 | 42% | 0.65 | 2301 | 37% | 0.56 |
+| London 00:00-07:00, weekdays | 817 | 39% | 0.57 | 496 | 34% | 0.49 |
+| London 08:00-12:00 | 566 | 46% | 0.74 | 250 | 40% | 0.58 |
+| London 13:00-16:00 (the overlap) | 324 | 48% | 0.86 | 295 | 45% | 0.79 |
+| London 16:00-20:00 | 525 | 42% | 0.67 | 423 | 43% | 0.69 |
+| Weekends | 12 | | | 410 | 27% | 0.36 |
+| Only with the H1 trend | 1855 | 42% | 0.67 | 1602 | 38% | 0.58 |
+| ATR rank 70-100 (busy market) | 833 | 45% | 0.77 | 1030 | 42% | 0.67 |
+| ATR rank 0-30 (quiet market) | 837 | 40% | 0.59 | 345 | 32% | 0.43 |
+| Stop buffer 0.5 ATR, stop at least 1 ATR | 2185 | 41% | 0.66 | 2171 | 37% | 0.54 |
+
+- The median spread is 12.5% of the stop on gold and 18% on BTCUSD. A coin flip with a 1R target and that cost
+  wins about 44% of the time. The rule wins 42% on gold: **its entry is no better than chance, and the spread
+  does the rest.**
+- Only 25% of gold trades were ever 1R in profit within the hour, and 2% reached 1.5R.
+- No block of hours and no filter is above 1.0. The overlap and a busy market lose least.
+
+### The candidates (fixed before any run)
+
+The pullback rule on M5, 4 trades a day, London weekdays, every combination of:
+
+| What | Values |
+|---|---|
+| Entry window (London time) | 13:00-15:45, out by 16:00 (as shipped) / 13:00-19:45, out by 20:00 / 08:00-15:45, out by 16:00 |
+| H1 trend | off / only with the last closed H1 bar's side of its EMA(50) (as E2's HtfTrend) |
+| Volatility band | off / ATR rank 50-100 / ATR rank 70-100 over the last 1920 bars (as E1's VolBand) |
+| Target and hold | 1R in 60 min (as shipped) / 1.5R in 60 / 1.5R in 120 / 2R in 120 / 2R in 120 with break-even at 1R / 2R in 120 with a 2 ATR trail after 1R |
+| Stop | buffer 0.2 ATR, at least 0.5 ATR (as shipped) / buffer 0.5 ATR, at least 1 ATR |
+
+3 x 2 x 3 x 6 x 2 = **216 settings a symbol**, on gold and on BTCUSD (weekdays only, which is B41's "BTCUSD without
+weekends"; "gold alone" is gold's own row). Lab family `scalp_six`. In each 3-month test window a symbol trades
+the setting that made the most R in the 12 months before it, as in every search here.
+
+### Walk-forward, out of sample (2024-01 to 2025-10)
+
+432 backtests on 2023-01 to 2025-10 (`python -m tools.research.lab select --family scalp_six`); the holdout year
+was not touched.
+
+| Exness Standard | Trades | Win | Profit factor | Total R | t | R at 1.5x spread | Drawdown |
+|---|---|---|---|---|---|---|---|
+| Gold, E6 as shipped (fourth search) | 687 | 46% | 0.90 | -27.9 | -1.08 | -43.6 | 20.8% |
+| **Gold, sixth search** | 401 | 41% | 0.95 | -8.1 | -0.36 | -15.6 | 15.2% |
+| BTCUSD, E6 as shipped | 921 | 39% | 0.83 | -87.0 | -2.54 | -150.7 | 38.7% |
+| **BTCUSD, sixth search** | 686 | 44% | 1.02 | +9.2 | 0.32 | -20.1 | 12.0% |
+| **Both, sixth search** | 1087 | 43% | 0.99 | +1.1 | 0.03 | -35.7 | 20.1% |
+
+On Raw and Zero pricing, chosen on each account's own costs: gold 0.95 and 0.95, BTCUSD 0.99 and 1.00. All fail.
+
+What each test window traded (the setting chosen on the 12 months before it) and what it made:
+
+| Window from | Gold: chosen setting | Gold | BTCUSD: chosen setting | BTCUSD |
+|---|---|---|---|---|
+| 2024-01 | 2R in 120 min, H1 trend, ATR rank 70-100, wide stop, break-even at 1R | 44 trades, -8.5R | 2R in 120, H1 trend, ATR rank 70-100 | 46, -14.2R |
+| 2024-04 | 1R in 60, H1 trend, ATR rank 70-100 | 54, -3.7R | 1.5R in 60, H1 trend, ATR rank 70-100 | 41, -6.0R |
+| 2024-07 | 2R in 120, H1 trend, ATR rank 70-100, wide stop | 40, -10.3R | 1.5R in 60, 13:00-19:45, H1 trend, ATR rank 70-100 | 124, +10.8R |
+| 2024-10 | 2R in 120, 08:00-15:45, H1 trend, ATR rank 70-100, trail | 50, +2.6R | 1.5R in 120, 13:00-19:45, H1 trend, ATR rank 70-100 | 115, +27.2R |
+| 2025-01 | the same | 82, -4.3R | the same | 129, -11.0R |
+| 2025-04 | 2R in 120, ATR rank 50-100 | 68, -0.1R | the same | 107, +0.9R |
+| 2025-07 | 2R in 120, H1 trend, ATR rank 50-100 | 63, +16.1R | the same | 124, +1.4R |
+
+In sample, over the whole choosing period, 4 of gold's 216 settings and 1 of BTCUSD's 216 ended above zero; the
+best made +9.0R in 602 trades (gold) and +14.0R in 1153 trades (BTCUSD). The rule as shipped made -51.1R and
+-121.5R there.
+
+### What it shows
+
+- **It does not meet the bar of B41, so E6 is not changed.** The bar was: better than the rule as shipped *and*
+  still positive with the spread 1.5 times wider. Gold stays below zero; BTCUSD's +9.2R becomes -20.1R at the
+  wider spread; both together make +1.1R in 1087 trades (t 0.03), which is nothing.
+- **The filters take a clear loser to about break-even.** Every window chose a busy market (ATR rank from 50 or
+  70 up) and all but one the H1 trend. They remove the worst trades: gold's loss falls from -27.9R to -8.1R and
+  BTCUSD's from -87.0R to +9.2R, on fewer trades. What is left has no edge: the entry is still a coin flip, now
+  roughly paying its costs.
+- **The result rests on two windows.** BTCUSD's +9.2R is +38.0R in the second half of 2024 and -28.8R in the
+  other five windows; gold's best window (+16.1R) is the last.
+- **Longer holds and larger targets were chosen, but did not pay:** on the whole period no 2R setting made more
+  than +9R on gold.
+- **More hours do not help.** London's morning added to the overlap gave the three worst settings on both
+  symbols (-284R to -342R).
+- **The holdout year stays untouched**, kept for a rule that passes the walk-forward.
+
+If the owner wants E6 to lose less while it runs for learning (as B34 to B37 built it knowing it failed), the
+least bad measured setting is: overlap hours and the hours after them (13:00-19:45 London), only with the H1
+trend, only in a busy market (ATR rank 70-100). The H1 trend and the ATR rank are not inputs of E6 today: that
+would be an engine change (MQL5, mirror, fixtures, parity) and a decision for the owner, taken knowing the
+measured result is break-even at best.
+

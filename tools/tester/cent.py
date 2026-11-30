@@ -33,7 +33,6 @@ import pandas as pd
 from tools.presets import ROOT
 from tools.tester import e2e, hours
 from tools.tester import lowbalance as lb
-from tools.tester.run import read_set
 
 OUT = ROOT / "out" / "cent"
 STANDARD = ROOT / "mql5" / "Presets" / "Neke" / "exness-standard.set"
@@ -63,7 +62,7 @@ def folder(variant: str, period: str) -> Path:
 
 def run(keep: bool) -> int:
     hours.prepare()
-    preset = read_set(STANDARD)
+    preset = e2e.standard_preset()
     for period, span in lb.PERIODS.items():
         for v in VARIANTS:
             name = f"cent-{v}-{period}"

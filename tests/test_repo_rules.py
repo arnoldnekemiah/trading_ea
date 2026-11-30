@@ -120,7 +120,9 @@ def test_the_risk_defaults_are_the_prds():
         int(d["InpMaxOpenTradesTotal"]),
         int(d["InpMaxOpenTradesPerSymbol"]),
         int(d["InpMaxTradesPerSymbolPerDay"]),
-    ) == (4, 1, 1)
+    ) == (6, 6, 6)  # PRD 16 B40 (4, 1 and 1 before)
+    # B40: the open stops together cannot lose more than a day may
+    assert as_number(d["InpMaxOpenRiskPct"]) == 2.0 == as_number(d["InpMaxDailyLossPct"])
     assert as_number(d["InpMaxEntryDriftR"]) == 0.3 and as_number(d["InpMinLotMaxRiskPct"]) == 0.0
     assert int(d["InpApprovalTimeoutSeconds"]) == 300 and int(d["InpSpreadBreachSeconds"]) == 120
     assert (int(d["InpNewsMinutesBefore"]), int(d["InpNewsMinutesAfter"])) == (30, 30)
@@ -287,3 +289,58 @@ def test_panel_lines_fit_a_chart_label():
     longest_mode = "Mode: Approve"
     for added in re.findall(r'status \+= "([^"]*)"', panel):
         assert len(longest_mode + added) <= limit, added
+
+
+def test_a_licence_watch_keeps_the_customers_choice_and_gives_it_back():
+    """PRD 16 B38: a failed licence check used to overwrite the chosen mode, so Auto never returned. The switch
+    to Watch for the licence and the way back keep `chosen_mode`; a loss limit and a refused account check do
+    not use that path (EA-FR-8: only the customer switches those back)."""
+    trader = code(MQL / "Include" / "Neke" / "Trader.mqh")
+    set_mode = trader[trader.index("void              SetMode") : trader.index("string            WhyNoTrades")]
+    assert "if(!keep_choice)\n         m_ctx.chosen_mode = mode;" in set_mode
+    ea = code(MQL / "Experts" / "Neke" / "NeketraderEA.mq5")
+    kept = re.findall(r"SetMode\(([^;]*), false, true\);", ea)
+    assert len(kept) == 2 and all("licence" in call for call in kept)
+    # inside the trader (loss limits, a refused order, an unprotected position) no switch keeps the choice
+    assert not re.findall(r"SetMode\([^;]*, (?:true|false), true\);", trader)
+    restore = ea[ea.index("void RestoreChosenMode") : ea.index("void LogWhyNoTrades")]
+    assert "NkLicenceMode(g_ctx.mode, g_ctx.chosen_mode, true)" in restore and "ModeRefused(back)" in restore
+    licence = code(MQL / "Include" / "Neke" / "Licence.mqh")
+    assert "ENUM_NK_MODE NkLicenceMode(" in licence
+
+
+def test_a_symbol_map_that_names_a_missing_symbol_does_not_refuse_the_start():
+    """PRD 16 B38, EA-FR-50: the search for the base name runs also when the mapped name does not exist."""
+    symbols = code(MQL / "Include" / "Neke" / "Symbols.mqh")
+    resolve = symbols[symbols.index("string NkResolveSymbol") : symbols.index("bool NkReadSpec")]
+    assert "if(StringLen(mapped) > 0 && SymbolInfoInteger(mapped, SYMBOL_EXIST))\n      return(mapped);" in resolve
+    assert 'mapped : ""' not in resolve and "SymbolsTotal(false)" in resolve
+
+
+def test_several_positions_a_symbol_come_with_their_two_guards_and_the_group_exits():
+    """PRD 16 B39 and B40, the owner's decisions of 2026-11-23: group exits on by default; up to 6 positions a
+    symbol, never added to a group in loss, the open risk capped. The reference's own defaults (one position a
+    symbol, no group) stay in NkRiskDefaults and the mirror, so the recorded risk cases mean what they did."""
+    d = default_inputs()
+    assert d["InpGroupExits"] == "true"
+    names = ("InpGroupTakeProfitR", "InpGroupStopLossR", "InpGroupLockAtR", "InpGroupLockR")
+    tp, sl, at, keep = (as_number(d[k]) for k in names)
+    assert 0 <= sl < 1.0 and (at == 0 or keep < at) and (tp == 0 or at == 0 or at < tp)
+    ea = code(MQL / "Experts" / "Neke" / "NeketraderEA.mq5")
+    assert "g_ctx.risk.no_add_to_losing_group = true;" in ea and "InpNoAdd" not in ea  # a rule, not an input
+    assert "g_trader.ManageGroups(now);" in ea
+    risk = code(MQL / "Include" / "Neke" / "Risk.mqh")
+    defaults = risk[risk.index("void NkRiskDefaults") : risk.index("bool NkParseDrawdownSteps")]
+    assert "c.max_open_per_symbol = 1;" in defaults and "c.no_add_to_losing_group = false;" in defaults
+    assert "c.group_exits = false;" in defaults
+    check = risk[risk.index("void NkCheckEntry") :]
+    order = ("s.open_on_symbol >= c.max_open_per_symbol", "c.no_add_to_losing_group", "s.trades_today >= c.max_trades")
+    assert [check.index(x) for x in order] == sorted(check.index(x) for x in order)
+    # a group exit closes through the one close path and the lock through the one modify path; a stop is only
+    # ever improved, and every position keeps its own SL and TP
+    trader = code(MQL / "Include" / "Neke" / "Trader.mqh")
+    groups = trader[trader.index("void              ManageGroups") : trader.index("void              CloseAll")]
+    assert "TryClose(members[m], exit, now);" in groups and "m_orders.Modify(" in groups
+    assert groups.count("NkStopImproves(") == 2 and "held_tp" in groups and "OrderSend" not in groups
+    assert "m_ctx.trades[k].engine < 0" in groups  # an orphan trade is left out (B24)
+

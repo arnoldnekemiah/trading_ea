@@ -51,6 +51,31 @@ void NkTestLicence(CNkTestKit &t)
    t.EqualS(NkJsonValue(json, "issued"), "1763400000", "a JSON number without spaces");
    t.EqualS(NkJsonValue(json, "sig"), "ab12", "the last JSON value");
    t.EqualS(NkJsonValue(json, "missing"), "", "an absent JSON key");
+   //--- B38: the key as a customer pastes it, and the waits between tries
+   string want_key = "NK-7Q4M-X2PD-9KTA-HC3W";
+   t.EqualS(NkCleanLicenceKey(want_key), want_key, "a clean key is left as it is");
+   t.EqualS(NkCleanLicenceKey("  nk-7q4m-x2pd-9kta-hc3w \t\r\n"), want_key, "a key is trimmed and upper-cased");
+   string pasted = ShortToString(0x00A0) + "NK" + ShortToString(0x2013) + "7Q4M" + ShortToString(0x2014) + "X2PD"
+                   + ShortToString(0x2212) + "9KTA-HC3W" + ShortToString(0x200B);
+   t.EqualS(NkCleanLicenceKey(pasted), want_key, "long dashes become '-' and invisible characters are dropped");
+   t.EqualS(NkCleanLicenceKey(" " + ShortToString(0x200B)), "", "nothing but spaces is no key");
+   t.EqualS(NkJsonEscape("Broker \"Real\" \\ 1"), "Broker \\\"Real\\\" \\\\ 1", "a server name is escaped for the request");
+   int waits[8] = {30, 60, 120, 240, 480, 600, 600, 600};
+   for(int i = 0; i < 8; i++)
+      t.EqualL(NkLicenceRetryDelay(i + 1), waits[i], "the wait after " + IntegerToString(i + 1) + " failed tries");
+   CNkLicence shown;
+   shown.Init("", " nk-7q4m-x2pd-9kta-hc3w ", 1, "S", true, false);
+   t.EqualS(shown.KeyShown(), "NK-7Q4M-...-HC3W", "the report shows the key in part only");
+   //--- B38: the mode the licence allows; the customer's choice comes back, and Off is never left
+   t.EqualL(NkLicenceMode(NK_MODE_AUTO, NK_MODE_AUTO, false), NK_MODE_WATCH, "no licence: Auto falls to Watch");
+   t.EqualL(NkLicenceMode(NK_MODE_APPROVE, NK_MODE_APPROVE, false), NK_MODE_WATCH, "no licence: Approve falls to Watch");
+   t.EqualL(NkLicenceMode(NK_MODE_WATCH, NK_MODE_AUTO, false), NK_MODE_WATCH, "no licence: Watch stays");
+   t.EqualL(NkLicenceMode(NK_MODE_OFF, NK_MODE_AUTO, false), NK_MODE_OFF, "no licence: Off stays");
+   t.EqualL(NkLicenceMode(NK_MODE_WATCH, NK_MODE_AUTO, true), NK_MODE_AUTO, "licence valid again: back to Auto");
+   t.EqualL(NkLicenceMode(NK_MODE_WATCH, NK_MODE_APPROVE, true), NK_MODE_APPROVE, "licence valid again: back to Approve");
+   t.EqualL(NkLicenceMode(NK_MODE_WATCH, NK_MODE_WATCH, true), NK_MODE_WATCH, "a Watch the customer chose stays");
+   t.EqualL(NkLicenceMode(NK_MODE_OFF, NK_MODE_AUTO, true), NK_MODE_OFF, "Off is never left by the licence");
+   t.EqualL(NkLicenceMode(NK_MODE_AUTO, NK_MODE_AUTO, true), NK_MODE_AUTO, "a valid licence changes nothing in Auto");
    //--- the licence states that need no server
    CNkLicence demo;
    demo.Init("", "", 1, "S", true, false);
@@ -65,6 +90,8 @@ void NkTestLicence(CNkTestKit &t)
 #ifndef NEKE_MARKET_BUILD
    t.Check(demo.Licensed(), "a demo account needs no key (EA-FR-53)");
    t.Check(!no_key.Licensed(), "a real account without a key is not licensed: Watch only (EA-FR-53)");
+   t.Contains(no_key.Note(), "LicenceKey", "the message names the input to fill");
+   t.EqualS(no_key.Status(), "no key", "the diagnostics name the state");
 #endif
    t.End();
   }

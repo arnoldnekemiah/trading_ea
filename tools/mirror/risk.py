@@ -58,6 +58,13 @@ class RiskConfig:
     dd_steps: list[tuple[float, float]] = field(default_factory=list)
     high_vol_atr_ratio: float = 0.0
     high_vol_multiplier: float = 1.0
+    # several positions on one symbol (PRD 16 B39, B40; no reference: the old bot held one a symbol)
+    no_add_to_losing_group: bool = False
+    group_exits: bool = False
+    group_take_profit_r: float = 0.0
+    group_stop_loss_r: float = 0.0
+    group_lock_at_r: float = 0.0
+    group_lock_r: float = 0.0
 
 
 @dataclass
@@ -191,6 +198,8 @@ class AccountState:
     open_risk_pct: float = 0.0
     open_bases: list[str] = field(default_factory=list)
     open_sides: list[int] = field(default_factory=list)
+    group_open: int = 0  # open EA trades on the signal's symbol AND side (B40)
+    group_net: float = 0.0  # their floating result together, money
 
 
 def account_breach(s: AccountState, c: RiskConfig) -> str:
@@ -292,6 +301,16 @@ def check_entry(
         return BLOCK, f"open trades {s.open_total} >= max {c.max_open_total}", 0.0, 0.0
     if s.open_on_symbol >= c.max_open_per_symbol:
         return BLOCK, f"open trades on {base} >= max {c.max_open_per_symbol}", 0.0, 0.0
+    # B40: the non-goal "no averaging down". A position is added only to a group that is not in loss
+    if c.no_add_to_losing_group and s.group_open > 0 and s.group_net < 0:
+        name = "buy" if side > 0 else "sell"
+        return (
+            BLOCK,
+            f"the {s.group_open} open {name} {base} trade(s) are in loss together ({s.group_net:.2f}): "
+            "no adding to a losing group",
+            0.0,
+            0.0,
+        )
     if s.trades_today >= c.max_trades_per_symbol_per_day:
         return BLOCK, f"already traded {base} today", 0.0, 0.0
     if expires > 0 and now_utc >= expires:

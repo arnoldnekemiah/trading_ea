@@ -125,10 +125,37 @@ Open the inputs, group **Risk**. The defaults are deliberately careful.
 | RiskPerTradePct | 0.5 | Each trade risks this % of your equity if its stop is hit |
 | MaxDailyLossPct | 2.0 | The EA's own loss in a day that switches it Off |
 | MaxDrawdownPct | 10.0 | The EA's own fall from its best result that switches it Off |
-| MaxOpenTradesTotal | 4 | Open EA trades at once |
-| MaxOpenTradesPerSymbol | 1 | Open EA trades on one symbol |
-| MaxTradesPerSymbolPerDay | 1 | New trades on one symbol in a day |
+| MaxOpenTradesTotal | 6 | Open EA trades at once |
+| MaxOpenTradesPerSymbol | 6 | Open EA trades on one symbol. A trade is added only while the open ones on that symbol and side are not in loss together |
+| MaxTradesPerSymbolPerDay | 6 | New trades on one symbol in a day |
+| MaxOpenRiskPct | 2.0 | The most all open trades together may lose at their stops, in % of equity. A new trade that would pass it is refused (0 = no cap) |
 | MaxSpreadPoints | from the preset | The widest spread the EA accepts. With no value for a symbol, the EA does not trade it |
+
+**Several trades on one symbol.** Until version 0.9.1 the EA held one trade a symbol and took one a day (4 in
+all). From 0.10.0 it may hold up to 6 on a symbol. Each is still one signal of an engine with its own stop and
+target, sized by RiskPerTradePct; the EA never adds to trades that are losing together, and never opens a trade
+that would put more than MaxOpenRiskPct at risk. More trades mean larger days in both directions: in the tests
+the second and later trades of a day did not make money on the most recent year (`selected-check.md`). To go
+back to one trade a symbol, set MaxOpenTradesPerSymbol and MaxTradesPerSymbolPerDay to `1`.
+
+### Group exits
+
+When the EA holds two or more trades on one symbol in the same direction, it also looks at them together
+(inputs, group **Group exits**). Their result together is counted in R: what they have made, over what they
+risked at their first stops. With two trades that each risked 50 USD, +1R is +100 USD together.
+
+| Input | Default | Meaning |
+|---|---|---|
+| GroupExits | true | Switches the three rules below on or off |
+| GroupTakeProfitR | 3.0 | Close them all when together they have made this many R (0 = off) |
+| GroupStopLossR | 0 (off) | Close them all when together they have lost this many R. Off by default: in the tests a total stop-loss of 0.6R cost about a third of the result |
+| GroupLockAtR / GroupLockR | 1.5 / 0.5 | From a result of GroupLockAtR on, the stops are moved so that the trades, stopped out together, still keep GroupLockR. As the result grows, the stops follow at the same distance (0 = off) |
+
+Every trade keeps its own stop and target at the broker, and the lock only ever moves a stop in the trade's
+favour, so it holds while MetaTrader is closed. The total take-profit and stop-loss are done by the EA and need
+it running. In the journal such exits are labelled `group_tp` and `group_sl`. These rules decide when trades are
+closed, not which trades are taken: they change how results arrive, and the tests do not show that they add
+profit (`basket-check.md`). A single trade on a symbol is not affected.
 
 The loss limits count only the EA's own trades. Your manual trades, deposits and withdrawals never trip them, and
 the EA never touches a trade you opened by hand.
@@ -153,8 +180,9 @@ more per trade.
 | MinLotMaxRiskPct | 0 (off) | 20: the smallest lot while it risks at most 20% of equity |
 | MaxDailyLossPct | 2 | 40 |
 | MaxDrawdownPct | 10 | 60 |
-| MaxTradesPerSymbolPerDay | 1, shared by the engines | 5 for each engine (TradesPerDayScope: engine and pair) |
-| MaxOpenTradesPerSymbol / MaxOpenTradesTotal | 1 / 4 | 2 / 8 |
+| MaxTradesPerSymbolPerDay | 6, shared by the engines | 5 for each engine (TradesPerDayScope: engine and pair) |
+| MaxOpenTradesPerSymbol / MaxOpenTradesTotal | 6 / 6 | 2 / 8 |
+| MaxOpenRiskPct | 2 | 0 (no cap: one smallest lot can be 20% here) |
 | News pause | 30 minutes before and after | 15 minutes before and after |
 
 What this means in money: one losing trade can cost up to a fifth of the account, and the EA switches itself Off
@@ -209,13 +237,30 @@ They open in Excel or any spreadsheet. Times are UTC.
 
 ## Why is it not trading?
 
-Most of the time the EA is waiting, and that is correct. Check these in order:
+Most of the time the EA is waiting, and that is correct.
 
-1. **The mode.** The EA starts in **Off** the first time it is attached to an account. Click **Auto** (or
-   **Approve**) on the panel. After MetaTrader restarts the EA resumes the mode it had; after it was removed from
-   the chart and attached again it starts in Off.
+**Start with what the EA says itself.** The Experts tab (View -> Toolbox -> Experts) carries one of two lines,
+written again whenever the answer changes:
+
+- `ready to trade: mode Auto, waiting for a signal on N engine-symbol pair(s)`: nothing is in the way. The EA is
+  waiting for its rules to give a signal (see "The hours" below).
+- `not trading: <reason>. What to do: <step>`: follow the step.
+
+The panel's top line says the same in short. For support, click **Report** on the panel and send the file it
+names (`MQL5\Files\Neke\<your account number>\report-<date>.html`): its Diagnostics section holds the mode, the
+licence answer, your broker's symbol names and each engine's last decision. It holds no password and only part
+of the licence key.
+
+Then check these in order:
+
+1. **The mode.** The EA starts in **Off** the first time it is attached to an account. Click **Auto** on the
+   panel, then **Auto** again within 6 seconds (or **Approve**, one click). After MetaTrader restarts the EA
+   resumes the mode it had; after it was removed from the chart and attached again it starts in Off. A signal
+   that comes while the mode is Off is named in the Experts tab once a day for each engine and symbol, with "not
+   traded, the mode is Off".
 2. **The hours.** Each engine enters only in its own hours, on weekdays (BTCUSD also at weekends). Outside them
-   the Experts tab says "outside entry window" or "outside session", and nothing is wrong.
+   the panel's row for that engine and the file `decisions.csv` say "outside entry window" or "outside session",
+   and nothing is wrong.
 
    | Engine | Enters (UTC) | In East Africa (UTC+3) |
    |---|---|---|
@@ -230,8 +275,20 @@ Most of the time the EA is waiting, and that is correct. Check these in order:
 3. **The engines.** Every preset arrives with all engines off. Set **Enable** to `true` for at least one
    (section 5).
 4. **The licence (real accounts).** Without a valid licence check the EA allows only Off and Watch. The panel
-   and the Experts tab say why. "could not be reached" means the internet connection or the allowed address
-   (section 2): the EA tries again every 10 minutes, or at once when you attach it again.
+   and the Experts tab say why, and the EA keeps asking by itself:
+   - "add https://... under Tools -> Options -> Expert Advisors -> Allow WebRequest for listed URL": do that
+     (section 2). The EA looks again every 30 seconds.
+   - "could not be reached": the internet connection. The EA tries again after 30 seconds, then 1, 2, 4 and 8
+     minutes, then every 10 minutes.
+   - "the licence key is not known": check the key against the one you were sent. Spaces and long dashes from a
+     pasted key do not matter; a wrong letter does.
+   - "already used on its maximum number of accounts": the key is tied to another account number. The message
+     names yours: send it to us and we release the other one. The EA asks again every 10 minutes, so you do not
+     need to attach it again after we did.
+
+   If you had chosen Auto or Approve and the licence check then failed, the EA goes to Watch and the panel says
+   "Paper only; Auto returns with the licence": it goes back by itself when the licence is valid. Click **Watch**
+   if you want it to stay in Watch.
 5. **The balance against the smallest lot.** The EA never risks more than your settings allow. When even the
    smallest lot (0.01) would risk more, the signal is refused and the Experts tab says "blocked (risk): size ...
    is below the minimum". Rough figures on Exness Standard in November 2026:
@@ -254,6 +311,7 @@ changes the results: the tests in `validation.md` let every trade run to its sto
 |---|---|
 | "did not start: this is a netting account" | The EA needs a hedging account. Ask your broker for one |
 | "symbol XAUUSD ... was not found at this broker" | Set **SymbolMap** to your broker's name, e.g. `XAUUSD=GOLD` |
+| "SymbolMap names symbols this broker does not have; using XAUUSD -> ..." | The preset was written for another account type. The EA found your broker's symbol by itself and trades it; check that the name shown is the one you want, then correct **SymbolMap** to remove the message |
 | "another Neketrader EA is already running on this account" | Remove the EA from the other chart |
 | "XAUUSD has no spread cap" | Load the preset, or set **MaxSpreadPoints**, e.g. `XAUUSD=300` |
 | "Algo Trading is switched off in the terminal" | Click the Algo Trading button in the toolbar |

@@ -11,8 +11,8 @@ added as a second directory; Appendix A of the PRD maps rules to files.
 - Every entry goes through `Entry::Decide`. Do not add a second copy of that decision.
 - The EA touches only positions with its own magic numbers.
 - Loss limits count only the EA's own trades, each in % of the equity it was sized on.
-- First attach starts in Off. Optional exits default to off. No preset ships switched on unless it passed the
-  gate in PRD 9.3.
+- First attach starts in Off. Optional exits default to off, except the group exits of PRD 16 B39 (owner's
+  decision of 2026-11-23). No preset ships an engine switched on unless it passed the gate in PRD 9.3.
 - No DLLs. No network calls except the licence check.
 - Never commit licence-server secrets.
 
@@ -27,7 +27,7 @@ added as a second directory; Appendix A of the PRD maps rules to files.
 - Run `pytest` and `ruff check .` before declaring a task done; compile the EA with zero warnings.
 - Cite EA-FR numbers in commit messages. Commit only when the owner asks.
 
-## Commands and conventions of this build (added 2026-11-17 with version 0.9.0)
+## Commands and conventions of this build (section added 2026-11-17; the version is `NK_VERSION` in `Types.mqh`)
 - Compile: `scripts/compile.sh` (MetaEditor through the Wine of `MetaTrader 5.app`; builds in `build/MQL5/`, writes
   nothing into the MetaTrader installation, works while MetaTrader is open). Output: `build/ex5/`.
 - Tests: `.venv/bin/pytest` and `.venv/bin/ruff check .`; the licence server has its own (`licence-server/README.md`).

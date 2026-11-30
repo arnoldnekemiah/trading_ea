@@ -3,6 +3,88 @@
 Every release has an entry (EA-FR-55). The version is `NK_VERSION` in `mql5/Include/Neke/Types.mqh` and is shown
 in the panel's title. The state file format is `NK_STATE_VERSION`; a newer EA reads an older file.
 
+## 0.10.0 (2026-11-23), not released
+
+Three parts. (1) A customer's real account with an approved licence took no trades: fixed, with no trading
+rule changed. (2) By the owner's decision, several positions on one symbol with group exits, on by default:
+**this changes how the EA trades with its default inputs.** (3) A cleanup. The scalper search of PRD 16 B41 found
+no better rule, and engine E6 is unchanged.
+
+**Changed defaults and new rules (PRD 16 B39, B40, EA-FR-56): read this before updating.**
+
+- `MaxOpenTradesTotal` 6 (was 4), `MaxOpenTradesPerSymbol` 6 (was 1), `MaxTradesPerSymbolPerDay` 6 (was 1),
+  `MaxOpenRiskPct` 2.0 (was off). A preset saved from an older version keeps the values it carries.
+- A position is added on a symbol only while the EA's open positions on that symbol and side are not in loss
+  together (always on, not an input): no averaging down.
+- **Group exits**, on by default (`GroupExits`): when two or more of the EA's positions are open on one symbol
+  and side, a total take-profit (`GroupTakeProfitR`), a total stop-loss (`GroupStopLossR`) and a lock that moves
+  the stops up (`GroupLockAtR`, `GroupLockR`), all measured in R of the group. Exits by the first two are
+  labelled `group_tp` and `group_sl`. Every position keeps its own SL and TP at the broker; the lock only ever
+  improves a stop. A single position on a symbol is not affected. Paper trades follow the same rules.
+- The panel shows the open groups with their result and lock in its last line.
+- The record behind the decision, which the owner took knowing it: fixed total exits did not improve results
+  (`docs/basket-check.md`), and the second and later trades of a day lost on the most recent year
+  (`docs/selected-check.md`). To trade as before, set the two per-symbol counts to 1.
+- The low-balance preset keeps its own counts (2 open a pair, 8 in all, 5 a day for each engine) and has no
+  open-risk cap.
+
+**Removed (PRD 16 B42):** the EA's own DecisionDump mode with its inputs `DecisionDump`, `DumpFrom` and `DumpTo`
+(the script `DecisionDump` does the same); ten helpers nothing called; the root files `standalone-ea-PRD.md` and
+`settings.dat`. The Strategy Tester inputs are now in a group "Strategy Tester only" and are no longer written
+into the shipped presets.
+
+Fixed (PRD 16 B38):
+
+- **A failed licence check no longer leaves the EA in Watch for good.** The switch to Watch for the licence used
+  to replace the mode the customer had chosen, so Auto never came back, also after a restart. The chosen mode is
+  now kept and returns by itself when the licence is valid. A click on Watch makes Watch the choice.
+- **The licence is asked again much sooner.** A check that did not reach the server is repeated once at once
+  (a server that was asleep misses the first request), then after 30 s, 1, 2, 4 and 8 minutes, then every 10
+  minutes (was every 10 minutes from the start). A refusal by the server is asked again after 10 minutes (was 12
+  hours), so releasing a key on the admin page reaches the customer without attaching the EA again. A missing
+  WebRequest permission is looked at every 30 seconds.
+- **A pasted key works.** Spaces, invisible characters and long dashes are removed and the key is upper-cased
+  before it is sent; the server answered such a key with "not known" or refused the request.
+- **A preset's symbol names no longer refuse the start.** `SymbolMap=XAUUSD=XAUUSDm` on an account whose gold is
+  `XAUUSD` or `XAUUSDc` ended with "symbol XAUUSD was not found". The EA now searches for the broker's own name,
+  as it does without a mapping, and says which one it took.
+
+Added:
+
+- The Experts tab says why no trade is being taken and what to do (`not trading: ... What to do: ...`), or
+  `ready to trade: ...`, whenever the answer changes. A signal that arrives while the mode is Off is named there
+  once a day for each engine and symbol.
+- The panel's top line: "Click Auto twice to trade" in Off, "Auto returns with the licence" in a licence Watch,
+  "Not trading: ..." in Auto or Approve when something else is in the way.
+- The report (the panel's Report button) has a Diagnostics section: version, account, mode and the mode changes
+  of this run, the licence answer with the key shown in part, the terminal's and the account's trading
+  permissions, and for each engine and symbol the broker's symbol, its switch, its spread cap and its last
+  decision. The licence messages name the next step (which input, which account number to release).
+
+Changed papers: PRD 16 B38 to B42 and EA-FR-8, 19, 21, 35, 50, 53 and the new EA-FR-56; `CLAUDE.md` (the group
+exits are the one exception to "optional exits default to off", by the owner's decision); the install guide's
+"Why is it not trading?", its risk settings and a new part "Group exits".
+
+Tools and checks (no change to the EA):
+
+- Tools: a sixth strategy search (2026-11-27, PRD 16 B41), for a better scalper rule: `python -m tools.research.lab
+  select --family scalp_six`, 216 settings a symbol (hours, an H1 trend filter, a busy-market filter, targets of
+  1R to 2R, 60- and 120-minute holds, break-even, trailing, wider stops) on gold and BTCUSD. Out of sample the
+  best the walk-forward could choose is about break-even (profit factor 0.95 on gold, 1.02 on BTCUSD) and below
+  zero with the spread 1.5 times wider. It does not meet the bar set before the runs, so E6 is unchanged and the
+  holdout year untouched. Results: `docs/strategy-search.md`, `docs/scalper.md`.
+- Tools: every Strategy Tester tool that starts from the standard preset pins the counts its recorded runs
+  used (one trade a pair a day, one open a symbol, 4 in all, no open-risk cap, no group exits:
+  `tools/tester/e2e.py` `STANDARD_COUNTS`), so those checks keep meaning what their documents say. A twentieth
+  scenario, `e1u-groups`, runs several positions a symbol with the group exits.
+- Tools: `python -m tools.tester.groups` chooses the group exits' default values in the Strategy Tester (five
+  variants on the six combinations, both periods). Results: `docs/basket-check.md`.
+- Tools: `python -m tools.tester.selected` runs the six engine-pair combinations that lost in neither period of
+  `docs/validation.md` together in the Strategy Tester, at four daily-trade counts, and on 100 USD (owner's
+  questions of 2026-11-27). Together: profit factor 1.19 and 1.13, flattered by the selection. More trades a day
+  did not pay: the second and later trades of a day lost on the holdout. `presets` writes the two tested
+  configurations to `build/presets/` for the owner (never shipped). Results: `docs/selected-check.md`.
+
 ## 0.9.1 (2026-11-20), not released
 
 Fixes from the first two days of use on a demo account and one evening on a real account. No trading rule

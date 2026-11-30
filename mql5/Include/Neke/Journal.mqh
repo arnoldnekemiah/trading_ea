@@ -349,9 +349,11 @@ string NkReportSection(const NkClosed &ledger[], const int count, const bool pap
    return(s);
   }
 
-//--- write the report; returns the file name, "" when it could not be written
+//--- write the report; returns the file name, "" when it could not be written.
+//    `diagnostics` (B38): an HTML section the caller built, put after the results
 string NkWriteReport(const NkClosed &ledger[], const int count, const datetime now_utc, const int days,
-                     const string dir, const int flags, const long login, const string currency)
+                     const string dir, const int flags, const long login, const string currency,
+                     const string diagnostics = "")
   {
    datetime from_utc = (days > 0) ? now_utc - (datetime)days * 86400 : 0;
    string stamp = TimeToString(now_utc, TIME_DATE);
@@ -372,6 +374,10 @@ string NkWriteReport(const NkClosed &ledger[], const int count, const datetime n
    html += NkReportSection(ledger, count, true, from_utc);
    html += "<p class=\"note\">R is a trade's result divided by the amount risked on it. Paper trades have no size: "
            "their results are in R only. Past results, live or paper, do not predict future results.</p>\r\n";
+   if(StringLen(diagnostics) > 0)
+      html += diagnostics + "<p class=\"note\">When the EA takes no trades, send this file to the seller: the "
+              "diagnostics say what it is waiting for. The file holds no password and only part of the licence key."
+              "</p>\r\n";
    html += "</body></html>\r\n";
    FileWriteString(h, html);
    FileClose(h);

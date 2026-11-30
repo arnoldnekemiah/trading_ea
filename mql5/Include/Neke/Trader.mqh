@@ -28,6 +28,8 @@ private:
    double            m_unknown_equity[];
    datetime          m_unknown_at[];
    int               m_unknown_count;
+   long              m_off_said[NK_MAX_PAIRS];   // B38: the UTC day a pair's signal in Off was last said in the log
+   datetime          m_lock_minute;              // EA-FR-56: the minute the group lock was last looked at
 
    //--- wait before the next try of a failed request: 5 s, 10 s, ... up to 5 minutes. Each purpose (close,
    //    stop move, restoring SL / TP) has its own timer in the trade, so one never holds another back.
@@ -41,6 +43,11 @@ private:
    bool              Due(const datetime at, const datetime now) const
      {
       return(at == 0 || now >= at);
+     }
+
+   static string     Row(const string name, const string value)
+     {
+      return("<tr><td>" + name + "</td><td style=\"text-align:left\">" + NkHtml(value) + "</td></tr>\r\n");
      }
 
    //--- the ATR series of an engine's own timeframe, to read "as of" a moment (trailing stops)
@@ -89,6 +96,8 @@ public:
       m_ctx = NULL;
       m_orders = NULL;
       m_unknown_count = 0;
+      ArrayInitialize(m_off_said, 0);
+      m_lock_minute = 0;
      }
 
    void              Init(CNkContext *context, CNkOrders *order_manager)
@@ -102,13 +111,24 @@ public:
    //+---------------------------------------------------------------+
    //--- `by_customer`: a panel click. A switch the EA makes itself (a loss limit, a refused account check)
    //    records why and stays until the customer switches back (EA-FR-8).
-   void              SetMode(const ENUM_NK_MODE mode, const string reason, const bool by_customer)
+   //    `keep_choice` (B38): the switch to Watch for the licence, and the way back. The mode the customer chose
+   //    stays in `chosen_mode`, so the EA can return to it when the licence is valid again
+   void              SetMode(const ENUM_NK_MODE mode, const string reason, const bool by_customer,
+                             const bool keep_choice = false)
      {
       if(mode == m_ctx.mode && (by_customer || reason == m_ctx.off_reason))
+        {
+         if(by_customer && m_ctx.chosen_mode != mode)
+           {
+            m_ctx.chosen_mode = mode;      // a click on the mode the licence put the EA in makes it the choice
+            m_ctx.dirty = true;
+           }
          return;
+        }
       ENUM_NK_MODE old = m_ctx.mode;
       m_ctx.mode = mode;
-      m_ctx.chosen_mode = mode;
+      if(!keep_choice)
+         m_ctx.chosen_mode = mode;
       m_ctx.off_reason = by_customer ? "" : reason;
       m_ctx.dirty = true;
       if(mode != NK_MODE_APPROVE && m_ctx.approval_count > 0)
@@ -124,6 +144,110 @@ public:
          text += ": " + reason;
       Note(-1, text);
       m_ctx.notify.Send(text);
+      //--- B38: the last 12 changes, for the report's diagnostics
+      string lines[];
+      int n = StringSplit(m_ctx.mode_history, '\n', lines);
+      string kept = "";
+      for(int i = MathMax(0, n - 11); i < n; i++)
+         if(StringLen(lines[i]) > 0)
+            kept += lines[i] + "\n";
+      m_ctx.mode_history = kept + TimeToString(m_ctx.clock.NowUtc(), TIME_DATE | TIME_SECONDS) + " UTC  " + text
+                           + (by_customer ? " (panel click)" : "");
+     }
+
+   //--- B38: what stands between the EA and a new trade right now, shortest first thing to fix; "" when nothing
+   //    does and the EA is waiting for a signal. `todo` says what the customer does about it
+   string            WhyNoTrades(string &todo) const
+     {
+      todo = "";
+      if(m_ctx.pair_count == 0)
+        {
+         todo = "open the EA's inputs, load the preset for your broker and set Enable to true for an engine";
+         return("no engine is switched on");
+        }
+      if(!m_ctx.licensed)
+        {
+         todo = m_ctx.licence_note;
+         return("no valid licence");
+        }
+      if(!m_ctx.tester)
+        {
+         string refused = Entry::TradingRefused();
+         if(StringLen(refused) > 0)
+           {
+            todo = "switch on Algo Trading in the terminal's toolbar and tick \"Allow Algo Trading\" on the EA's "
+                   "Common tab; log in with the main password, not the investor password";
+            return(refused);
+           }
+        }
+      if(m_ctx.mode == NK_MODE_OFF)
+        {
+         if(StringLen(m_ctx.off_reason) > 0)
+           {
+            todo = m_ctx.off_reason + ". Click Auto on the panel when that is solved";
+            return("the EA switched itself off");
+           }
+         todo = "click Auto on the panel, then Auto again within 6 seconds";
+         return("the mode is Off");
+        }
+      if(m_ctx.mode == NK_MODE_WATCH)
+        {
+         todo = "click Auto on the panel, then Auto again within 6 seconds";
+         return("the mode is Watch: paper trades only");
+        }
+      int on = 0, capped = 0;
+      for(int i = 0; i < m_ctx.pair_count; i++)
+        {
+         if(m_ctx.pairs[i].switch_on)
+            on++;
+         if(m_ctx.pairs[i].spec.max_spread_points > 0)
+            capped++;
+        }
+      if(on == 0)
+        {
+         todo = "click the OFF button of an engine-symbol row on the panel";
+         return("every engine-symbol switch is OFF");
+        }
+      if(capped == 0)
+        {
+         todo = "load the preset for your broker, or fill MaxSpreadPoints (for example XAUUSD=300)";
+         return("no spread cap is set");
+        }
+      return("");
+     }
+
+   //--- B38: the state a customer sends to the seller when no trade comes, as an HTML section of the report.
+   //    No key, no balance: the licence key is shown in part only
+   string            DiagnosticsHtml(void) const
+     {
+      string todo;
+      string why = WhyNoTrades(todo);
+      string s = "<h2>Diagnostics</h2>\r\n<table>\r\n";
+      s += Row("Version", NK_VERSION);
+      s += Row("Account", IntegerToString(m_ctx.login) + (m_ctx.demo ? " (demo)" : " (real)") + " on " + m_ctx.server);
+      s += Row("Mode", NkModeName(m_ctx.mode) + ", chosen by the customer: " + NkModeName(m_ctx.chosen_mode));
+      s += Row("Taking new trades", StringLen(why) == 0 ? "yes: waiting for a signal" : "NO: " + why + ". " + todo);
+      s += Row("Licence", m_ctx.licence_note);
+      s += Row("Licence check", m_ctx.licence_detail);
+      s += Row("Terminal allows Algo Trading", TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ? "yes" : "NO");
+      s += Row("This EA may trade", MQLInfoInteger(MQL_TRADE_ALLOWED) ? "yes" : "NO");
+      s += Row("Account allows trading", AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) ? "yes" : "NO");
+      s += Row("Account allows Expert Advisors", AccountInfoInteger(ACCOUNT_TRADE_EXPERT) ? "yes" : "NO");
+      s += Row("Open EA trades", IntegerToString(m_ctx.CountTrades(false)) + " live, " + IntegerToString(m_ctx.CountTrades(true))
+               + " paper");
+      s += Row("Warnings", StringLen(m_ctx.warnings) > 0 ? m_ctx.warnings : "none");
+      string history = NkHtml(StringLen(m_ctx.mode_history) > 0 ? m_ctx.mode_history : "no change since the EA started");
+      StringReplace(history, "\n", "<br>");
+      s += "<tr><td>Mode changes</td><td style=\"text-align:left\">" + history + "</td></tr>\r\n";
+      s += "</table>\r\n<table><tr><th>Engine / pair</th><th>Broker symbol</th><th>Switch</th><th>Spread cap</th>"
+           "<th>Last decision</th></tr>\r\n";
+      for(int i = 0; i < m_ctx.pair_count; i++)
+         s += "<tr><td>" + NkHtml(m_ctx.EngineLabel(m_ctx.pairs[i].engine) + " / " + m_ctx.pairs[i].base) + "</td><td>"
+              + NkHtml(m_ctx.pairs[i].spec.name) + "</td><td>" + (m_ctx.pairs[i].switch_on ? "on" : "OFF") + "</td><td>"
+              + (m_ctx.pairs[i].spec.max_spread_points > 0 ? NkNum(m_ctx.pairs[i].spec.max_spread_points) : "NONE")
+              + "</td><td style=\"text-align:left\">" + NkHtml(m_ctx.pairs[i].last_reason) + "</td></tr>\r\n";
+      s += "</table>\r\n";
+      return(s);
      }
 
    //--- can the customer switch to this mode now; "" when yes
@@ -313,6 +437,15 @@ public:
       if(m_ctx.mode == NK_MODE_OFF)
         {
          Note(signal.pair, "signal " + signal.id + " logged only (mode Off): " + head);
+         //--- B38: said in the Experts log too, once a day for each pair: a customer who waits for trades in
+         //    Off otherwise sees nothing
+         long day = (long)m_ctx.clock.NowUtc() / 86400;
+         if(signal.pair >= 0 && signal.pair < NK_MAX_PAIRS && m_off_said[signal.pair] != day)
+           {
+            m_off_said[signal.pair] = day;
+            m_ctx.notify.Log(head + ": not traded, the mode is Off (click Auto on the panel to trade). Said once a "
+                             "day for each engine-symbol pair");
+           }
          return;
         }
       NkEntry e;
@@ -1069,6 +1202,163 @@ public:
                   m_ctx.notify.Log(StringFormat("stop move of position %I64u failed: %s", ticket, out.message));
               }
            }
+        }
+     }
+
+   //+---------------------------------------------------------------+
+   //| Group exits (EA-FR-56, PRD 16 B39)                            |
+   //+---------------------------------------------------------------+
+   //--- The EA's open positions on one symbol and one side, when there are at least two, looked at together:
+   //    a total take-profit and a total stop-loss (every second) and a lock that moves the stops up (once a
+   //    minute). Live and paper trades each form their own groups. A position whose engine is not enabled any
+   //    more is left out (B24). Every position keeps its own SL and TP; a stop is only ever improved (EA-FR-27)
+   void              ManageGroups(const datetime now)
+     {
+      m_ctx.group_note = "";
+      if(!m_ctx.risk.group_exits)
+         return;
+      //--- a group exit that was decided is finished first: a close that failed is asked again, also when the
+      //    others are gone and the group is no group any more
+      for(int i = m_ctx.trade_count - 1; i >= 0; i--)
+        {
+         if(m_ctx.trades[i].paper)
+            continue;
+         string why = m_ctx.trades[i].pending_close;
+         if((why == "group_tp" || why == "group_sl") && PositionSelectByTicket(m_ctx.trades[i].ticket))
+            TryClose(i, why, now);
+        }
+      datetime minute = now - (now % 60);
+      bool lock_due = (minute != m_lock_minute);
+      m_lock_minute = minute;
+      bool seen[];
+      ArrayResize(seen, m_ctx.trade_count);
+      ArrayInitialize(seen, false);
+      for(int i = 0; i < m_ctx.trade_count; i++)
+        {
+         if(seen[i])
+            continue;
+         bool paper = m_ctx.trades[i].paper;
+         string base = m_ctx.trades[i].base;
+         int side = m_ctx.trades[i].side;
+         int members[];
+         NkGroupLeg legs[];
+         int n = 0;
+         bool readable = true, closing = false;
+         for(int k = i; k < m_ctx.trade_count; k++)
+           {
+            if(seen[k] || m_ctx.trades[k].paper != paper || m_ctx.trades[k].base != base || m_ctx.trades[k].side != side)
+               continue;
+            seen[k] = true;
+            if(m_ctx.trades[k].engine < 0 || m_ctx.trades[k].engine >= m_ctx.engine_count)
+               continue;
+            if(StringLen(m_ctx.trades[k].pending_close) > 0)
+               closing = true;                     // on its way out (a time exit, a group exit): not counted again
+            NkGroupLeg leg;
+            if(!m_ctx.GroupLeg(m_ctx.trades[k], leg))
+              {
+               readable = false;
+               continue;
+              }
+            ArrayResize(members, n + 1);
+            ArrayResize(legs, n + 1);
+            members[n] = k;
+            legs[n] = leg;
+            n++;
+           }
+         if(n < 2 || !readable || closing)
+            continue;
+         NkSpec spec;
+         if(!m_ctx.SpecFor(m_ctx.trades[members[0]], spec))
+            continue;
+         double group_r = NkGroupR(legs, n);
+         string who = StringFormat("%d %s%s %s trades", n, (paper ? "paper " : ""), NkSideName(side), base);
+         //--- the total take-profit and the total stop-loss
+         string exit = NkGroupExit(group_r, m_ctx.risk.group_take_profit_r, m_ctx.risk.group_stop_loss_r);
+         if(StringLen(exit) > 0)
+           {
+            string text = StringFormat("group %s: closing the %s at %+.2fR together", (exit == "group_tp" ? "take-profit"
+                                       : "stop-loss"), who, group_r);
+            Note(-1, text);
+            m_ctx.notify.Send(text);
+            if(paper)
+              {
+               NkTick tick;
+               if(NkGetTick(spec.name, m_ctx.clock, tick))
+                  for(int m = n - 1; m >= 0; m--)        // from the last: closing a paper trade removes it
+                     ClosePaper(members[m], exit, (side == NK_BUY ? tick.bid : tick.ask), now);
+              }
+            else
+               for(int m = n - 1; m >= 0; m--)
+                 {
+                  m_ctx.trades[members[m]].close_at = 0;
+                  TryClose(members[m], exit, now);
+                 }
+            return;                                // the book changed: the other groups are looked at next second
+           }
+         //--- the lock: one stop price at which the group, stopped out together, still makes the locked gain
+         double lock_r = NkGroupLockR(group_r, m_ctx.risk.group_lock_at_r, m_ctx.risk.group_lock_r);
+         m_ctx.group_note += (StringLen(m_ctx.group_note) > 0 ? " | " : "") + StringFormat("%s: %+.2fR together", who, group_r)
+                             + (NkIsNA(lock_r) ? "" : StringFormat(", lock %+.2fR", lock_r));
+         if(NkIsNA(lock_r) || !lock_due)
+            continue;
+         double price = NkGroupLockPrice(side, legs, n, lock_r, spec.tick_size, spec.tick_value);
+         if(NkIsNA(price) || !(price > 0))
+            continue;
+         price = NkRound(price, spec.digits);
+         //--- a step smaller than 0.05R of the group is not worth a request at the broker
+         double risk = 0.0, volume = 0.0;
+         for(int m = 0; m < n; m++)
+           {
+            risk += legs[m].risk_money;
+            volume += legs[m].volume;
+           }
+         double step = 0.05 * risk / (spec.tick_value / spec.tick_size * volume);
+         int moved = 0;
+         for(int m = 0; m < n; m++)
+           {
+            int k = members[m];
+            if(paper)
+              {
+               if(NkStopImproves(side, m_ctx.trades[k].sl, price) && (price - m_ctx.trades[k].sl) * side >= step)
+                 {
+                  m_ctx.trades[k].sl = price;
+                  m_ctx.dirty = true;
+                  moved++;
+                 }
+               continue;
+              }
+            if(!PositionSelectByTicket(m_ctx.trades[k].ticket))
+               continue;
+            double held_sl = PositionGetDouble(POSITION_SL);
+            double held_tp = PositionGetDouble(POSITION_TP);
+            if(!(held_sl > 0) || !(held_tp > 0))
+               continue;                           // Protect puts them back first (principle 1)
+            if(!NkStopImproves(side, held_sl, price) || (price - held_sl) * side < step)
+               continue;
+            if(!Due(m_ctx.trades[k].modify_at, now))
+               continue;
+            NkOrderOutcome out;
+            m_orders.Modify(m_ctx.trades[k].ticket, spec, price, held_tp, m_ctx.trades[k].signal_id, out);
+            if(out.ok)
+              {
+               m_ctx.trades[k].sl = price;
+               m_ctx.trades[k].modify_at = 0;
+               m_ctx.trades[k].modify_n = 0;
+               m_ctx.dirty = true;
+               moved++;
+              }
+            else
+              {
+               Backoff(m_ctx.trades[k].modify_at, m_ctx.trades[k].modify_n, now);
+               if(out.retcode != NK_RC_LOCAL_REFUSED)
+                  m_ctx.notify.Log(StringFormat("group lock: stop move of position %I64u failed: %s",
+                                                m_ctx.trades[k].ticket, out.message));
+              }
+           }
+         if(moved > 0)
+            m_ctx.notify.Log(StringFormat("group lock: %d stop(s) of the %s moved to %s; together they now hold %+.2fR "
+                                          "(the group is at %+.2fR)", moved, who, DoubleToString(price, spec.digits),
+                                          lock_r, group_r));
         }
      }
 

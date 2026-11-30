@@ -22,6 +22,7 @@ from datetime import date
 from pathlib import Path
 
 from tools.presets import default_inputs
+from tools.tester.e2e import STANDARD_COUNTS
 from tools.tester.plan import walk_forward_windows, write_set_file
 from tools.tester.run import read_set
 
@@ -43,6 +44,8 @@ def plan(engine: str, symbol: str, data_from: date, data_to: date, out: Path) ->
     """Write the per-window .set files into `out` and return the steps as text lines."""
     windows, holdout = walk_forward_windows(data_from, data_to)
     inputs = read_set(PRESET) if PRESET.exists() else {k: str(v) for k, v in default_inputs().items()}
+    inputs.update(STANDARD_COUNTS)  # one trade a pair a day, as every validation run (PRD 16 B40)
+    inputs["InpGroupExits"] = "false"
     inputs[f"{engine}_Enable"] = "true"
     period = PERIOD[engine]
     out.mkdir(parents=True, exist_ok=True)

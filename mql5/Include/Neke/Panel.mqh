@@ -105,6 +105,9 @@ private:
       if(mode == m_ctx.mode)
         {
          m_confirm_auto = 0;
+         //--- B38: a click on Watch while the licence holds the EA there makes Watch the customer's choice
+         //    (no return to Auto by itself). Any other click on the current mode changes nothing
+         m_trader.SetMode(mode, "", true);
          return;
         }
       string refused = m_trader.ModeRefused(mode);
@@ -164,7 +167,8 @@ private:
    void              ClickReport(void)
      {
       string file = NkWriteReport(m_ctx.ledger, m_ctx.ledger_count, m_ctx.clock.NowUtc(), m_ctx.report_days,
-                                  m_ctx.journal.Dir(), m_ctx.journal.Flags(), m_ctx.login, m_ctx.currency);
+                                  m_ctx.journal.Dir(), m_ctx.journal.Flags(), m_ctx.login, m_ctx.currency,
+                                  m_trader.DiagnosticsHtml());
       if(StringLen(file) > 0)
          Say("Report written: MQL5\\Files\\" + file);
       else
@@ -410,10 +414,23 @@ public:
          status += ". The EA switched itself off; why is in red below.";
       else
          if(m_ctx.mode == NK_MODE_OFF)
-            status += ". No new trades; open EA trades are still managed.";
+            status += ". No new trades. Click Auto twice to trade.";
          else
             if(m_ctx.mode == NK_MODE_WATCH)
-               status += ". Paper trades only; no orders.";
+              {
+               //--- B38: Watch for the licence only; the chosen mode comes back by itself
+               if(!m_ctx.licensed && m_ctx.chosen_mode != NK_MODE_WATCH && m_ctx.chosen_mode != NK_MODE_OFF)
+                  status += ". Paper only; " + NkModeName(m_ctx.chosen_mode) + " returns with the licence.";
+               else
+                  status += ". Paper trades only; no orders.";
+              }
+            else
+              {
+               string todo;
+               string why = m_trader.WhyNoTrades(todo);
+               if(StringLen(why) > 0)
+                  status += ". Not trading: " + why + ".";
+              }
       m_status.Text(Cut(status));
       m_account.Text(Cut(StringFormat("Equity %.2f %s | Today %+.2f%% (limit -%s%%)", m_ctx.equity, m_ctx.currency,
                                       m_ctx.result.day_pct, NkNum(m_ctx.risk.max_daily_loss_pct)), NK_PANEL_CHARS_HALF));
@@ -428,7 +445,7 @@ public:
          bool on = m_ctx.pairs[i].switch_on;
          m_pair_btn[i].Text(on ? "ON" : "OFF");
          m_pair_btn[i].ColorBackground(on ? clrLightGreen : clrGainsboro);
-         //--- the engine's code as the Inputs tab names it (E1L, E1U, E2, E3, E5): the reason gets the room
+         //--- the engine's code as the Inputs tab names it (E1L, E1U, E2, E3, E5, E6): the reason gets the room
          int engine = m_ctx.pairs[i].engine;
          string code = (engine >= 0 && engine < m_ctx.engine_count) ? m_ctx.engines[engine].code : "adopted";
          string line = code + " " + m_ctx.pairs[i].base + ": ";
@@ -503,6 +520,9 @@ public:
       string w1 = "";
       if(m_message_at != 0 && ticks - m_message_at <= 15000)
          w1 = m_message;
+      else
+         if(StringLen(m_ctx.group_note) > 0)
+            w1 = "Group: " + m_ctx.group_note;      // EA-FR-56: the open groups, while no click is being answered
       if(!m_ctx.licensed)
          w0 = "Licence: " + m_ctx.licence_note + ". Watch mode only." + (StringLen(w0) > 0 ? " | " + w0 : "");
       if(switched_off)

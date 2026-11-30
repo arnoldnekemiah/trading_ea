@@ -329,7 +329,7 @@ def run_name(slot: str, base: str, hours: str) -> str:
 
 
 def preset_inputs() -> dict:
-    return read_set(e2e.PRESET)
+    return e2e.standard_preset()
 
 
 def base_inputs() -> dict:

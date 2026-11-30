@@ -101,6 +101,15 @@ def default_inputs() -> dict:
 
 # never in a preset: loading one must not wipe the customer's licence key
 NOT_IN_PRESETS = ("InpLicenceKey", "InpLicenceServerUrl")
+# nor the Strategy Tester's own inputs (PRD 16 B42): they do nothing on a chart, and a customer's preset should
+# not carry "TesterMode = Auto". In the tester an input a .set file leaves out keeps the EA's default
+TESTER_ONLY = (
+    "InpTesterServerUtcOffsetHours",
+    "InpTesterServerDst",
+    "InpTesterMode",
+    "InpTesterJournal",
+    "InpDevRestartMinutes",
+)
 
 
 # Strategy Tester input sets: the broker preset with ONE engine switched on. They are development files, written
@@ -129,6 +138,9 @@ VARIANTS = {
             # loss limits loose enough for several minimum-lot losses in a day
             "InpMaxDailyLossPct": "40",
             "InpMaxDrawdownPct": "60",
+            # no cap on the open risk: one minimum lot may be 20% here, and the standard 2% cap (PRD 16 B40)
+            # would refuse every trade
+            "InpMaxOpenRiskPct": "0",
         },
     ),
 }
@@ -158,7 +170,7 @@ def changed(name: str, inputs: dict, changes: dict) -> dict:
 def shipped_inputs(name: str) -> dict:
     """A shipped preset: a broker's, or a variant of one. It never switches an engine on."""
     if name in BROKERS:
-        inputs = {k: v for k, v in default_inputs().items() if k not in NOT_IN_PRESETS}
+        inputs = {k: v for k, v in default_inputs().items() if k not in NOT_IN_PRESETS and k not in TESTER_ONLY}
         return changed(name, inputs, BROKERS[name])
     broker, changes = VARIANTS[name]
     on = sorted(k for k, v in changes.items() if k.endswith("_Enable") and str(v).lower() == "true")

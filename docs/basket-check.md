@@ -65,3 +65,68 @@ the drawdown limit within weeks.
 - Trades the EA would have added after a rule freed its caps.
 - The different sizes it would have chosen on a different balance: each trade keeps its volume.
 - The 40% daily loss limit, which was not modelled.
+
+## Group exits in the EA (2026-11-27, PRD 16 B39 and B40)
+
+The owner decided on 2026-11-23 that the EA gets group exits, switched on by default, with up to 6 positions on
+one symbol. They are built (EA-FR-56): a total take-profit, a total stop-loss and a lock over the EA's open
+positions on one symbol and side, measured in R of the group (what the positions made together over what they
+risked at their first stops), not in % of the account as the replay above. This section chooses the default
+values and reports what they do. `python -m tools.tester.groups`; 10 runs, all clean (every order with SL and
+TP).
+
+### Answer
+
+- **No group exit improved the results.** The variant chosen for the defaults (total take-profit 3R, no total
+  stop-loss, lock 0.5R from 1.5R) ended 2.1R below "no group exits" on both periods: it is the one that does
+  least harm, as the rule fixed before the runs asked for.
+- **A total stop-loss costs.** At 0.6R it closed 243 trades early on 2023 to 2025 and took the result from
+  +119.4R to +74.3R, with a deeper fall (16.0% against 12.6%). On the holdout it made +1.8R more. It ships off.
+- **The total take-profit was never reached**, at 2R or at 3R, in 34 months and in the holdout year: groups here
+  are two or three positions, and their own targets and time exits close them first.
+- **The lock alone** (0.25R from 1R) gave back 7.9R and 2.1R.
+- This agrees with the replay of 2026-11-20 above: closing trades together decides when they are closed, not
+  which are taken.
+
+### What 6 positions a symbol do (group exits off)
+
+| The six combinations, 10,000 USD, 0.5% a trade | 2023-01 to 2025-10 | Holdout |
+|---|---|---|
+| One trade a pair a day, one open a symbol (`docs/selected-check.md`, A) | 1085 trades, profit factor 1.19, +95.6R, deepest fall 12.8% | 383 trades, 1.13, +25.5R, 9.3% |
+| The new defaults: 6 open a symbol, 6 a day, open risk capped at 2%, no adding to a group in loss (N) | 1706 trades, 1.17, +119.4R, 12.6% | 598 trades, 1.07, +28.2R, 12.3% |
+
+More trades and more R in total, at a lower profit factor and, on the holdout, a deeper fall. At most 4
+positions were ever open on one symbol. The six were picked on both periods (`docs/selected-check.md`), so both
+rows are flattered alike.
+
+### The runs
+
+The six combinations of `tools/tester/selected.py` on the EA's new counts; only the group exits differ.
+
+#### Choosing period: 2023-01-02 to 2025-10-15
+
+| Variant | Trades | Win | Profit factor | Total R | t | R at 1.5x spread | Drawdown | Most open a symbol | Closed by the group |
+|---|---|---|---|---|---|---|---|---|---|
+| N: group exits off | 1706 | 45% | 1.17 | +119.4 | 2.56 | +88.6 | 12.6% | 4 | 0 (take-profit 0, stop-loss 0) |
+| G1: total take-profit 2R, total stop-loss 0.6R, lock 0.25R from 1R | 1722 | 44% | 1.10 | +74.3 | 1.65 | +43.2 | 16.0% | 4 | 243 (take-profit 0, stop-loss 243) |
+| G2: no take-profit, total stop-loss 0.6R, lock 0.25R from 1R | 1722 | 44% | 1.10 | +74.3 | 1.65 | +43.2 | 16.0% | 4 | 243 (take-profit 0, stop-loss 243) |
+| G3: total take-profit 3R, no stop-loss, lock 0.5R from 1.5R | 1707 | 45% | 1.17 | +117.3 | 2.53 | +86.4 | 12.6% | 4 | 0 (take-profit 0, stop-loss 0) |
+| G4: the lock alone: 0.25R from 1R | 1708 | 46% | 1.17 | +111.5 | 2.45 | +80.6 | 13.2% | 4 | 0 (take-profit 0, stop-loss 0) |
+
+#### Holdout: 2025-10-16 to 2026-11-01
+
+| Variant | Trades | Win | Profit factor | Total R | t | R at 1.5x spread | Drawdown | Most open a symbol | Closed by the group |
+|---|---|---|---|---|---|---|---|---|---|
+| N: group exits off | 598 | 44% | 1.07 | +28.2 | 1.00 | +20.2 | 12.3% | 4 | 0 (take-profit 0, stop-loss 0) |
+| G1: total take-profit 2R, total stop-loss 0.6R, lock 0.25R from 1R | 604 | 43% | 1.09 | +30.0 | 1.10 | +22.0 | 14.0% | 4 | 74 (take-profit 0, stop-loss 74) |
+| G2: no take-profit, total stop-loss 0.6R, lock 0.25R from 1R | 604 | 43% | 1.09 | +30.0 | 1.10 | +22.0 | 14.0% | 4 | 74 (take-profit 0, stop-loss 74) |
+| G3: total take-profit 3R, no stop-loss, lock 0.5R from 1.5R | 598 | 44% | 1.07 | +26.1 | 0.93 | +18.1 | 12.3% | 4 | 0 (take-profit 0, stop-loss 0) |
+| G4: the lock alone: 0.25R from 1R | 598 | 45% | 1.07 | +26.1 | 0.95 | +18.2 | 15.5% | 4 | 0 (take-profit 0, stop-loss 0) |
+
+
+**Chosen for the defaults: G3.** `GroupTakeProfitR` 3.0, `GroupStopLossR` 0 (off), `GroupLockAtR` 1.5,
+`GroupLockR` 0.5.
+
+In the Strategy Tester scenario `e1u-groups` (gold breakouts, up to 3 open, the exits set tight so that each is
+reached) all three rules ran: 50 trades closed by the total take-profit, 145 by the total stop-loss, 310 stops
+moved by the lock, and 201 entries refused because the open positions on that side were in loss together.

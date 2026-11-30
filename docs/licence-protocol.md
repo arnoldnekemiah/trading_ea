@@ -14,7 +14,7 @@ A change here is made in both places in the same commit.
 
 | Field | Meaning |
 |---|---|
-| `key` | The customer's licence key, as typed into the EA input |
+| `key` | The customer's licence key from the EA input, cleaned by the EA: upper case, any Unicode dash as `-`, every character outside `A-Z`, `0-9` and `-` dropped |
 | `login` | MT5 account login (integer) |
 | `server` | MT5 trade server name |
 | `version` | EA version |
@@ -69,7 +69,18 @@ The EA stores the last `ok` answer with its request nonce in `MQL5/Files/Neke/li
 server cannot be reached, a stored answer whose signature verifies, whose `expires` is in the future and whose
 `issued` is at most 72 hours old keeps entries allowed. The EA asks the server at start and then every 12 hours.
 
+## When the EA asks again (PRD 16 B38)
+
+| Last result | Next request |
+|---|---|
+| `ok` | after 12 hours |
+| Any other status (`expired`, `revoked`, `unknown_key`, `login_limit`) | after 10 minutes |
+| No HTTP answer (connection failed or timed out after 15 seconds) | once more at once, unless the stored answer already allows entries; then after 30 s, 60 s, 120 s, 240 s, 480 s, then every 600 s |
+| An HTTP status other than 200, or an answer whose signature or nonce does not verify | the same growing waits, without the immediate second request |
+| MetaTrader does not allow the address (error 4014; no request leaves the terminal) | every 30 s |
+| The stored answer allows entries while the server is not reached | every 600 s |
+
 ## Trial (EA-FR-53)
 
 Demo accounts run without a key and without calling the server. A real account without a valid licence runs in
-Watch mode only.
+Watch mode only. The mode the customer chose is kept and returns when the licence is valid (PRD 16 B38).

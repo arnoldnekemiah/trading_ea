@@ -177,8 +177,9 @@
           <li>
             <h3>The signal goes through the risk checks</h3>
             <p>
-              Before any order: the loss limits, the maximum number of open trades (4 by default, 1 per symbol),
-              the number of trades per symbol per day (1 by default), a cap on the spread, no new trades over the
+              Before any order: the loss limits, the maximum number of open trades (6 by default, and never added
+              to trades that are losing together), the number of trades per symbol per day (6 by default), a cap on
+              the total risk of the open trades (2% by default), a cap on the spread, no new trades over the
               weekend, and no new trades around high-importance news for the currencies involved.
             </p>
           </li>

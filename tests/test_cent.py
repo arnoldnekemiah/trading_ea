@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from tools.tester import cent, e2e, hours
 from tools.tester.e2e import default_inputs
-from tools.tester.run import read_set
 
 
 def test_ten_dollars_in_cents():
@@ -13,7 +12,7 @@ def test_ten_dollars_in_cents():
 
 
 def test_the_variants_are_the_ones_fixed_before_the_runs():
-    preset = read_set(cent.STANDARD)
+    preset = e2e.standard_preset()  # the counts of the recorded runs (PRD 16 B40 changed the defaults)
     e, f = cent.inputs_of("E", preset), cent.inputs_of("F", preset)
     assert list(cent.VARIANTS) == ["E", "F"]
     for v in (e, f):
