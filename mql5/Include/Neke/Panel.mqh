@@ -64,6 +64,33 @@
 #define NK_PANEL_BASE CAppDialog
 #endif
 
+//--- A terminal that is killed does not let the EA remove its panel: the objects stay in the chart's file and come
+//    back with it, as a dead picture under the new panel or, once the EA is removed, in its place (the owner's
+//    terminal, 2026-11-30: a 0.10.0 panel "in Auto with three open trades" on a chart with no EA). So before a
+//    panel is built, every dialog left on this chart whose caption is ours is deleted. The objects of a dialog
+//    share the start of their names; its caption's name ends "Caption". Returns the number of objects removed.
+int NkPanelSweep(const long chart)
+  {
+   string prefixes[];
+   int found = 0;
+   int total = ObjectsTotal(chart, -1, -1);
+   for(int i = 0; i < total; i++)
+     {
+      string name = ObjectName(chart, i, -1, -1);
+      int at = StringLen(name) - 7;
+      if(at < 3 || StringSubstr(name, at) != "Caption")
+         continue;
+      if(StringFind(ObjectGetString(chart, name, OBJPROP_TEXT), NK_PRODUCT + " ") != 0)
+         continue;
+      ArrayResize(prefixes, found + 1);
+      prefixes[found++] = StringSubstr(name, 0, at);
+     }
+   int removed = 0;
+   for(int k = 0; k < found; k++)
+      removed += ObjectsDeleteAll(chart, prefixes[k]);
+   return(removed);
+  }
+
 class CNkPanel : public NK_PANEL_BASE
   {
 private:
@@ -273,7 +300,16 @@ private:
                if(StringLen(why) > 0)
                   status += ". Not trading: " + why + ".";
                else
+                 {
                   status += ". Waiting for a signal.";
+                  //--- pairs switched off on the panel take no trades: said here, where it is read first
+                  int off = 0;
+                  for(int i = 0; i < m_ctx.pair_count; i++)
+                     if(!m_ctx.pairs[i].switch_on)
+                        off++;
+                  if(off > 0)
+                     status += StringFormat(" %d of %d pairs off.", off, m_ctx.pair_count);
+                 }
               }
       v.status = status;
       v.equity = m_ctx.equity;
@@ -427,8 +463,9 @@ private:
          if(decided)
             foot += " | bar " + TimeToString(v.cells[m_shown].bar, TIME_MINUTES) + " UTC";
          m_box_bar.Text(Cut(foot, NK_PANEL_CHARS_BOX));
-         m_switch.Text(v.cells[m_shown].on ? "ON" : "OFF");
-         m_switch.ColorBackground(v.cells[m_shown].on ? C'0x8F,0xD9,0x8F' : C'0xC8,0xC8,0xC8');
+         //--- the button names what a click does ("ON" read as a state to some and as an action to others)
+         m_switch.Text(v.cells[m_shown].on ? "Switch off" : "Switch on");
+         m_switch.ColorBackground(v.cells[m_shown].on ? NK_COL_BUTTON : C'0x8F,0xD9,0x8F');
          m_switch.Show();
         }
       for(int i = 0; i < NK_PANEL_BOX_LINES; i++)
@@ -599,10 +636,10 @@ private:
          return(false);
       int tx = bx + S(8);
       int text_w = box_w - S(16);
-      int sw = S(46);
+      int sw = S(76);
       if(!MakeLabel(m_box_title, "BoxTitle", tx, top + S(3), text_w - sw - S(6), 9))
          return(false);
-      if(!MakeButton(m_switch, "Switch", "ON", bx + box_w - S(8) - sw, top + S(4), sw, m_row - S(1)))
+      if(!MakeButton(m_switch, "Switch", "Switch off", bx + box_w - S(8) - sw, top + S(4), sw, m_row - S(1)))
          return(false);
       if(!MakeLabel(m_box_state, "BoxState", tx, top + S(3) + m_row, text_w, 8, NK_COL_MUTED))
          return(false);
@@ -710,6 +747,10 @@ public:
       m_ctx = context;
       m_trader = trader_ptr;
       m_selected = -1;
+      //--- no panel of this EA exists here (it builds one, and only while it has none): what is found is dead
+      int swept = NkPanelSweep(0);
+      if(swept > 0)
+         Print(NK_PRODUCT, ": removed ", swept, " object(s) of a panel an earlier session left on this chart");
       Collect(m_view);
       if(BuildControls(x, y, scale_pct))
          return(true);
@@ -753,6 +794,10 @@ public:
               }
          if(lparam == m_switch.Id())
            {
+            //--- the box stays on the pair that was switched. Without this, while no cell had been clicked, the
+            //    box moved on to the next pair it picks by itself, still saying ON, and every further click
+            //    switched off another pair (the owner's real account, 2026-11-30: six pairs in a minute)
+            m_selected = m_shown;
             ClickPair(m_shown);
             Refresh();
             return(true);

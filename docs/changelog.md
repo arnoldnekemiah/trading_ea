@@ -11,14 +11,23 @@ A new layout for the panel (PRD 16 B43). No trading rule changed.
   across. A cell says its state in a word and a colour: idle (outside its hours), wait, today's count, open,
   blocked, spread, off.
 - **A box beside the grid** shows the pair you clicked: its last decision in full (no more lines cut with
-  "..."), today's count and its ON / OFF switch. Until you click one it shows the pair with the most to say.
-- **Switching a pair off or on now takes two clicks**: its cell, then ON / OFF in the box. It took one before.
+  "..."), today's count and its switch. Until you click one it shows the pair with the most to say.
+- **Switching a pair off or on now takes two clicks**: its cell, then **Switch off** (or **Switch on**) in the box. It took one
+  before. The mode line says how many pairs are switched off.
 - **Equity, today's result and the drawdown are tiles.** Under the two results a bar shows how much of the
   limit is used: green, amber from half, red from four fifths.
 - The mode line says "Waiting for a signal" in Approve and Auto when nothing holds the EA back. The account line
   moved to the top, beside the mode buttons, and says Demo or Real first.
 - Signals waiting for Yes / No and open trades share three lines; the signals come first.
 - The panel is about a tenth shorter than before with 18 pairs (376 against 422 pixels at normal size).
+- **The switch stays with its pair.** In the first build of this layout, while no cell had been clicked, the box
+  moved on to another pair after each click on its switch, and each further click switched off one more pair
+  (six on the owner's account within a minute). Now the box stays on the pair that was switched, the button
+  reads **Switch off** or **Switch on** (what a click does), and the mode line counts the pairs that are off.
+- **A dead panel is cleared away.** When MetaTrader is killed instead of closed, the EA cannot remove its panel,
+  and the chart keeps a frozen picture of it: under the new panel, or alone on the chart once the EA is removed
+  (it looked like an old version still running, with trades that were long closed). The EA now deletes any such
+  leftover before it draws its panel, and says so in the Experts tab.
 - Unchanged: the second click for Auto and Close all, the X that does not remove the EA, the fold button, the
   four panel inputs, the limit of 18 pairs.
 

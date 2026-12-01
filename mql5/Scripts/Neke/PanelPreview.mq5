@@ -67,7 +67,7 @@ void Busy(NkPanelView &v)
    Quiet(v);
    v.mode = NK_MODE_APPROVE;
    v.confirm_close = true;
-   v.status = "Mode: Approve";
+   v.status = "Mode: Approve. Waiting for a signal. 2 of 18 pairs off.";
    v.equity = 9874.20;
    v.day_pct = -1.26;
    v.day_limit = 2;
@@ -133,6 +133,39 @@ string Shot(const NkPanelView &v, const string name, const int selected, const i
    return(result);
   }
 
+//--- a panel left on the chart (its EA gone without removing it) is found by its caption and deleted whole, and
+//    nothing else on the chart is: a line and a label that only look like it stay
+string Sweep(const NkPanelView &v)
+  {
+   CNkPanel *left = new CNkPanel;
+   if(!left.BuildPreview(v, -1, 10, 10, 0))
+     {
+      delete left;
+      return("sweep: the panel could not be created");
+     }
+   ObjectCreate(0, "NekeKeepLine", OBJ_HLINE, 0, 0, SymbolInfoDouble(_Symbol, SYMBOL_BID));
+   ObjectCreate(0, "OtherCaption", OBJ_LABEL, 0, 0, 0);
+   ObjectSetString(0, "OtherCaption", OBJPROP_TEXT, "Some other tool");
+   ChartRedraw(0);
+   int before = ObjectsTotal(0, -1, -1);
+   int panel = 0;
+   for(int i = 0; i < before; i++)
+      if(StringFind(ObjectName(0, i, -1, -1), "NekePanel") == 0)
+         panel++;
+   int removed = NkPanelSweep(0);
+   int after = ObjectsTotal(0, -1, -1);
+   bool kept = (ObjectFind(0, "NekeKeepLine") >= 0 && ObjectFind(0, "OtherCaption") >= 0);
+   int again = NkPanelSweep(0);
+   ObjectDelete(0, "NekeKeepLine");
+   ObjectDelete(0, "OtherCaption");
+   left.Teardown(REASON_REMOVE);
+   delete left;
+   ChartRedraw(0);
+   bool ok = (panel > 20 && removed == panel && after == before - panel && kept && again == 0);
+   return(StringFormat("sweep: %s (panel objects %d, removed %d, chart objects %d -> %d, others kept %s, second sweep %d)",
+                       (ok ? "ok" : "WRONG"), panel, removed, before, after, (kept ? "yes" : "NO"), again));
+  }
+
 void OnStart()
   {
    FolderCreate("NekePreview");
@@ -150,6 +183,7 @@ void OnStart()
    out += Shot(v, "busy-auto", -1, 0) + "\r\n";
    Few(v);
    out += Shot(v, "few", -1, 0) + "\r\n";
+   out += Sweep(v) + "\r\n";
    int h = FileOpen("NekePreview\\result.txt", FILE_WRITE | FILE_TXT | FILE_ANSI);
    if(h != INVALID_HANDLE)
      {

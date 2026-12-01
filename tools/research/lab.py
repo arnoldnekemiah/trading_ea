@@ -196,6 +196,22 @@ GRIDS["sweep_reclaim"] = [
 GRIDS["gap_fade"] = [
     st.GapParams(gap_atr=g, stop_gaps=k, exit_hour=x) for g in (1.0, 2.0, 4.0) for k in (1.0, 2.0) for x in (8, 20)
 ]
+# the eighth batch (2026-12-01, PRD 16 B45): eleven rules of the owner's book and E6's own rule on M1, on E6's two
+# symbols (gold first; BTCUSD added by the owner the same day, before any result was read)
+BOOK_SYMBOLS = ["XAUUSD", "BTCUSD"]
+BOOK_FAMILIES = [f"book_{rule}" for rule in st.BOOK_RR]
+for _rule in st.BOOK_RR:
+    GRIDS[f"book_{_rule}"] = [
+        st.BookParams(f"book_{_rule}", _rule, tf=tf, stop_atr=k, hours=hrs)
+        for tf in ("M1", "M5")
+        for k in (1.0, 2.0)
+        for hrs in ("all", "day")
+    ]
+    FAMILY_SYMBOLS[f"book_{_rule}"] = BOOK_SYMBOLS
+GRIDS["scalp_m1"] = [
+    st.ScalpParams("scalp_m1", rule="pullback", tf="M1", rr=1.0, hold_min=m, hours="always") for m in (20, 60)
+]
+FAMILY_SYMBOLS["scalp_m1"] = BOOK_SYMBOLS
 # the same with the spread rule at Raw spreads (0.4 x Standard): to be read on Raw pricing
 for _f in ("spec_normal", "spec_scalp"):
     GRIDS[f"{_f}_raw"] = [dataclasses.replace(p, family=f"{_f}_raw", spread_scale=0.4) for p in GRIDS[_f]]
@@ -411,7 +427,7 @@ def select_results() -> dict:
             per[s] = score(w)
             oos.append(w)
             # each setting on the whole choosing period
-            if isinstance(grid[0], (st.RefParams, st.ScalpParams, st.SpecParams, st.SweepParams, st.GapParams)):
+            if hasattr(grid[0], "label"):
                 whole[s] = {p.label(): score(t[t["key"] == p.key()]) for p in grid}
         pooled = pd.concat(oos) if oos else pd.DataFrame()
         s = score(pooled)

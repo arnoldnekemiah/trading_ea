@@ -122,7 +122,7 @@ class _Mgmt:
     atr_period: int = 14
 
 
-TF_SECONDS = {"M5": 300, "M15": 900, "H1": 3600, "H4": 14400}
+TF_SECONDS = {"M1": 60, "M5": 300, "M15": 900, "H1": 3600, "H4": 14400}
 
 
 class Candidate:
@@ -373,6 +373,8 @@ def build(p, symbol: str):
         return SweepReclaim(p), Config(p.family, symbol, p)
     if isinstance(p, GapParams):
         return GapFade(p), Config(p.family, symbol, p)
+    if isinstance(p, BookParams):
+        return BookScalp(p), Config(p.family, symbol, p)
     return make(p), Config(p.family, symbol, p)
 
 
@@ -1116,3 +1118,204 @@ class GapFade(LevelCandidate):
     def expiry(self, close_t: datetime) -> datetime:
         day = close_t.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
         return day + timedelta(hours=self.p.exit_hour)
+
+
+# ----------------------------------------------------------------------------- the eighth batch (2026-12-01)
+#
+# The owner's book ("15 Scalping Strategies", Forex Tester), for a gold scalper that a 20 to 50 USD account can
+# trade (PRD 16 B45, fixed there before any run). Eleven of its rules, each as written, buys and sells mirrored,
+# decided on closed bars. The book's stops are fixed pips for forex pairs; here every rule's stop is `stop_atr`
+# ATR(14) of its own timeframe from the close, and its target the book's take-profit over its stop (BOOK_RR).
+
+BOOK_RR = {
+    "ema_stoch": 2.0,  # 1: 5 and 10 pips
+    "bb_rsi_stoch": 2.0,  # 3: 10 and 20
+    "bb_break": 1.0,  # 4: the book names no stop distance
+    "sma_stoch": 1.5,  # 5: 10 and 15
+    "ema5_rsi": 0.625,  # 6: 8 and 5
+    "ha_ema": 1.2,  # 8: 10 and 12
+    "ha_sma": 1.2,  # 9: 10 and 12
+    "adx_rsi": 1.5,  # 10: 10 and 15
+    "macd_stoch": 1.5,  # 11: 10 and 15
+    "macd2": 20.0 / 12.0,  # 12: 12 and 20
+    "bb_rsi": 0.5,  # 14: 10 and 5
+}
+BOOK_NUMBER = dict(zip(BOOK_RR, (1, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14), strict=True))
+BOOK_HOLD_MIN = {"M1": 30, "M5": 60}
+BOOK_DAY = (7 * 60, 20 * 60)  # hours "day": bars closing after 07:00 and up to 20:00 UTC
+
+
+@dataclass
+class BookParams:
+    family: str  # "book_" + the rule
+    rule: str
+    tf: str = "M5"
+    stop_atr: float = 1.0
+    hours: str = "all"  # or "day"
+    per_day: int = 4
+    min_rr: float = 0.0
+    max_spread_stop_frac: float = 0.25
+
+    @property
+    def rr(self) -> float:
+        return BOOK_RR[self.rule]
+
+    def key(self) -> str:
+        import json
+
+        return json.dumps(self.__dict__, sort_keys=True)
+
+    def label(self) -> str:
+        hours = "every hour" if self.hours == "all" else "07:00-20:00 UTC"
+        return f"{self.tf}, stop {self.stop_atr:g} ATR, {hours}"
+
+
+def sma(x: np.ndarray, n: int) -> np.ndarray:
+    return pd.Series(x).rolling(n, min_periods=n).mean().to_numpy()
+
+
+def stochastic(h: np.ndarray, lo: np.ndarray, c: np.ndarray, k: int = 5, slow: int = 3) -> np.ndarray:
+    """The slow %K of Stochastic(k, slow, .): the close's place in the last k bars' range, averaged over `slow`."""
+    hh = pd.Series(h).rolling(k, min_periods=k).max().to_numpy()
+    ll = pd.Series(lo).rolling(k, min_periods=k).min().to_numpy()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        raw = np.where(hh > ll, 100.0 * (c - ll) / (hh - ll), 50.0)
+    raw = np.where(np.isfinite(hh), raw, np.nan)
+    return sma(raw, slow)
+
+
+def macd_hist(c: np.ndarray, fast: int, slow: int, signal: int) -> np.ndarray:
+    line = ema(c, fast) - ema(c, slow)
+    sig = pd.Series(line).ewm(span=signal, adjust=False, min_periods=signal).mean().to_numpy()
+    return line - sig
+
+
+def directional(h: np.ndarray, lo: np.ndarray, c: np.ndarray, n: int) -> tuple[np.ndarray, np.ndarray]:
+    """Wilder's +DI(n) and -DI(n), as `adx` computes them; NaN while warming up."""
+    pdi, mdi = np.full(len(c), np.nan), np.full(len(c), np.nan)
+    if len(c) < n + 1:
+        return pdi, mdi
+    up = h[1:] - h[:-1]
+    down = lo[:-1] - lo[1:]
+    plus_dm = np.where((up > down) & (up > 0), up, 0.0)
+    minus_dm = np.where((down > up) & (down > 0), down, 0.0)
+    tr = np.maximum.reduce([h[1:] - lo[1:], np.abs(h[1:] - c[:-1]), np.abs(lo[1:] - c[:-1])])
+    a, p, m = wilder(tr, n), wilder(plus_dm, n), wilder(minus_dm, n)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        pdi[1:], mdi[1:] = 100 * p / a, 100 * m / a
+    return pdi, mdi
+
+
+def heiken_ashi(o: np.ndarray, h: np.ndarray, lo: np.ndarray, c: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Heiken Ashi open and close. The open is the middle of the candle before it, from the first bar on."""
+    ha_c = (o + h + lo + c) / 4.0
+    ha_o = np.empty(len(c))
+    prev = (o[0] + c[0]) / 2.0 if len(c) else 0.0
+    for i in range(len(c)):
+        ha_o[i] = prev
+        prev = (prev + ha_c[i]) / 2.0
+    return ha_o, ha_c
+
+
+def _crossed_up(x: np.ndarray, level: float) -> np.ndarray:
+    with np.errstate(invalid="ignore"):
+        return (_shift(x, 1) < level) & (x >= level)
+
+
+def _crossed_down(x: np.ndarray, level: float) -> np.ndarray:
+    with np.errstate(invalid="ignore"):
+        return (_shift(x, 1) > level) & (x <= level)
+
+
+def _within(flag: np.ndarray, bars_n: int) -> np.ndarray:
+    return pd.Series(flag.astype(float)).rolling(bars_n, min_periods=1).max().to_numpy() > 0
+
+
+def book_sides(rule: str, bars: pd.DataFrame) -> np.ndarray:
+    """+1 buy, -1 sell, 0 none for every bar, from bars up to it only."""
+    o, h, lo, c = (bars[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+    with np.errstate(invalid="ignore"):
+        if rule in ("ema_stoch", "sma_stoch", "bb_rsi_stoch", "bb_break", "macd_stoch"):
+            k = stochastic(h, lo, c)
+        if rule in ("bb_rsi_stoch", "bb_break", "bb_rsi"):
+            mid = sma(c, 20)
+            sd = pd.Series(c).rolling(20, min_periods=20).std(ddof=0).to_numpy()
+            upper, lower = mid + 2.0 * sd, mid - 2.0 * sd
+        if rule == "ema_stoch":
+            e50, e100 = ema(c, 50), ema(c, 100)
+            buy = (e50 > e100) & _within(lo <= e50, 5) & (c > e100) & _crossed_up(k, 20.0)
+            sell = (e50 < e100) & _within(h >= e50, 5) & (c < e100) & _crossed_down(k, 80.0)
+        elif rule == "bb_rsi_stoch":
+            r = rsi(c, 14)
+            buy = (c < lower) & (r < 30) & (k < 20)
+            sell = (c > upper) & (r > 70) & (k > 80)
+        elif rule == "bb_break":
+            e200 = ema(c, 200)
+            buy = (c > e200) & (k > 80) & (c > upper)
+            sell = (c < e200) & (k < 20) & (c < lower)
+        elif rule == "sma_stoch":
+            s200 = sma(c, 200)
+            buy = (c > s200) & _crossed_up(k, 20.0)
+            sell = (c < s200) & _crossed_down(k, 80.0)
+        elif rule == "ema5_rsi":
+            r = rsi(c, 9)
+            buy = (o < ema(lo, 5)) & (r < 30)
+            sell = (o > ema(h, 5)) & (r > 70)
+        elif rule in ("ha_ema", "ha_sma"):
+            ha_o, ha_c = heiken_ashi(o, h, lo, c)
+            if rule == "ha_ema":
+                e20, e50 = ema(c, 20), ema(c, 50)
+                up = (e20 > e50) & (c > e20) & (ha_c > ha_o) & (lo >= ha_o)  # no lower shadow
+                down = (e20 < e50) & (c < e20) & (ha_c < ha_o) & (h <= ha_o)
+                buy, sell = up & ~(_shift(up.astype(float), 1) > 0), down & ~(_shift(down.astype(float), 1) > 0)
+            else:
+                s144 = sma(c, 144)
+                buy = (ha_c > ha_o) & (ha_o < s144) & (ha_c > s144)
+                sell = (ha_c < ha_o) & (ha_o > s144) & (ha_c < s144)
+        elif rule == "adx_rsi":
+            pdi, mdi = directional(h, lo, c, 20)
+            strong = adx(h, lo, c, 20) >= 20
+            r = rsi(c, 7)
+            buy = (pdi > mdi) & strong & _crossed_up(r, 70.0)
+            sell = (mdi > pdi) & strong & _crossed_down(r, 30.0)
+        elif rule == "macd_stoch":
+            m = macd_hist(c, 13, 26, 9)
+            m1, m2 = _shift(m, 1), _shift(m, 2)
+            buy = (m > 0) & (m1 > 0) & (m2 > 0) & (m > m1) & (m1 <= m2) & _within(k < 20, 3)
+            sell = (m < 0) & (m1 < 0) & (m2 < 0) & (m < m1) & (m1 >= m2) & _within(k > 80, 3)
+        elif rule == "macd2":
+            slow, fast = macd_hist(c, 36, 75, 30), macd_hist(c, 12, 26, 9)
+            buy = (slow > 0) & (_shift(fast, 1) <= 0) & (fast > 0)
+            sell = (slow < 0) & (_shift(fast, 1) >= 0) & (fast < 0)
+        elif rule == "bb_rsi":
+            r = rsi(c, 9)
+            buy = (lo <= lower) & (c > lower) & (r < 30)
+            sell = (h >= upper) & (c < upper) & (r > 70)
+        else:
+            raise KeyError(rule)
+    buy, sell = np.asarray(buy, bool), np.asarray(sell, bool)
+    return np.where(buy & ~sell, 1, np.where(sell & ~buy, -1, 0))
+
+
+def book_setups(bars: pd.DataFrame, p: BookParams) -> pd.DataFrame:
+    h, lo, c = (bars[k].to_numpy(float) for k in ("high", "low", "close"))
+    a = atr(h, lo, c, 14)
+    side = book_sides(p.rule, bars)
+    side = np.where(np.isfinite(a) & (a > 0), side, 0)
+    level = np.where(side != 0, c - side * p.stop_atr * a, np.nan)
+    return pd.DataFrame({"atr": a, "side": side, "level": level, "target": np.nan}, index=bars.index)
+
+
+class BookScalp(LevelCandidate):
+    name = "book_scalp"
+
+    def setups(self, bars: pd.DataFrame) -> pd.DataFrame:
+        return book_setups(bars, self.p)
+
+    def window(self, close_minute: np.ndarray) -> np.ndarray:
+        if self.p.hours == "all":
+            return np.ones(len(close_minute), bool)
+        return (close_minute > BOOK_DAY[0]) & (close_minute <= BOOK_DAY[1])
+
+    def expiry(self, close_t: datetime) -> datetime:
+        return close_t + timedelta(minutes=BOOK_HOLD_MIN[self.p.tf])

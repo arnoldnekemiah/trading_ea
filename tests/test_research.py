@@ -637,3 +637,115 @@ def test_a_weekend_gap_is_faded_toward_the_last_close_while_it_is_open():
     wanted = (idx + pd.Timedelta(minutes=15))[s.wanted_mask(idx, None, "EURUSD")]
     assert [t.strftime("%H:%M") for t in wanted] == ["22:15", "22:30", "22:45", "23:00", "23:15", "23:30", "23:45"]
     assert s.expiry(wanted[0].to_pydatetime()) == pd.Timestamp("2024-03-11 08:00", tz="UTC").to_pydatetime()
+
+
+# ----------------------------------------------------------------------------- the eighth search (PRD 16 B45)
+
+
+def test_the_book_grid_is_the_one_fixed_in_the_prd_and_no_rule_looks_ahead():
+    from tools.research import lab
+    from tools.research import strategies as st
+
+    assert list(st.BOOK_NUMBER.values()) == [1, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14]  # 2, 7, 13 and 15 are not testable
+    assert lab.BOOK_FAMILIES == [f"book_{rule}" for rule in st.BOOK_RR] and len(lab.BOOK_FAMILIES) == 11
+    targets = {"ema_stoch": 2.0, "bb_rsi_stoch": 2.0, "sma_stoch": 1.5, "ema5_rsi": 0.625, "ha_ema": 1.2, "bb_rsi": 0.5}
+    for rule, rr in targets.items():  # the book's take-profit over its stop
+        assert st.BOOK_RR[rule] == rr
+    assert st.BOOK_RR["macd2"] == pytest.approx(20 / 12)
+    b = bars(n=1500, freq="5min", seed=9)
+    for family in lab.BOOK_FAMILIES:
+        grid = lab.GRIDS[family]
+        assert lab.symbols_of(family) == ["XAUUSD", "BTCUSD"]  # E6's two symbols
+        assert {(p.tf, p.stop_atr, p.hours) for p in grid} == {
+            (tf, k, hrs) for tf in ("M1", "M5") for k in (1.0, 2.0) for hrs in ("all", "day")
+        }
+        assert len({p.key() for p in grid}) == 8
+        assert all(p.per_day == 4 and p.max_spread_stop_frac == 0.25 for p in grid)
+        s, config = st.build(grid[0], "XAUUSD")
+        full = s.prepare(b, config, "XAUUSD")
+        assert (full["side"] != 0).any(), family  # the rule fires at all
+        for cut in (400, 777, 1203):
+            part = s.prepare(b.iloc[:cut], config, "XAUUSD")
+            for col in ("side", "level", "atr"):
+                np.testing.assert_allclose(
+                    full[col].to_numpy()[:cut], part[col].to_numpy(), equal_nan=True, err_msg=f"{family} {col}"
+                )
+        # the stop is stop_atr ATR from the close, on the losing side
+        i = np.flatnonzero(full["side"].to_numpy())
+        c = b["close"].to_numpy()[i]
+        want = c - full["side"].to_numpy()[i] * grid[0].stop_atr * full["atr"].to_numpy()[i]
+        np.testing.assert_allclose(full["level"].to_numpy()[i], want)
+    # E6's own rule on M1, at every hour
+    assert [(p.tf, p.hours, p.rule, p.rr, p.hold_min) for p in lab.GRIDS["scalp_m1"]] == [
+        ("M1", "always", "pullback", 1.0, 20),
+        ("M1", "always", "pullback", 1.0, 60),
+    ]
+    # hours and the time exit
+    idx = pd.date_range("2024-03-05 00:00", periods=288, freq="5min", tz="UTC")
+    closes = idx + pd.Timedelta(minutes=5)
+    day = st.BookScalp(st.BookParams("book_macd2", "macd2", hours="day"))
+    wanted = closes[day.wanted_mask(idx, None, "XAUUSD")]
+    assert (wanted[0].strftime("%H:%M"), wanted[-1].strftime("%H:%M")) == ("07:05", "20:00")
+    every = closes[st.BookScalp(st.BookParams("book_macd2", "macd2")).wanted_mask(idx, None, "XAUUSD")]
+    assert len(every) == 288 - 14  # all but the rollover: bars closing 20:55 to 22:00
+    t0 = closes[100].to_pydatetime()
+    assert (day.expiry(t0) - t0).total_seconds() == 3600
+    m1 = st.BookScalp(st.BookParams("book_macd2", "macd2", tf="M1"))
+    assert (m1.expiry(t0) - t0).total_seconds() == 1800
+
+
+def test_the_books_indicators_by_hand():
+    from tools.research import strategies as st
+
+    h = np.array([10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0])
+    lo = h - 2.0
+    c = np.array([9.0, 10.0, 11.5, 12.0, 14.0, 13.0, 15.5])
+    k = st.stochastic(h, lo, c, 5, 1)  # raw %K: the close's place in the last 5 bars' range
+    assert np.isnan(k[:4]).all()
+    assert k[4] == pytest.approx(100 * (14.0 - 8.0) / (14.0 - 8.0))
+    assert k[5] == pytest.approx(100 * (13.0 - 9.0) / (15.0 - 9.0))
+    slow = st.stochastic(h, lo, c, 5, 3)
+    assert np.isnan(slow[:6]).all() and slow[6] == pytest.approx(np.mean(k[4:7]))
+    flat = st.stochastic(np.full(6, 5.0), np.full(6, 5.0), np.full(6, 5.0), 5, 1)
+    assert flat[5] == 50.0  # no range: the middle
+    # Heiken Ashi: the close is the bar's average, the open the middle of the candle before
+    o = np.array([10.0, 12.0, 11.0])
+    hh, ll, cc = o + 2.0, o - 1.0, o + 1.0
+    ha_o, ha_c = st.heiken_ashi(o, hh, ll, cc)
+    assert ha_c.tolist() == [(10 + 12 + 9 + 11) / 4, (12 + 14 + 11 + 13) / 4, (11 + 13 + 10 + 12) / 4]
+    assert ha_o.tolist() == [10.5, (10.5 + 10.5) / 2, (10.5 + 12.5) / 2]
+    # the MACD histogram is above zero in a steady rise that speeds up, below in a fall that speeds up
+    up = np.cumsum(np.linspace(0.1, 2.0, 300))
+    assert st.macd_hist(up, 12, 26, 9)[-1] > 0 > st.macd_hist(-up, 12, 26, 9)[-1]
+    # +DI over -DI in a rising market
+    rise = np.arange(100, 200, dtype=float)
+    pdi, mdi = st.directional(rise + 1, rise - 1, rise, 20)
+    assert pdi[-1] > 0 and mdi[-1] == 0.0 and np.isnan(pdi[:20]).all()
+    assert st.sma(np.array([1.0, 2.0, 3.0, 4.0]), 2).tolist()[1:] == [1.5, 2.5, 3.5]
+
+
+def test_a_book_rule_fires_on_the_bar_its_conditions_meet():
+    from tools.research import strategies as st
+
+    # rule 14: a touch of the lower Bollinger band and a close back inside, with RSI(9) under 30
+    rng = np.random.default_rng(2)
+    c = 100 + np.cumsum(rng.normal(0, 0.05, 80))
+    c = np.concatenate([c, c[-1] - np.arange(1, 9) * 0.6])  # eight falling bars: RSI low, price at the band
+    o = np.concatenate([[c[0]], c[:-1]])
+    b = pd.DataFrame(
+        {"open": o, "high": np.maximum(o, c) + 0.02, "low": np.minimum(o, c) - 0.02, "close": c},
+        index=pd.date_range("2024-03-05", periods=len(c), freq="5min", tz="UTC"),
+    )
+    assert st.book_sides("bb_rsi", b)[-1] == 0  # the last bar closes outside the band: no bounce yet
+    assert st.book_sides("bb_rsi_stoch", b)[-1] == 1  # rule 3 buys that close outside
+    mid = pd.Series(c).rolling(20).mean().iloc[-1]
+    sd = pd.Series(c).rolling(20).std(ddof=0).iloc[-1]
+    lower = mid - 2 * sd
+    bounce = b.copy()
+    bounce.iloc[-1, bounce.columns.get_loc("low")] = lower - 1.0
+    bounce.iloc[-1, bounce.columns.get_loc("close")] = lower + 5 * sd  # far back inside: the band moves with it
+    sides = st.book_sides("bb_rsi", bounce)
+    r9 = st.rsi(bounce["close"].to_numpy(), 9)[-1]
+    assert sides[-1] == (1 if r9 < 30 else 0)
+    with pytest.raises(KeyError):
+        st.book_sides("ichimoku", b)

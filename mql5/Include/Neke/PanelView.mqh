@@ -139,7 +139,7 @@ string NkCellMeaning(const int state)
    switch(state)
      {
       case NK_CELL_OFF:
-         return("switched off");
+         return("SWITCHED OFF: takes no trades");
       case NK_CELL_SPREAD:
          return("paused: spread above its cap");
       case NK_CELL_OPEN:

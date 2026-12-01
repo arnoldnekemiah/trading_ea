@@ -64,7 +64,7 @@ to the trade server". The EA starts by itself once MetaTrader is connected.
 | **Equity**, **Today**, **Drawdown** | Equity, the EA's own result today and its drawdown. Under the two results a bar shows how much of your limit is used: green, amber from half, red from four fifths |
 | Mode line | The mode and, in Approve and Auto, why no trade is being taken, or "Waiting for a signal" |
 | The grid | One cell for each engine on each symbol: symbols down, engines across (E1L, E1U, E2, E3, E5, E6, as in the Inputs tab) |
-| The box beside the grid | The cell you clicked: its engine and symbol, its **ON / OFF** switch, trades today, and its last decision in full |
+| The box beside the grid | The cell you clicked: its engine and symbol, its switch (**Switch off** / **Switch on**), trades today, and its last decision in full |
 | Trades and Yes / No | A signal waiting for your answer in Approve mode, with a countdown; then each open EA trade with its stop, target and result so far in R |
 | Red line | Warnings: why the EA switched itself off, a paused spread, no news data, a licence problem |
 | Grey line | The answer to your last click, or the open groups of positions |
@@ -82,7 +82,8 @@ What a cell says:
 | **spread** (amber) | Entries paused: the spread is above its cap |
 | **off** (dark grey) | You switched this engine off for this symbol |
 
-To switch one engine off on one symbol, click its cell, then **ON** in the box. Before you click any cell the box
+To switch one engine off on one symbol, click its cell, then **Switch off** in the box; the cell then says
+**off** and the mode line counts the pairs that are off. **Switch on** brings it back. Before you click any cell the box
 shows the one with the most to say: an open trade first, then a blocked signal, then today's trades.
 
 R is a trade's result divided by the amount it risked. +2R means it made twice what it risked.

@@ -315,6 +315,13 @@ def test_the_panel_reads_a_pairs_state_from_words_the_ea_really_writes():
         "Include/Neke/Panel.mqh",
         "Scripts/Neke/tests/TestPanel.mqh",
     }
+    # the switch acts on the pair the box shows and pins the box to it first: a box that moved on to another pair
+    # after each click switched off six pairs on the owner's account (2026-11-30)
+    src = code(MQL / "Include" / "Neke" / "Panel.mqh")
+    switch = src[src.index("if(lparam == m_switch.Id())") :]
+    assert switch.index("m_selected = m_shown;") < switch.index("ClickPair(m_shown);") < switch.index("return(true);")
+    assert src.count("ClickPair(") == 2  # its definition and this one call
+    assert '"Switch off" : "Switch on"' in src  # the button names what a click does
     # the panel still draws through the standard dialog; a script (the preview) is the one exception
     panel = (MQL / "Include" / "Neke" / "Panel.mqh").read_text()
     assert "#define NK_PANEL_BASE CAppDialog" in panel and "class CNkPanel : public NK_PANEL_BASE" in panel
