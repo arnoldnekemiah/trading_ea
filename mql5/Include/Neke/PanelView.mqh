@@ -12,6 +12,9 @@
 
 #define NK_PANEL_ROWS       3              // rows shared by the approvals (first) and the open trades
 #define NK_PANEL_BOX_LINES  3              // lines of the selected pair's reason
+//--- MetaTrader draws at most 63 characters of a chart label and drops the rest without a sign (seen on the
+//    owner's terminal, 2026-11-19), so every line is cut to this, with "...", or made to fit
+#define NK_PANEL_CHARS      63
 
 //--- the state of one engine-symbol pair, for its cell in the grid
 enum ENUM_NK_CELL
@@ -56,7 +59,9 @@ struct NkPanelView
    NkPanelCell       cells[NK_MAX_PAIRS];
    string            rows[NK_PANEL_ROWS];
    int               row_approval[NK_PANEL_ROWS]; // the approval a row asks Yes / No for; -1 = none
+   int               blocked;         // NK_TRADING_*: why the terminal or the account lets no EA order through
    string            warn0;           // warnings (red)
+   bool              warn0_answer;    // ... or the first half of a long answer to the last click (not red)
    string            warn1;           // the answer to the last click, or the open groups
    string            account;         // the account and the news source
   };
@@ -81,7 +86,9 @@ void NkPanelViewClear(NkPanelView &v)
       v.rows[i] = "";
       v.row_approval[i] = -1;
      }
+   v.blocked = NK_TRADING_OK;
    v.warn0 = "";
+   v.warn0_answer = false;
    v.warn1 = "";
    v.account = "";
   }
@@ -92,6 +99,53 @@ string NkPanelCut(const string text, const int chars)
    if(StringLen(text) <= chars)
       return(StringLen(text) > 0 ? text : " ");
    return(StringSubstr(text, 0, chars - 3) + "...");
+  }
+
+//--- PRD 16 B46: what to do when the terminal or the account lets no EA order through, short enough to follow
+//    "Cannot trade yet: " or "Approve refused: " on one line of the panel. "" when trading is allowed
+string NkTradingFix(const int block)
+  {
+   switch(block)
+     {
+      case NK_TRADING_TERMINAL:
+         return("click \"Algo Trading\" in the toolbar");
+      case NK_TRADING_EA_BOX:
+         return("press F7 > Common > tick \"Allow Algo Trading\"");
+      case NK_TRADING_ACCOUNT:
+         return("this login cannot trade (investor password?)");
+      case NK_TRADING_BROKER:
+         return("the broker allows no EAs on this account");
+     }
+   return("");
+  }
+
+//--- the red line while that lasts, in every mode
+string NkBlockedLine(const int block)
+  {
+   string fix = NkTradingFix(block);
+   return(StringLen(fix) > 0 ? "Cannot trade yet: " + fix : "");
+  }
+
+//--- the answer to a click on Approve or Auto while it lasts
+string NkBlockedAnswer(const string mode_name, const int block)
+  {
+   return(mode_name + " refused: " + NkTradingFix(block));
+  }
+
+//--- the two lines under the trades: the warnings (red) and the answer to the last click. An answer longer than
+//    a line takes both when there is no warning (true: the first line is then the answer's, not a warning); a
+//    warning is never pushed out by an answer
+bool NkWarnLines(const string warnings, const string answer, string &line0, string &line1)
+  {
+   line0 = warnings;
+   line1 = answer;
+   if(StringLen(warnings) > 0 || StringLen(answer) <= NK_PANEL_CHARS)
+      return(false);
+   string lines[2];
+   NkWrap(answer, NK_PANEL_CHARS, lines, 2);
+   line0 = lines[0];
+   line1 = lines[1];
+   return(true);
   }
 
 //--- the state of a pair. The first words of its last reason tell "outside its hours" and "refused" apart from

@@ -113,6 +113,30 @@ void Few(NkPanelView &v)
    v.account = "Demo account 12345678 | news: csv";
   }
 
+//--- B46: the owner's panel of 2026-12-02 after changing to the demo account: MetaTrader unticked the EA's box.
+//    The red line says what to do; the second view is the answer to a click on Auto, and a long answer wrapped
+void Blocked(NkPanelView &v, const bool clicked)
+  {
+   Quiet(v);
+   v.mode = NK_MODE_OFF;
+   v.blocked = NK_TRADING_EA_BOX;
+   v.status = "Mode: Off. Trading is not allowed yet: see the red line.";
+   v.equity = 97.83;
+   v.day_pct = 0.0;
+   v.day_limit = 20;
+   v.drawdown_pct = 36.47;
+   v.account = "Demo account 12345678 | news: calendar";
+   if(clicked)
+      v.warn0_answer = NkWarnLines(NkBlockedLine(v.blocked), NkBlockedAnswer("Auto", v.blocked), v.warn0, v.warn1);
+   else
+     {
+      v.blocked = NK_TRADING_OK;
+      v.status = "Mode: Off. No new trades. Click Auto twice to trade.";
+      v.warn0_answer = NkWarnLines("", "Cannot switch to Auto: no valid licence: Watch mode only (the licence server could "
+                                   "not be reached)", v.warn0, v.warn1);
+     }
+  }
+
 string Shot(const NkPanelView &v, const string name, const int selected, const int scale)
   {
    CNkPanel *panel = new CNkPanel;
@@ -183,6 +207,10 @@ void OnStart()
    out += Shot(v, "busy-auto", -1, 0) + "\r\n";
    Few(v);
    out += Shot(v, "few", -1, 0) + "\r\n";
+   Blocked(v, true);
+   out += Shot(v, "blocked", -1, 0) + "\r\n";
+   Blocked(v, false);
+   out += Shot(v, "wrapped", -1, 0) + "\r\n";
    out += Sweep(v) + "\r\n";
    int h = FileOpen("NekePreview\\result.txt", FILE_WRITE | FILE_TXT | FILE_ANSI);
    if(h != INVALID_HANDLE)

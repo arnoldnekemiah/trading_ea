@@ -279,8 +279,9 @@ def test_panel_lines_fit_a_chart_label():
     """MetaTrader draws at most 63 characters of a chart label and drops the rest without a sign (seen on the owner's
     terminal, 2026-11-19). The panel cuts every line to NK_PANEL_CHARS; its fixed messages must fit whole."""
     panel = (MQL / "Include" / "Neke" / "Panel.mqh").read_text()
+    view = (MQL / "Include" / "Neke" / "PanelView.mqh").read_text()
     limit = 63
-    defines = dict(re.findall(r"#define\s+(NK_PANEL_CHARS\w*)\s+(\d+)", panel))
+    defines = dict(re.findall(r"#define\s+(NK_PANEL_CHARS\w*)\s+(\d+)", view + panel))
     assert int(defines["NK_PANEL_CHARS"]) == limit
     assert int(defines["NK_PANEL_CHARS_BOX"]) <= limit  # a line of the selected pair's box
     assert int(defines["NK_PANEL_CHARS_TILE"]) <= limit
@@ -291,6 +292,83 @@ def test_panel_lines_fit_a_chart_label():
     longest_mode = "Mode: Approve"
     for added in re.findall(r'status \+= "([^"]*)"', panel):
         assert len(longest_mode + added) <= limit, added
+    for fixed in re.findall(r'w0 = "([^"]*)" \+ \(StringLen\(w0\)', panel):  # a red line that says it all by itself
+        assert len(fixed) <= limit, fixed
+
+
+def test_no_engine_sees_bars_that_cannot_be_real():
+    """PRD 16 B48: on the first bar after the account was changed (2026-12-02) the terminal served bars with a price
+    near zero as synchronised, and E1L signalled on three symbols from them. The bars are judged before any engine
+    prepares or evaluates them, and a pair with such a bar looks again next second instead of deciding."""
+    trader = code(MQL / "Include" / "Neke" / "Trader.mqh")
+    start = trader.index("void              RunEngines(const datetime now)")
+    run = trader[start : trader.index("void              Remember(")]
+    fault = run.index("string fault = NkBarsFault(x, tick);")
+    assert run.index("NkLoadClosedBars(symbol, engine.tf") < fault < run.index("engine.Prepare(x);")
+    assert run.index("engine.Prepare(x);") < run.index("engine.Evaluate(x, x.n - 1")
+    guard = run[fault : run.index("engine.Prepare(x);")]
+    assert '"bars not ready in the terminal: " + fault' in guard
+    assert "m_ctx.pairs[i].last_bar = before;" in guard and "m_ctx.pairs[i].retry = true;" in guard
+    assert "continue;" in guard
+    bars = (MQL / "Include" / "Neke" / "Bars.mqh").read_text()
+    assert re.search(r"#define NK_BAR_MAX_MOVE\s+0\.20\b", bars)
+    assert users_of(r"\bNkBarsFault\(") == {
+        "Include/Neke/Bars.mqh",
+        "Include/Neke/Trader.mqh",
+        "Scripts/Neke/tests/TestIndicators.mqh",
+    }
+
+
+def test_the_panel_says_what_to_do_when_metatrader_lets_no_order_through():
+    """PRD 16 B46. MetaTrader unticks an EA's "Allow Algo Trading" box when the account is changed; on 2026-12-02
+    the owner's panel answered a click on Auto with a reason cut after "(its ...". The four causes each have a fix
+    that fits a chart label, and the panel shows it in every mode, not only after a click."""
+    types = (MQL / "Include" / "Neke" / "Types.mqh").read_text()
+    view = (MQL / "Include" / "Neke" / "PanelView.mqh").read_text()
+    codes = re.findall(r"#define (NK_TRADING_\w+)\s+(\d)", types)
+    assert [c for c, _ in codes] == [
+        "NK_TRADING_OK",
+        "NK_TRADING_TERMINAL",
+        "NK_TRADING_EA_BOX",
+        "NK_TRADING_ACCOUNT",
+        "NK_TRADING_BROKER",
+    ] and [int(n) for _, n in codes] == [0, 1, 2, 3, 4]
+
+    def texts(source: str, function: str) -> dict[str, str]:
+        body = source[source.index(function) :]
+        body = body[: body.index("\n  }\n")]
+        found = re.findall(r'case (NK_TRADING_\w+):\s+return\(((?:"(?:[^"\\]|\\.)*"\s*)+)\);', body)
+        return {c: "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', t)).replace('\\"', '"') for c, t in found}
+
+    causes, todo, fix = (
+        texts(types, "string NkTradingCause"),
+        texts(types, "string NkTradingTodo"),
+        texts(view, "string NkTradingFix"),
+    )
+    blocks = [c for c, _ in codes[1:]]
+    assert list(causes) == list(todo) == list(fix) == blocks
+    for block in blocks:
+        assert causes[block] and todo[block] and fix[block]
+        assert len("Cannot trade yet: " + fix[block]) <= 63, fix[block]
+        assert len("Approve refused: " + fix[block]) <= 63, fix[block]
+    assert "F7" in fix["NK_TRADING_EA_BOX"] and '"Allow Algo Trading"' in fix["NK_TRADING_EA_BOX"]
+    assert "F7" in todo["NK_TRADING_EA_BOX"] and "account is changed" in todo["NK_TRADING_EA_BOX"]
+    # the order the causes are asked in is Entry's, and its words are these
+    entry = code(MQL / "Include" / "Neke" / "Entry.mqh")
+    block = entry[entry.index("static int        TradingBlock(void)") : entry.index("static string     TradingRefused")]
+    asked = re.findall(r"return\((NK_TRADING_\w+)\);", block)
+    assert asked == [*blocks, "NK_TRADING_OK"]
+    assert "return(NkTradingCause(TradingBlock()));" in entry
+    # the panel reads the cause in every mode (before the mode is looked at), never in the tester
+    panel = code(MQL / "Include" / "Neke" / "Panel.mqh")
+    collect = panel[panel.index("void              Collect(NkPanelView &v)") : panel.index("void              Draw(")]
+    assert collect.index("v.blocked = Blocked();") < collect.index("if(m_ctx.mode == NK_MODE_OFF)")
+    assert "return(m_ctx.tester ? NK_TRADING_OK : Entry::TradingBlock());" in panel
+    assert "w0 = NkBlockedLine(v.blocked) +" in collect and "NkWarnLines(w0, w1, v.warn0, v.warn1)" in collect
+    assert "Say(NkBlockedAnswer(NkModeName(mode), block));" in panel
+    # the log's what-to-do is the one for the cause
+    trader = code(MQL / "Include" / "Neke" / "Trader.mqh")
+    assert "todo = NkTradingTodo(block);" in trader
 
 
 def test_the_panel_reads_a_pairs_state_from_words_the_ea_really_writes():
@@ -381,3 +459,70 @@ def test_several_positions_a_symbol_come_with_their_two_guards_and_the_group_exi
     assert groups.count("NkStopImproves(") == 2 and "held_tp" in groups and "OrderSend" not in groups
     assert "m_ctx.trades[k].engine < 0" in groups  # an orphan trade is left out (B24)
 
+
+def test_every_reader_of_the_loss_limits_knows_whether_a_real_trade_is_open():
+    """PRD 16 B50: the drawdown limit is used up only while no real EA trade is open, so whoever asks the limits
+    must say how many are. One count, taken with the result itself; every caller of the rule passes it on."""
+    ctx = code(MQL / "Include" / "Neke" / "Context.mqh")
+    refresh = ctx[ctx.index("void              RefreshResult") : ctx.index("int               OwnDailyCount")]
+    assert "int n = OpenResults(net, base_equity);" in refresh and "open_real = n;" in refresh
+    state_for = ctx[ctx.index("void              AccountStateFor") :]
+    assert "s.open_real = open_real;" in state_for[: state_for.index("for(int i = 0")]
+    assert users_of(r"\bNkAccountBreach\s*\(") == {
+        "Include/Neke/Risk.mqh",
+        "Include/Neke/Trader.mqh",
+        "Scripts/Neke/tests/TestRisk.mqh",
+    }
+    trader = code(MQL / "Include" / "Neke" / "Trader.mqh")
+    asked = [m.start() for m in re.finditer(r"NkAccountBreach\(s, m_ctx\.risk\)", trader)]
+    assert len(asked) == 2  # a switch of mode, and the timer's check
+    for at in asked:
+        assert "s.open_real = m_ctx.open_real;" in trader[at - 200 : at]
+    risk = code(MQL / "Include" / "Neke" / "Risk.mqh")
+    used_up = risk[risk.index("string NkDrawdownUsedUp") : risk.index("string NkAccountBreach")]
+    assert "!c.entry_within_loss_limits" in used_up and "s.open_real > 0" in used_up  # off by default; never mid-trade
+    assert users_of(r"\bNkDrawdownUsedUp\s*\(") == {"Include/Neke/Risk.mqh"}  # one rule, asked through the limits
+
+
+def test_a_symbols_own_risk_is_read_in_the_risk_module_only_and_is_off_by_default():
+    """PRD 16 B51: `RiskPerTradeBySymbol` puts a symbol's own number in the place of RiskPerTradePct. It is read in
+    Risk.mqh and nowhere else (principle 2), there is no fixed-lot input, and the list is empty unless typed."""
+    d = default_inputs()
+    assert d["InpRiskPerTradeBySymbol"] == ""
+    assert not [k for k in d if re.search(r"lot", k, re.I) and k != "InpMinLotMaxRiskPct"]  # no fixed-lot input
+    risk = code(MQL / "Include" / "Neke" / "Risk.mqh")
+    defaults = risk[risk.index("void NkRiskDefaults") : risk.index("bool NkParseDrawdownSteps")]
+    assert "c.risk_symbols = 0;" in defaults  # the reference's behaviour, so its recorded cases mean what they did
+    # the two readers of the risk %: the size of a trade, and B50's "one trade's own risk"
+    check = risk[risk.index("void NkCheckEntry") :]
+    assert "NkEffectiveRiskPct(NkBaseRiskPct(c, signal.base), s.drawdown_pct, signal.atr_ratio, c)" in check
+    used_up = risk[risk.index("string NkDrawdownUsedUp") : risk.index("string NkAccountBreach")]
+    assert "NkEffectiveRiskPct(NkSmallestRiskPct(c), s.drawdown_pct, 0.0, c)" in used_up
+    helpers = risk[risk.index("double NkBaseRiskPct") : risk.index("struct NkBotResult")]
+    assert risk.count("c.risk_per_trade_pct") == helpers.count("c.risk_per_trade_pct") + 1  # + the default itself
+    tests = "Scripts/Neke/tests/TestRisk.mqh"
+    assert users_of(r"\bNkBaseRiskPct\s*\(") == {"Include/Neke/Risk.mqh", tests}
+    assert users_of(r"\bNkSmallestRiskPct\s*\(") == {"Include/Neke/Risk.mqh", tests}
+    for name in ("Entry.mqh", "Trader.mqh", "Context.mqh", "Orders.mqh"):  # nothing else names the risk %
+        assert "risk_per_trade_pct" not in code(MQL / "Include" / "Neke" / name), name
+        assert "risk_symbol" not in code(MQL / "Include" / "Neke" / name), name
+    # the text is read strictly at start, held against the limits, and a name must be a traded symbol
+    ea = code(MQL / "Experts" / "Neke" / "NeketraderEA.mq5")
+    read = ea[ea.index("string ReadRiskInputs") : ea.index("string BuildPairs")]
+    assert (
+        "NkParseRiskBySymbol(InpRiskPerTradeBySymbol, g_ctx.risk)" in read
+        and "NkRiskBySymbolProblem(g_ctx.risk)" in read
+    )
+    assert read.index("g_ctx.risk.max_open_risk_pct = InpMaxOpenRiskPct;") < read.index("NkRiskBySymbolProblem(")
+    start = ea[ea.index("int Start(void)") :]
+    assert (
+        start.index("problem = BuildPairs();")
+        < start.index("problem = RiskTradedSymbols();")
+        < start.index("TakeLock(")
+    )
+    # ... and the settings are told which symbols are traded, so that B50 asks about those and no others
+    assert "NkRiskTradedSymbols(g_ctx.risk, bases, g_ctx.pair_count);" in ea
+    users = {"Include/Neke/Risk.mqh", tests, "Experts/Neke/NeketraderEA.mq5"}
+    assert users_of(r"\bNkRiskTradedSymbols\s*\(") == users
+    assert "c.least_risk_pct = 0.0;" in defaults  # not told: RiskPerTradePct, the rule of 0.12.1
+    assert "NkMappedNumber(InpRiskPerTradeBySymbol" not in ea  # the lenient reader of MaxSpreadPoints is not used

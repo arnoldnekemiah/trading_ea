@@ -122,7 +122,7 @@ class _Mgmt:
     atr_period: int = 14
 
 
-TF_SECONDS = {"M1": 60, "M5": 300, "M15": 900, "H1": 3600, "H4": 14400}
+TF_SECONDS = {"M1": 60, "M5": 300, "M15": 900, "H1": 3600, "H4": 14400, "D1": 86400}
 
 
 class Candidate:
@@ -291,7 +291,40 @@ class PdhBreak(Candidate):
         return close_t.replace(hour=self.OUT // 60, minute=self.OUT % 60, second=0, microsecond=0)
 
 
-FAMILIES = {"donchian": Donchian, "pullback": Pullback, "asian_fade": AsianFade, "pdh_break": PdhBreak}
+def carry_over_a_closure(index: pd.DatetimeIndex, side: np.ndarray) -> np.ndarray:
+    """A signal on the last bar before the market closed for more than a bar (a weekend) cannot be taken at its
+    close: the first bar after the closure takes it, unless it has a signal of its own. Reads earlier bars only."""
+    out = np.asarray(side).copy()
+    if len(out) < 2:
+        return out
+    step = np.asarray(index[1:] - index[:-1])
+    after = np.concatenate([[False], step > np.timedelta64(1, "D")])
+    prev = np.concatenate([[0], out[:-1]])
+    return np.where(after & (out == 0), prev, out)
+
+
+class TrendDaily(Donchian):
+    """The ninth search's T (2026-12-02, PRD 16 B47): the channel breakout on the broker's daily bars, 00:00 to
+    24:00 UTC, the short Sunday bar of forex and gold included as the broker draws it. A close above the highest
+    high of the n bars before is bought, below their lowest low sold, the first such close only; the stop is
+    sl_atr ATR(14) from the entry and trails that far behind the price (Params.management); the target is 10R."""
+
+    name = "trend_d1"
+
+    def history_bars(self, config, symbol: str) -> int:
+        return self.p.n + 20
+
+    def signals(self, f: pd.DataFrame, bars: pd.DataFrame) -> np.ndarray:
+        return carry_over_a_closure(bars.index, super().signals(f, bars))
+
+
+FAMILIES = {
+    "donchian": Donchian,
+    "pullback": Pullback,
+    "asian_fade": AsianFade,
+    "pdh_break": PdhBreak,
+    "trend_d1": TrendDaily,
+}
 
 
 def make(p: Params) -> Candidate:
@@ -375,6 +408,8 @@ def build(p, symbol: str):
         return GapFade(p), Config(p.family, symbol, p)
     if isinstance(p, BookParams):
         return BookScalp(p), Config(p.family, symbol, p)
+    if isinstance(p, DollarParams):
+        return DollarScalp(p, symbol), Config(p.family, symbol, p)
     return make(p), Config(p.family, symbol, p)
 
 
@@ -1319,3 +1354,96 @@ class BookScalp(LevelCandidate):
 
     def expiry(self, close_t: datetime) -> datetime:
         return close_t + timedelta(minutes=BOOK_HOLD_MIN[self.p.tf])
+
+
+# ----------------------------------------------------------------------------- the tenth batch (2026-12-02)
+#
+# The owner's fixed-dollar scalper (PRD 16 B49), fixed in the PRD before any run: "collect 1-2 dollars a trade,
+# close it and start another real fast, making losses also be max 2 or 1 dollar, especially in New York London
+# overlap". At 0.01 lots the stop is 1 or 2 USD and the target 1 or 2 USD, both from the entry price: a stop-out
+# loses that amount and a target makes it. The entries are signals already defined: E6's pullback and burst
+# (scalp_setups, as E6 takes them) and the book's #12 and #1 (book_sides). In the overlap as E6 has it: bars
+# closing after 13:00 and up to 15:45 London on weekdays, out by 16:00 London, and out after 30 minutes on M1 or
+# 60 on M5. Up to 20 trades a day, one open at a time; no spread-to-stop cap (the owner's rule has none).
+
+USD_PRICE = {"XAUUSD": 1.0, "BTCUSD": 100.0, "EURUSD": 0.0010}  # the price move that is 1 USD at 0.01 lots
+DOLLAR_RULES = ("pullback", "burst", "macd2", "ema_stoch")
+DOLLAR_PAIRS = ((1.0, 1.0), (2.0, 2.0), (1.0, 2.0), (2.0, 1.0))  # (stop, target) in USD at 0.01 lots
+DOLLAR_HOLD_MIN = {"M1": 30, "M5": 60}
+
+
+@dataclass
+class DollarParams:
+    family: str  # "usd_" + the rule
+    rule: str
+    tf: str = "M1"
+    stop_usd: float = 1.0
+    target_usd: float = 1.0
+    per_day: int = 20
+
+    def key(self) -> str:
+        import json
+
+        return json.dumps(self.__dict__, sort_keys=True)
+
+    def label(self) -> str:
+        return f"{self.tf}, stop {self.stop_usd:g} USD, target {self.target_usd:g} USD"
+
+
+def dollar_sides(bars: pd.DataFrame, p: DollarParams, tf_s: int) -> np.ndarray:
+    """+1, -1, 0 for every bar, from bars up to that one only: the rule's own signal inside the overlap."""
+    overlap = ScalpParams(p.family, tf=p.tf)  # E6's window: 13:00 to 15:45 London, weekdays
+    if p.rule in SCALP_RULES:
+        e6 = ScalpParams(p.family, rule=p.rule, tf=p.tf)
+        return scalp_setups(bars, e6, tf_s)["side"].to_numpy()
+    side = book_sides(p.rule, bars)
+    return np.where(overlap_window(bars.index + pd.Timedelta(seconds=tf_s), overlap), side, 0)
+
+
+class DollarScalp(Candidate):
+    name = "dollar_scalp"
+
+    def __init__(self, p: DollarParams, symbol: str):
+        super().__init__(p)
+        self.unit = USD_PRICE[symbol]
+        self.window_p = ScalpParams(p.family, tf=p.tf)
+
+    def wanted_mask(self, index: pd.DatetimeIndex, config, symbol: str) -> np.ndarray:
+        return overlap_window(index + self.tf, self.window_p)
+
+    def history_bars(self, config, symbol: str) -> int:
+        return 600
+
+    def prepare(self, bars: pd.DataFrame, config, symbol: str) -> pd.DataFrame:
+        return pd.DataFrame({"side": dollar_sides(bars, self.p, int(self.tf.total_seconds()))}, index=bars.index)
+
+    def evaluate_at(self, ctx: dict, i: int, symbol: str, spec, tick, config) -> Decision:
+        p = self.p
+        s = int(ctx["side"][i])
+        if s == 0:
+            return Decision(None, "no setup")
+        side = Side.BUY if s > 0 else Side.SELL
+        entry = tick.ask if s > 0 else tick.bid
+        sl = entry - s * p.stop_usd * self.unit
+        tp = entry + s * p.target_usd * self.unit
+        close_t = ctx["index"][i].to_pydatetime() + self.tf
+        expires = min(london_exit(close_t, self.window_p.exit_time), close_t + timedelta(minutes=DOLLAR_HOLD_MIN[p.tf]))
+        if expires <= close_t:
+            return Decision(None, "after the time exit")
+        entry_r, sl_r, tp_r = spec.round_price(entry), spec.round_price(sl), spec.round_price(tp)
+        if (s < 0 and sl_r <= tick.ask) or (s > 0 and sl_r >= tick.bid):
+            return Decision(None, "SL inside the spread")
+        sig = Signal(
+            strategy=self.name,
+            symbol=symbol,
+            side=side,
+            entry=entry_r,
+            sl=sl_r,
+            tp=tp_r,
+            reason=f"{p.rule} {side.value}",
+            bar_time=ctx["index"][i].to_pydatetime(),
+            expires_at=expires,
+            config_version=1,
+            timeframe=p.tf,
+        )
+        return Decision(sig, sig.reason)

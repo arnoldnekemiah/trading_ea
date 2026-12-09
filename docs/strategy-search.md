@@ -564,3 +564,318 @@ The grade (G) and the lot rule of B44 go into the EA in the next build step: off
 shipped preset switched on. It did not pass the gate. A signal graded A would be sized at 0.02 lots only when
 that is more than its normal size and its stop-out costs at most 20% of equity. The evidence that would count is
 the 8-week demo forward test of PRD 9.3, on the owner's demo account.
+
+## Eighth search: the book's scalping rules, for a small account (2026-12-01, PRD 16 B45)
+
+Owner's request, 2026-12-01: improve the scalper with the ideas of the book "15 Scalping Strategies" (Forex
+Tester), so that an account of 20 to 50 USD can trade more; on gold and BTCUSD. The book gives indicator recipes
+and no results. Eleven of its fifteen rules can be tested as written; they were fixed in the PRD before any run,
+with E6's own rule on M1 beside them.
+
+**Answer: no rule meets the bar, on either symbol; E6 is not changed.** On gold every rule of the book loses
+less than E6 does, and the best two break even, but none stays above zero when the spread is 1.5 times wider. And
+the smaller the stop, the more a rule loses: what a small account needs is what costs most.
+
+### The candidates (fixed before any run)
+
+Each rule as the book writes it, buys and sells mirrored, decided on closed bars; the target is the book's own
+take-profit over its stop. Not testable: #2 (levels drawn by hand), #7 (a slope judged by eye), #13 (an
+indicator the book does not define), #15 (30-minute bars). The book's stops are fixed pips for forex pairs; here
+the stop is 1 or 2 ATR(14) from the close.
+
+Each rule in 8 settings: M1 or M5 bars, stop 1 or 2 ATR, every hour or 07:00-20:00 UTC. Out after 30 minutes on
+M1 and 60 on M5, at most 4 trades a day, the spread at most 25% of the stop, no entry in the rollover. 90
+backtests a symbol (`python -m tools.research.lab select --family book_... --symbol ...`).
+
+The bar (as B41): a rule replaces E6's only if its walk-forward beats E6 as shipped at every hour and is above
+zero with the spread 1.5 times wider, on at least 100 trades.
+
+### Gold: walk-forward, out of sample (2024-01 to 2025-10)
+
+| Rule (the book's number) | Trades | Win | Profit factor | Total R | t | R at 1.5x spread | Against the bar |
+|---|---|---|---|---|---|---|---|
+| E6 as shipped, M5, every hour (the baseline) | 1874 | | 0.75 | -200.4 | | | |
+| #12 two MACDs | 1595 | 47% | 1.00 | +11.3 | 0.29 | -24.5 | better than E6, below zero at 1.5x |
+| #1 EMA 50/100 touch + Stochastic | 1109 | 47% | 0.99 | -1.2 | -0.04 | -26.2 | better than E6, below zero at 1.5x |
+| #4 Bollinger breakout above EMA 200 | 1755 | 49% | 0.96 | -11.7 | -0.31 | -51.3 | better than E6, below zero at 1.5x |
+| #5 SMA 200 + Stochastic | 1726 | 45% | 0.92 | -55.5 | -1.46 | -93.7 | better than E6, below zero at 1.5x |
+| #11 MACD + Stochastic | 521 | 40% | 0.78 | -56.2 | -2.48 | -74.7 | better than E6, below zero at 1.5x |
+| #9 Heiken Ashi through SMA 144 | 1149 | 44% | 0.88 | -67.8 | -2.14 | -95.4 | better than E6, below zero at 1.5x |
+| #14 Bollinger touch + RSI 9 | 1387 | 60% | 0.82 | -81.5 | -3.19 | -112.5 | better than E6, below zero at 1.5x |
+| #10 ADX + RSI 7 | 1458 | 42% | 0.86 | -86.6 | -2.34 | -117.4 | better than E6, below zero at 1.5x |
+| #8 Heiken Ashi + EMA 20/50 | 1835 | 45% | 0.86 | -108.2 | -2.81 | -154.9 | better than E6, below zero at 1.5x |
+| #6 EMA 5 of the lows + RSI 9 | 1714 | 56% | 0.82 | -115.3 | -3.66 | -154.3 | better than E6, below zero at 1.5x |
+| #3 Bollinger + RSI + Stochastic, faded | 1188 | 40% | 0.77 | -136.4 | -3.74 | -166.3 | better than E6, below zero at 1.5x |
+| E6's own rule on M1 | 2053 | 42% | 0.67 | -381.3 | -8.67 | -531.7 | worse than E6 |
+
+Of the 77 choices the walk-forward made (eleven rules, seven windows), all were M5 bars and 71 a stop of 2 ATR;
+M1 was never chosen. The eleven rules together, each setting over the whole choosing period (in sample):
+
+| Setting | Trades | Total R | Rules above zero |
+|---|---|---|---|
+| M1, stop 1 ATR, every hour | 29331 | -6550 | 0 of 11 |
+| M1, stop 1 ATR, 07:00-20:00 UTC | 27285 | -5995 | 0 of 11 |
+| M1, stop 2 ATR, every hour | 32834 | -5749 | 0 of 11 |
+| M1, stop 2 ATR, 07:00-20:00 UTC | 30212 | -4726 | 0 of 11 |
+| M5, stop 1 ATR, every hour | 27914 | -4179 | 0 of 11 |
+| M5, stop 1 ATR, 07:00-20:00 UTC | 23411 | -3179 | 0 of 11 |
+| M5, stop 2 ATR, every hour | 28371 | -2366 | 0 of 11 |
+| M5, stop 2 ATR, 07:00-20:00 UTC | 22835 | -1506 | 0 of 11 |
+
+### BTCUSD: walk-forward, out of sample (2024-01 to 2025-10)
+
+| Rule (the book's number) | Trades | Win | Profit factor | Total R | t | R at 1.5x spread | Against the bar |
+|---|---|---|---|---|---|---|---|
+| E6 as shipped, M5, every hour (the baseline) | 2448 | | 0.62 | -404.6 | | | |
+| #11 MACD + Stochastic | 675 | 38% | 0.76 | -90.4 | -3.09 | -147.3 | better than E6, below zero at 1.5x |
+| #9 Heiken Ashi through SMA 144 | 1137 | 42% | 0.74 | -151.0 | -4.31 | -249.5 | better than E6, below zero at 1.5x |
+| #1 EMA 50/100 touch + Stochastic | 1254 | 35% | 0.70 | -202.8 | -5.06 | -291.3 | better than E6, below zero at 1.5x |
+| #12 two MACDs | 1401 | 35% | 0.78 | -210.8 | -4.96 | -315.7 | better than E6, below zero at 1.5x |
+| #10 ADX + RSI 7 | 1566 | 38% | 0.71 | -222.2 | -5.21 | -339.7 | better than E6, below zero at 1.5x |
+| #8 Heiken Ashi + EMA 20/50 | 1745 | 41% | 0.74 | -232.8 | -5.64 | -372.9 | better than E6, below zero at 1.5x |
+| #3 Bollinger + RSI + Stochastic, faded | 1335 | 33% | 0.66 | -255.1 | -6.06 | -346.3 | better than E6, below zero at 1.5x |
+| #14 Bollinger touch + RSI 9 | 1662 | 55% | 0.53 | -267.9 | -9.20 | -378.3 | no better than E6 |
+| #4 Bollinger breakout above EMA 200 | 1696 | 42% | 0.56 | -316.8 | -8.38 | -431.9 | no better than E6 |
+| #5 SMA 200 + Stochastic | 1948 | 38% | 0.67 | -324.4 | -7.29 | -458.7 | better than E6, below zero at 1.5x |
+| #6 EMA 5 of the lows + RSI 9 | 1792 | 49% | 0.51 | -352.4 | -10.71 | -479.3 | no better than E6 |
+| E6's own rule on M1 | 2261 | 40% | 0.63 | -515.1 | -11.42 | -734.5 | no better than E6 |
+
+Every rule loses, each with a t below -3. The eleven rules together, each setting over the whole choosing
+period (in sample):
+
+| Setting | Trades | Total R | Rules above zero |
+|---|---|---|---|
+| M1, stop 1 ATR, every hour | 19781 | -4650 | 0 of 11 |
+| M1, stop 1 ATR, 07:00-20:00 UTC | 17594 | -4019 | 0 of 11 |
+| M1, stop 2 ATR, every hour | 35599 | -8154 | 0 of 11 |
+| M1, stop 2 ATR, 07:00-20:00 UTC | 33247 | -7328 | 0 of 11 |
+| M5, stop 1 ATR, every hour | 26793 | -5325 | 0 of 11 |
+| M5, stop 1 ATR, 07:00-20:00 UTC | 22409 | -4392 | 0 of 11 |
+| M5, stop 2 ATR, every hour | 35454 | -5167 | 0 of 11 |
+| M5, stop 2 ATR, 07:00-20:00 UTC | 29548 | -4204 | 0 of 11 |
+
+A trade loses 0.14R to 0.24R on average in every setting, most on M1. (The M1 settings with a 1-ATR stop take
+fewer trades because the spread is then often more than a quarter of the stop, and such an entry is refused.)
+
+### What a stop costs at 0.01 lots
+
+On the newest three months of recorded bars (2026-07 to 2026-10), the median stop:
+
+| Symbol | Bars | Stop | Cost | Of a 25 USD account | Of a 50 USD account |
+|---|---|---|---|---|---|
+| Gold | M1 | 1 ATR | 1.88 USD | 8% | 4% |
+| Gold | M1 | 2 ATR | 3.76 USD | 15% | 8% |
+| Gold | M5 | 1 ATR | 4.35 USD | 17% | 9% |
+| Gold | M5 | 2 ATR | 8.70 USD | 35% | 17% |
+| BTCUSD | M1 | 1 ATR | 0.37 USD | 1% | 1% |
+| BTCUSD | M1 | 2 ATR | 0.73 USD | 3% | 1% |
+| BTCUSD | M5 | 1 ATR | 0.92 USD | 4% | 2% |
+| BTCUSD | M5 | 2 ATR | 1.83 USD | 7% | 4% |
+
+### What it shows
+
+- **The rules of the book are better than E6's on gold, and still not profitable.** The two best made +11.3R and
+  -1.2R in more than a thousand trades each: nothing. With the spread 1.5 times wider all of them lose.
+- **A smaller stop loses more, in all eleven rules.** Gold's spread is about 0.24 USD: an eighth of a 1-ATR stop
+  on M1, a thirty-fifth of a 2-ATR stop on M5. The setting that least loses is the one a 25 USD account cannot
+  afford (8.70 USD a stop-out, 35% of it); the one it can afford (1.88 USD) loses most.
+- **E6's own rule on M1 is worse than on M5** on gold (profit factor 0.67 against 0.75), for the same reason,
+  and no better on BTCUSD (0.63 against 0.62, with a larger total loss).
+- **BTCUSD is worse than gold for every rule.** Its stop is cheap at the smallest lot (0.37 to 1.83 USD), which is
+  why a small account can trade it, but its spread is a larger share of that stop: the best rule there made -90R
+  in 675 trades.
+- **A high win rate is not an edge.** The two rules that won 56% and 60% of their trades lost: their targets are
+  smaller than their stops (0.625R and 0.5R).
+- The holdout year was not run: no rule met the bar.
+
+### What is built, and what it is not
+
+Nothing changes in E6. What does change for a small account is in PRD 16 B46 (0.12.0): the low-balance preset
+risks at most 10% on a trade and 20% a day, and no trade is opened that would take the day past its limit.
+
+## Ninth search: what the research on other EAs suggested (2026-12-02, PRD 16 B47)
+
+Owner's request, 2026-12-02: research existing EAs for ways to improve this one. What was read is listed in the
+PRD entry. Two ideas from it had not been tested here, and both were fixed in the PRD before any run.
+
+**Answer: the trend rule fails. The volume filter is the first candidate here that meets the walk-forward rows and
+stays above zero on the holdout year, but its own contribution is within what luck gives.** Nothing is built from
+either without the owner's go, and nothing is switched on.
+
+### The candidates (fixed before any run)
+
+| | Candidate | Rule | Settings |
+|---|---|---|---|
+| T | Trend on daily bars | A close above the highest high of the 20 or 55 daily bars before it is bought, below their lowest low sold; stop 2 or 3 ATR(14), trailed that far behind the price; target 10R; out after 90 days. Swaps counted; BTCUSD held over the rollover | 4, chosen for the five symbols together |
+| A | "In play" filter on E1L and E1U | The engines' own signals. Keep those whose 60 minutes before the bar's close traded at least 1.0, 1.25 or 1.5 times the median tick volume of the same 60 minutes on the 14 days before | 3 thresholds |
+
+T ran through the lab: 20 backtests (`python -m tools.research.lab select --family trend_d1`, scored by
+`lab.trend_results`). A reads the Strategy Tester journals of the five E1 pairs of `docs/hours-check.md`
+(`python -m tools.research.inplay`, `out/research/inplay.md`).
+
+One correction was made after T's first run, in which the three forex pairs took no trade: the lab priced an
+entry at a daily bar's close with the widest spread of that day (the rollover's), above the EA's spread cap. A
+daily bar now carries the spread of its last minute. The rule and its settings did not change (PRD 16 B47).
+
+### T: walk-forward, out of sample (2024-01 to 2025-10)
+
+| | Trades | Win | Profit factor | Total R | t | R at 1.5x spread | Drawdown | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| T, five symbols | 82 | 41% | 1.21 | +5.7 | 0.58 | +5.5 | 4.3% | fails: 82 trades, profit factor, t |
+| XAUUSD | 13 | 69% | 6.25 | +12.2 | 2.23 | +12.2 | 1.0% | |
+| BTCUSD | 19 | 37% | 1.38 | +2.6 | 0.47 | +2.5 | 1.5% | |
+| USDJPY | 12 | 42% | 1.50 | +1.9 | 0.49 | +1.8 | 1.3% | |
+| GBPUSD | 19 | 42% | 0.28 | -4.4 | -2.05 | -4.5 | 2.4% | |
+| EURUSD | 19 | 26% | 0.32 | -6.5 | -2.29 | -6.6 | 3.4% | |
+
+Each setting over the whole choosing period (in sample): profit factor 1.05, 1.07, 1.10 and 1.32, +2.9R to +8.1R
+on 80 to 190 trades, none with a t above 0.8. A trade was held 14 days at the median; swaps took 3.0R.
+
+What its stop costs at 0.01 lots (2 ATR of the newest three months of daily bars), and the smallest account that
+can trade it:
+
+| Symbol | Stop at 0.01 lots | Account at 2% risk | Account at 10% risk |
+|---|---|---|---|
+| XAUUSD | 167 USD | 8,300 USD | 1,700 USD |
+| BTCUSD | 44 USD | 2,200 USD | 440 USD |
+| USDJPY | 13 USD | 670 USD | 130 USD |
+| GBPUSD | 11 USD | 570 USD | 110 USD |
+| EURUSD | 9 USD | 450 USD | 90 USD |
+
+### A: walk-forward, out of sample (2024-01 to 2025-10)
+
+1,338 E1 trades in the choosing period; the ratio is known for 1,328 (median 0.99). The windows chose 1.25 four
+times, then 1.0 three times.
+
+| | Trades | Win | Profit factor | Avg R | Total R | t | R at 1.5x spread | Drawdown |
+|---|---|---|---|---|---|---|---|---|
+| Kept by the filter | 279 | 50% | 1.46 | +0.185 | +51.5 | 2.71 | +47.5 | 4.8% |
+| Left out | 565 | 46% | 1.23 | +0.110 | +62.4 | 2.22 | +49.7 | 7.1% |
+| All E1 trades | 844 | 48% | 1.30 | +0.135 | +113.9 | 3.36 | +97.2 | 8.2% |
+
+The kept trades meet every walk-forward row of PRD 9.3. Kept against left out: +0.075R a trade, t 0.88.
+
+### A: holdout (2025-10-16 to 2026-10-15), run once
+
+The threshold chosen on the 12 months before it: 1.0.
+
+| | Trades | Win | Profit factor | Avg R | Total R | t | R at 1.5x spread | Drawdown |
+|---|---|---|---|---|---|---|---|---|
+| Kept by the filter | 203 | 41% | 1.11 | +0.049 | +9.9 | 0.59 | +6.3 | 10.4% |
+| Left out | 253 | 40% | 0.96 | -0.017 | -4.3 | -0.23 | -9.2 | 9.5% |
+| All E1 trades | 456 | 41% | 1.02 | +0.012 | +5.6 | 0.22 | -2.9 | 12.8% |
+
+Kept against left out: t 0.59. By pair, total R of the kept trades against the ones left out:
+
+| Pair | Walk-forward: kept | left out | Holdout: kept | left out |
+|---|---|---|---|---|
+| E1L EURUSD | 54 trades, +22.2R | 89, -1.8R | 44, +5.0R | 27, +2.5R |
+| E1L GBPUSD | 42, +10.4R | 96, +6.8R | 35, +1.9R | 41, -13.0R |
+| E1L USDJPY | 33, +10.5R | 55, +10.0R | 30, -2.5R | 34, +6.0R |
+| E1L XAUUSD | 17, +7.0R | 31, +14.0R | 7, +8.0R | 6, -3.0R |
+| E1U XAUUSD | 133, +1.4R | 294, +33.4R | 87, -2.5R | 145, +3.3R |
+
+### What it shows
+
+- **The trend rule is not an edge here, and not for a small account.** Out of sample it made +5.7R in 82 trades,
+  with a t of 0.58. All of it is gold (13 trades), in a period in which gold rose; EURUSD and GBPUSD lost in
+  every setting. On gold its stop is 167 USD at the smallest lot.
+- **The filter's kept trades pass the lab's rows; the filter itself is not shown to work.** The kept trades have
+  the walk-forward numbers (profit factor 1.46, t 2.71) and a holdout year above zero (+9.9R, also at the wider
+  spread). But in the walk-forward window the trades it left out nearly pass too (profit factor 1.23), because
+  the engines' hours and pairs were chosen with that period: the window flatters every E1 trade. What the filter
+  adds is +0.075R a trade with a t of 0.88, and on the holdout +0.066R with a t of 0.59. Both are within luck.
+- **On the holdout the kept trades did not make a significant profit:** profit factor 1.11, t 0.59. "Profitable"
+  in the gate's words, but not distinguishable from zero. And that year is not clean for these engines (the six
+  combinations of `docs/selected-check.md` were picked with it).
+- **It points one way on the London breakout and the other way on the US one.** On E1L the kept trades did
+  better in both periods taken together (+50.1R against +29.1R, then +12.4R against -7.5R), though not on every
+  pair in every period. On E1U, gold at the US open, the kept trades did worse both times (+1.4R against +33.4R,
+  then -2.5R against +3.3R): the opposite of what the paper reports for the US open. "E1L only" is a reading
+  made after the results were seen; it is a new guess, not a result.
+- **The threshold is not stable:** 1.25 in the first four windows, 1.0 in the last three and for the holdout.
+- **What would count** is the row of the gate that is left: 8 weeks on the demo account, with the filter's
+  trades marked, compared with these numbers.
+
+### What is built, and what it is not
+
+Nothing yet. If the owner wants the filter tried on the demo, it becomes an input of E1L and E1U (the smallest
+ratio a signal needs; 0 = off, the default), with its mirror and parity test, and the forward report
+(`python -m tools.reports.forward`) tells its trades apart. No preset would switch it on.
+
+## Tenth search: the owner's fixed-dollar scalper (2026-12-02, PRD 16 B49)
+
+Owner's request, 2026-12-02: "collect 1-2 dollars a trade, close it and start another real fast, making losses
+also be max 2 or 1 dollar, especially in New York London overlap". Tested as specified, fixed in the PRD before
+any run. It differs from every scalper before it in one thing: the stop and the target are dollars at the
+smallest lot, not multiples of the ATR.
+
+**Answer: it loses, in all 96 settings, on all three symbols.** Out of sample it costs 0.11 to 0.31 USD a trade
+at 0.01 lots. Smaller and faster is worse: the walk-forward never chose the 1 USD stop or the M1 bars.
+
+### The rule (fixed before any run)
+
+At 0.01 lots: a stop of 1 or 2 USD and a target of 1 or 2 USD, both from the entry price (gold 1.00 a dollar,
+BTCUSD 100, EURUSD 10 pips); the four pairs 1/1, 2/2, 1/2 and 2/1. Entries from four rules already defined: E6's
+pullback and burst, and the book's #12 (two MACDs) and #1 (EMA 50/100 with the Stochastic). On M1 and M5. Only in
+the London-New York overlap as E6 has it (bars closing after 13:00 and up to 15:45 London, out by 16:00), out
+after 30 minutes on M1 or 60 on M5, up to 20 trades a day, one open at a time. 32 settings a symbol, 96 backtests
+(`python -m tools.research.lab select --family usd_...`, scored by `lab.dollar_results`).
+
+The bar: above zero out of sample after costs, and still above zero with the spread 1.5 times wider, on at least
+100 trades.
+
+### Walk-forward, out of sample (2024-01 to 2025-10), in USD at 0.01 lots
+
+| Symbol | Entry rule | Trades | A day | Won | Profit factor | Total R | t | USD in all | USD a trade | USD a month |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Gold | E6 pullback | 950 | 2.4 | 58% | 0.79 | -81.9 | -3.35 | -166 | -0.18 | -7.9 |
+| Gold | E6 burst | 1344 | 3.1 | 56% | 0.79 | -122.1 | -3.96 | -248 | -0.18 | -11.8 |
+| Gold | #12 two MACDs | 494 | 1.6 | 55% | 0.68 | -69.3 | -3.89 | -141 | -0.29 | -6.7 |
+| Gold | #1 EMA + Stochastic | 257 | 1.2 | 46% | 0.71 | -39.5 | -2.58 | -80 | -0.31 | -3.8 |
+| BTCUSD | E6 pullback | 718 | 2.1 | 43% | 0.73 | -107.4 | -4.16 | -218 | -0.30 | -12.2 |
+| BTCUSD | E6 burst | 1182 | 3.2 | 47% | 0.77 | -148.9 | -4.55 | -302 | -0.26 | -16.9 |
+| BTCUSD | #12 two MACDs | 504 | 1.5 | 46% | 0.73 | -70.4 | -3.32 | -143 | -0.28 | -6.8 |
+| BTCUSD | #1 EMA + Stochastic | 290 | 1.3 | 47% | 0.79 | -32.1 | -1.97 | -65 | -0.22 | -3.1 |
+| EURUSD | E6 pullback | 598 | 1.6 | 45% | 0.79 | -33.8 | -2.27 | -68 | -0.11 | -3.3 |
+| EURUSD | E6 burst | 788 | 1.9 | 49% | 0.67 | -72.5 | -4.60 | -147 | -0.19 | -7.0 |
+| EURUSD | #12 two MACDs | 388 | 1.3 | 44% | 0.74 | -28.8 | -2.34 | -58 | -0.15 | -2.8 |
+| EURUSD | #1 EMA + Stochastic | 267 | 1.2 | 42% | 0.79 | -15.4 | -1.53 | -31 | -0.12 | -1.5 |
+
+Every row is below zero at the recorded spread, so none can be above it at 1.5 times the spread. Of the 82
+choices the walk-forward made (twelve rows, up to seven windows each), every one was M5 bars and 81 a stop of
+2 USD.
+
+Over the whole choosing period (in sample) no setting made money: 0 of 32 on each symbol. The least bad and the
+worst:
+
+| Symbol | Setting | Trades | Won | Profit factor | USD in all | USD a trade |
+|---|---|---|---|---|---|---|
+| Gold | #1, M5, stop 1 USD, target 2 USD | 394 | 28% | 0.69 | -89 | -0.23 |
+| Gold | E6 burst, M1, stop 2 USD, target 1 USD | 5631 | 59% | 0.67 | -1502 | -0.27 |
+| BTCUSD | #1, M5, stop 2 USD, target 2 USD | 438 | 45% | 0.81 | -77 | -0.18 |
+| BTCUSD | E6 burst, M1, stop 2 USD, target 1 USD | 4455 | 52% | 0.56 | -1501 | -0.34 |
+| EURUSD | #1, M5, stop 2 USD, target 2 USD | 393 | 45% | 0.88 | -28 | -0.07 |
+| EURUSD | E6 burst, M1, stop 1 USD, target 1 USD | 3554 | 42% | 0.70 | -525 | -0.15 |
+
+### What it shows
+
+- **A small fixed stop does what was written down before the run.** With gold's spread of about 0.24 USD at
+  0.01 lots a 1/1 trade must be won 62% of the time; the pullback won 42% of such trades on M1. Taking 1 USD
+  against a 2 USD stop wins more often (58% to 59%) and needs 67% or more.
+- **Faster loses faster.** The settings that trade most (M1, 5 to 10 trades a day) lost the most: about 1,500 USD
+  at the smallest lot in 2.8 years on gold and on BTCUSD. The ones that lost least trade once a day.
+- **The overlap is the most active time and not a better one for this.** E6 in the overlap with its own stops
+  made -27.9R on gold (fourth search); with dollar stops it makes -81.9R.
+- **The loss is about what a round trip costs.** A trade loses 0.11 to 0.31 USD on average; spread and slippage
+  together are about 0.25 to 0.30 USD on gold, 0.12 to 0.16 on BTCUSD and 0.10 on EURUSD at 0.01 lots. Before
+  costs the entries are worth about nothing, as in every search before.
+- **A cheaper account type does not rescue it.** Re-priced on Exness Raw and Zero (a commission instead of most
+  of the spread; fills not simulated again), the twelve rows together still lose 0.17 USD a trade, against 0.21
+  on Standard, and every row stays below a profit factor of 0.9.
+- The holdout year was not run: nothing met the bar.
+
+### What is built, and what it is not
+
+Nothing. The rule as specified would have turned the three 5 to 9.5 USD stop-outs of 30 November and 1 December
+into many 1 to 2 USD ones that add up to more.

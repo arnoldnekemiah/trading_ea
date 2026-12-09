@@ -27,6 +27,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, datetime
 
+import numpy as np
 import pandas as pd
 
 from tools.presets import ROOT
@@ -208,6 +209,43 @@ for _rule in st.BOOK_RR:
         for hrs in ("all", "day")
     ]
     FAMILY_SYMBOLS[f"book_{_rule}"] = BOOK_SYMBOLS
+# The ninth search (2026-12-02, PRD 16 B47), fixed in the PRD before any run. T: the channel breakout on daily
+# bars, on the five symbols, 4 settings. Sized on 1,000,000 so that no trade falls below the smallest lot (a
+# daily stop on gold is 80 to 150 USD an ounce; R is what is measured); the setting is chosen for the five
+# symbols together (`trend_results`): one symbol has too few trades in 12 months for the lab's own choice.
+TREND_SYMBOLS = ["XAUUSD", "BTCUSD", "EURUSD", "GBPUSD", "USDJPY"]
+TREND_HOLD_DAYS = 90
+GRIDS["trend_d1"] = [
+    st.Params(
+        "trend_d1",
+        tf="D1",
+        n=n,
+        sl_atr=k,
+        target="trail",
+        rr=10.0,
+        max_hold_h=24.0 * TREND_HOLD_DAYS,
+        management=st.Management(trail_atr_mult=k),
+    )
+    for n in (20, 55)
+    for k in (2.0, 3.0)
+]
+FAMILY_SYMBOLS["trend_d1"] = TREND_SYMBOLS
+FAMILY_EQUITY = {"trend_d1": 1_000_000.0}
+HOLDS_OVER_ROLLOVER = {"trend_d1"}  # BTCUSD too: its swap is paid and counted (every other family is refused it)
+
+# The tenth search (2026-12-02, PRD 16 B49), fixed in the PRD before any run: the owner's fixed-dollar scalper in
+# the London-New York overlap. Four entry rules, M1 and M5, four pairs of stop and target: 8 settings a rule, on
+# gold, BTCUSD and EURUSD.
+DOLLAR_SYMBOLS = ["XAUUSD", "BTCUSD", "EURUSD"]
+DOLLAR_FAMILIES = [f"usd_{rule}" for rule in st.DOLLAR_RULES]
+for _rule in st.DOLLAR_RULES:
+    GRIDS[f"usd_{_rule}"] = [
+        st.DollarParams(f"usd_{_rule}", _rule, tf=tf, stop_usd=stop, target_usd=target)
+        for tf in ("M1", "M5")
+        for stop, target in st.DOLLAR_PAIRS
+    ]
+    FAMILY_SYMBOLS[f"usd_{_rule}"] = DOLLAR_SYMBOLS
+
 GRIDS["scalp_m1"] = [
     st.ScalpParams("scalp_m1", rule="pullback", tf="M1", rr=1.0, hold_min=m, hours="always") for m in (20, 60)
 ]
@@ -222,6 +260,14 @@ for _f in ("spec_normal", "spec_scalp"):
 _CACHE: dict = {}
 
 
+def closing_spread(m1: pd.DataFrame, days: pd.DatetimeIndex) -> np.ndarray:
+    """The spread of each UTC day's last recorded minute. A resampled bar carries the widest spread inside it, and
+    a decision at its close is priced with that: right for an M5 bar, wrong for a day, whose widest spread is the
+    rollover's (on forex above the EA's spread cap, so that every entry was refused: PRD 16 B47)."""
+    last = m1["spread"].groupby(m1.index.floor("D")).last()
+    return last.reindex(days).to_numpy(float)
+
+
 def _data(symbol: str, tf: str, first: datetime | None, last: datetime):
     from bot.synthetic import resample  # noqa: PLC0415
     from research.backtest.engine import SymbolData  # noqa: PLC0415
@@ -229,24 +275,28 @@ def _data(symbol: str, tf: str, first: datetime | None, last: datetime):
 
     key = (symbol, tf, first, last)
     if key not in _CACHE:
-        if (symbol, "M1", first, last) not in _CACHE:
+        if (symbol, "recorded M1", first, last) not in _CACHE:
             m1 = load_bars(symbol, "M1")
             m1 = m1[m1.index < pd.Timestamp(last)]  # nothing after the period is ever loaded
             if first is not None:
                 m1 = m1[m1.index >= pd.Timestamp(first)]
-            _CACHE[(symbol, "M1", first, last)] = m1
-        m1 = _CACHE[(symbol, "M1", first, last)]
+            _CACHE[(symbol, "recorded M1", first, last)] = m1
+        m1 = _CACHE[(symbol, "recorded M1", first, last)]
         bars = resample(m1, st.TF_SECONDS[tf])
+        if tf == "D1":
+            bars = bars.assign(spread=closing_spread(m1, bars.index))
         _CACHE[key] = (SymbolData(bars, m1), load_spec(symbol))
     return _CACHE[key]
 
 
-def risk_config(symbol: str, per_day: int = TRADES_PER_DAY):
+def risk_config(symbol: str, per_day: int = TRADES_PER_DAY, over_rollover: bool = False):
     from bot.config import RiskConfig, load_risk_config  # noqa: PLC0415
     from research.backtest.engine import research_risk_config  # noqa: PLC0415
 
     data = research_risk_config(load_risk_config(), RISK_PCT, [symbol], per_day).model_dump()
     data["symbols"][symbol]["max_spread_points"] = SPREAD_CAP[symbol]
+    if over_rollover:  # B47: a trade held for days pays the swap instead of being refused for it
+        data["crypto_block_over_rollover"] = False
     return RiskConfig.model_validate(data)
 
 
@@ -257,8 +307,9 @@ def backtest(p, symbol: str, start: datetime, end: datetime, data_from: datetime
     data, spec = _data(symbol, p.tf, data_from, end)
     costs = CostModel(commission_per_lot_side=0.0, slippage_points=SLIPPAGE[symbol], rollover_utc="21:00")
     strategy, config = st.build(p, symbol)
-    risk = risk_config(symbol, getattr(p, "per_day", TRADES_PER_DAY))
-    bt = Backtester(strategy, config, risk, {symbol: spec}, costs, EQUITY)
+    family = getattr(p, "family", "")
+    risk = risk_config(symbol, getattr(p, "per_day", TRADES_PER_DAY), family in HOLDS_OVER_ROLLOVER)
+    bt = Backtester(strategy, config, risk, {symbol: spec}, costs, FAMILY_EQUITY.get(family, EQUITY))
     res = bt.run({symbol: data}, start=start, end=end)
     t = res.trades.copy()
     if t.empty:
@@ -378,7 +429,11 @@ def fails(s: dict) -> list[str]:
 # ----------------------------------------------------------------------------- stages
 
 
-def run_all(period: str, families: list[str], workers: int, only: list[str] | None = None) -> None:
+def run_all(
+    period: str, families: list[str], workers: int, only: list[str] | None = None, resume: bool = False
+) -> None:
+    """Every setting of every family on its symbols. A family-symbol's file is written as soon as its last setting
+    is in, so a run that is stopped keeps what it finished; `resume` then skips the files that are there."""
     folder = OUT / period
     folder.mkdir(parents=True, exist_ok=True)
     tasks = [
@@ -386,22 +441,98 @@ def run_all(period: str, families: list[str], workers: int, only: list[str] | No
         for f in families
         for s in symbols_of(f)
         if not only or s in only
+        if not (resume and (folder / f"{f}-{s}.parquet").exists())
         for i in range(len(GRIDS[f]))
     ]
-    by_pair: dict[tuple[str, str], list[pd.DataFrame]] = {}
+    parts: list[pd.DataFrame] = []
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        for (f, s, i, _), t in zip(tasks, pool.map(_task, tasks, chunksize=1), strict=True):
-            by_pair.setdefault((f, s), []).append(t)
-            done = sum(len(v) for v in by_pair.values())
-            print(f"{done:4d}/{len(tasks)} {f:10s} {s} #{i:2d} {len(t):5d} trades", flush=True)
-    for (f, s), parts in by_pair.items():
-        df = pd.concat([p for p in parts if not p.empty]) if any(not p.empty for p in parts) else pd.DataFrame()
-        df.to_parquet(folder / f"{f}-{s}.parquet")
+        for n, ((f, s, i, _), t) in enumerate(zip(tasks, pool.map(_task, tasks, chunksize=1), strict=True), 1):
+            parts.append(t)
+            print(f"{n:4d}/{len(tasks)} {f:10s} {s} #{i:2d} {len(t):5d} trades", flush=True)
+            if i == len(GRIDS[f]) - 1:  # the results come in the order of the tasks
+                df = pd.concat([p for p in parts if not p.empty]) if any(not p.empty for p in parts) else pd.DataFrame()
+                df.to_parquet(folder / f"{f}-{s}.parquet")
+                parts = []
 
 
 def load(period: str, family: str, symbol: str) -> pd.DataFrame:
     path = OUT / period / f"{family}-{symbol}.parquet"
     return pd.read_parquet(path) if path.exists() else pd.DataFrame()
+
+
+def trend_label(p) -> str:
+    return f"N {p.n}, stop and trail {p.sl_atr:g} ATR"
+
+
+def trend_results(period: str = "choose") -> dict:
+    """T of the ninth search (PRD 16 B47). One symbol has too few trades in 12 months for `pick`, so the setting is
+    chosen for the five symbols together: in each window, the one with the most R over the 12 months before, all
+    symbols pooled. Returns the pooled walk-forward score, the same trades by symbol, what each window chose, and
+    every setting over the whole period (in sample)."""
+    family = "trend_d1"
+    parts = [load(period, family, s) for s in symbols_of(family)]
+    parts = [t for t in parts if not t.empty]
+    if not parts:
+        return {}
+    pooled = pd.concat(parts)
+    w = walk_forward(pooled)
+    label = {p.key(): trend_label(p) for p in GRIDS[family]}
+    return {
+        "pooled": score(w),
+        "fails": fails(score(w)),
+        "per_symbol": {s: score(w[w["symbol"] == s]) for s in symbols_of(family)},
+        "chosen": {} if w.empty else {f: label[k] for f, k in w.groupby("fold")["key"].first().items()},
+        "whole": {label[p.key()]: score(pooled[pooled["key"] == p.key()]) for p in GRIDS[family]},
+        "whole_per_symbol": {
+            s: {label[p.key()]: score(t[t["key"] == p.key()]) for p in GRIDS[family]}
+            for s, t in pooled.groupby("symbol")
+        },
+        "hold_days": float((w["close_time"] - w["open_time"]).dt.total_seconds().median() / 86400) if len(w) else 0.0,
+        "swap_r": float((w["swap"] / w["risk_money"]).sum()) if len(w) else 0.0,
+    }
+
+
+def dollars(t: pd.DataFrame, symbol: str) -> dict:
+    """What a set of the tenth search's trades made at 0.01 lots, in USD: a trade's R times what its stop cost."""
+    if t.empty:
+        return dict.fromkeys(("trades", "days", "per_day", "usd", "usd_trade", "usd_month", "worst_day"), 0.0)
+    usd = t["r_net"] * t["stop_dist"] / st.USD_PRICE[symbol]
+    day = t["open_time"].dt.floor("D")
+    months = max((t["open_time"].max() - t["open_time"].min()).days / 30.44, 1.0)
+    return {
+        "trades": int(len(t)),
+        "days": int(day.nunique()),
+        "per_day": float(len(t) / day.nunique()),
+        "usd": float(usd.sum()),
+        "usd_trade": float(usd.mean()),
+        "usd_month": float(usd.sum() / months),
+        "worst_day": float(usd.groupby(day).sum().min()),
+    }
+
+
+def dollar_results(period: str = "choose") -> dict:
+    """The tenth search (PRD 16 B49), a symbol at a time: each rule's walk-forward score and what it made in USD
+    at 0.01 lots, and every setting over the whole period (in sample)."""
+    out: dict = {}
+    for symbol in DOLLAR_SYMBOLS:
+        rules = {}
+        for family in DOLLAR_FAMILIES:
+            t = load(period, family, symbol)
+            if t.empty:
+                continue
+            w = walk_forward(t)
+            rules[family] = {
+                "score": score(w),
+                "usd": dollars(w, symbol),
+                "chosen": {} if w.empty else {f: json.loads(k) for f, k in w.groupby("fold")["key"].first().items()},
+                "whole": {
+                    p.label(): {"score": score(x), "usd": dollars(x, symbol)}
+                    for p in GRIDS[family]
+                    for x in [t[t["key"] == p.key()]]
+                },
+            }
+        out[symbol] = rules
+    return out
 
 
 def chosen_for_holdout(family: str, symbol: str) -> int | None:
@@ -560,10 +691,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--symbol", action="append", default=[], help="only these symbols (the other symbols' results are kept)"
     )
+    parser.add_argument(
+        "--resume", action="store_true", help="select: skip the family-symbol pairs whose results are already saved"
+    )
     args = parser.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
     if args.stage == "select":
-        run_all("choose", args.family or list(GRIDS), args.workers, args.symbol)
+        run_all("choose", args.family or list(GRIDS), args.workers, args.symbol, args.resume)
     elif args.stage == "holdout":
         res = select_results()
         passed = [f for f, r in res.items() if not r["fails"] and (not args.family or f in args.family)]

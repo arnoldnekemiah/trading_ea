@@ -23,7 +23,13 @@ def bars(n: int = 600, freq: str = "15min", seed: int = 3) -> pd.DataFrame:
 
 @pytest.mark.parametrize(
     "family,tf,freq",
-    [("donchian", "H1", "1h"), ("pullback", "H1", "1h"), ("asian_fade", "M15", "15min"), ("pdh_break", "M15", "15min")],
+    [
+        ("donchian", "H1", "1h"),
+        ("pullback", "H1", "1h"),
+        ("asian_fade", "M15", "15min"),
+        ("pdh_break", "M15", "15min"),
+        ("trend_d1", "D1", "1D"),
+    ],
 )
 def test_no_signal_depends_on_a_later_bar(family, tf, freq):
     """The signal on bar i is the same whether or not the bars after i exist."""
@@ -749,3 +755,280 @@ def test_a_book_rule_fires_on_the_bar_its_conditions_meet():
     assert sides[-1] == (1 if r9 < 30 else 0)
     with pytest.raises(KeyError):
         st.book_sides("ichimoku", b)
+
+
+def test_a_stopped_selection_keeps_the_pairs_it_finished_and_resume_skips_them(tmp_path, monkeypatch):
+    """Each family-symbol's file is written when its last setting is in (a run killed later loses only the pair it
+    was on), and `resume` runs only the pairs without a file."""
+    from tools.research import lab
+
+    ran: list[tuple[str, str, int]] = []
+
+    class Stopped(Exception):
+        pass
+
+    class Pool:
+        def __init__(self, max_workers):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def map(self, fn, tasks, chunksize=1):
+            for f, s, i, _ in tasks:
+                if stop_at == (s, i):
+                    raise Stopped
+                ran.append((f, s, i))
+                yield pd.DataFrame({"setting": [f"{i}"], "r": [1.0]}) if i else pd.DataFrame()
+
+    monkeypatch.setattr(lab, "OUT", tmp_path)
+    monkeypatch.setattr(lab, "ProcessPoolExecutor", Pool)
+    family, n = "scalp_m1", len(lab.GRIDS["scalp_m1"])
+    stop_at = ("BTCUSD", n - 1)
+    with pytest.raises(Stopped):
+        lab.run_all("choose", [family], 2)
+    saved = sorted(p.name for p in (tmp_path / "choose").iterdir())
+    assert saved == [f"{family}-XAUUSD.parquet"]
+    assert lab.load("choose", family, "XAUUSD")["setting"].tolist() == [f"{i}" for i in range(1, n)]
+    ran.clear()
+    stop_at = None
+    lab.run_all("choose", [family], 2, resume=True)
+    assert ran == [(family, "BTCUSD", i) for i in range(n)]
+    ran.clear()
+    lab.run_all("choose", [family], 2, only=["XAUUSD"])  # without `resume` a pair is run again
+    assert ran == [(family, "XAUUSD", i) for i in range(n)]
+
+
+def daily(n: int = 400, seed: int = 9) -> pd.DataFrame:
+    """Daily bars as a broker draws forex: Monday to Friday, and Sunday's two hours as a bar of their own."""
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2024-01-01", periods=n, freq="1D", tz="UTC")
+    idx = idx[idx.day_of_week != 5]
+    c = 100.0 + np.cumsum(rng.normal(0.05, 1.0, len(idx)))
+    o = np.concatenate([[c[0]], c[:-1]])
+    wide = np.where(idx.day_of_week == 6, 0.1, 1.0)  # Sunday's bar is short
+    return pd.DataFrame(
+        {"open": o, "high": np.maximum(o, c) + 0.4 * wide, "low": np.minimum(o, c) - 0.4 * wide, "close": c}, index=idx
+    )
+
+
+def test_the_ninth_searchs_trend_grid_is_the_one_fixed_in_the_prd():
+    """PRD 16 B47, T: the channel breakout on daily bars. N 20 or 55, stop and trail 2 or 3 ATR, a 10R target so the
+    order has one, out after 90 days, on the five symbols; sized so that no trade falls below the smallest lot, and
+    BTCUSD held over the rollover with its swap counted."""
+    from tools.research import lab
+    from tools.research import strategies as st
+
+    grid = lab.GRIDS["trend_d1"]
+    assert [(p.n, p.sl_atr) for p in grid] == [(20, 2.0), (20, 3.0), (55, 2.0), (55, 3.0)]
+    assert len({p.key() for p in grid}) == 4
+    for p in grid:
+        assert (p.tf, p.target, p.max_hold_h) == ("D1", "trail", 24.0 * 90) and st.TF_SECONDS[p.tf] == 86400
+        assert p.management.trail_atr_mult == p.sl_atr and p.management.trail_after_r is None  # trails at once
+        assert p.management.breakeven_at_r is None and p.management.partial_tp_r is None
+        s = st.make(p)
+        assert isinstance(s, st.TrendDaily) and s.target_price({}, 0, 1, 100.0, 5.0) == 150.0  # 10R
+        assert s.history_bars(None, "XAUUSD") == p.n + 20
+    assert lab.symbols_of("trend_d1") == ["XAUUSD", "BTCUSD", "EURUSD", "GBPUSD", "USDJPY"]
+    assert lab.FAMILY_EQUITY == {"trend_d1": 1_000_000.0} and lab.HOLDS_OVER_ROLLOVER == {"trend_d1"}
+    assert lab.risk_config("BTCUSD", 2, True).crypto_block_over_rollover is False
+    assert lab.risk_config("BTCUSD", 2).crypto_block_over_rollover is True  # every other family
+
+
+def test_a_signal_before_a_weekend_is_taken_at_the_first_bar_after_it():
+    from tools.research import strategies as st
+
+    b = daily()
+    s = st.make(st.Params("trend_d1", tf="D1", n=20))
+    plain = st.Donchian(s.p).signals(None, b)
+    side = s.prepare(b, None, "EURUSD")["side"].to_numpy()
+    friday = b.index.day_of_week == 4
+    after = np.concatenate([[False], friday[:-1]])  # Sunday's bar: the first after the closure
+    assert (b.index[after].day_of_week == 6).all()
+    # a Friday signal is repeated on Sunday's bar unless that bar has its own; nothing else changes
+    carried = after & (plain == 0) & (np.concatenate([[0], plain[:-1]]) != 0)
+    assert carried.sum() >= 3, "the sample has no Friday breakout to carry"
+    assert np.array_equal(side[carried], np.concatenate([[0], plain[:-1]])[carried])
+    assert np.array_equal(side[~carried], plain[~carried])
+    # and it reads earlier bars only
+    for cut in (120, 233, 301):
+        part = s.prepare(b.iloc[:cut], None, "EURUSD")["side"].to_numpy()
+        assert np.array_equal(side[:cut], part), cut
+    # a market that never closes (BTCUSD) carries nothing
+    every_day = bars(n=300, freq="1D")
+    assert np.array_equal(
+        st.carry_over_a_closure(every_day.index, st.Donchian(s.p).signals(None, every_day)),
+        st.Donchian(s.p).signals(None, every_day),
+    )
+    assert st.carry_over_a_closure(b.index[:1], np.array([1])).tolist() == [1]
+
+
+def test_the_trend_rule_buys_the_first_close_above_the_channel():
+    from tools.research import strategies as st
+
+    idx = pd.date_range("2024-03-04", periods=40, freq="1D", tz="UTC")  # no gaps: as BTCUSD
+    c = np.concatenate([np.full(25, 100.0), [103.0, 104.0, 105.0], np.full(12, 105.0)])
+    b = pd.DataFrame({"open": c, "high": c + 1.0, "low": c - 1.0, "close": c}, index=idx)
+    side = st.make(st.Params("trend_d1", tf="D1", n=20)).prepare(b, None, "BTCUSD")["side"].to_numpy()
+    # 103 closes above the 20 bars' high of 101; the closes after it do not repeat the signal
+    assert side[25] == 1 and side.sum() == 1
+    down = 200.0 - c  # the mirror image: the first close below the 20 bars' low of 99 is sold
+    b = pd.DataFrame({"open": down, "high": down + 1.0, "low": down - 1.0, "close": down}, index=idx)
+    side = st.make(st.Params("trend_d1", tf="D1", n=20)).prepare(b, None, "BTCUSD")["side"].to_numpy()
+    assert side[25] == -1 and side.sum() == -1
+
+
+def test_the_trend_setting_is_chosen_for_the_five_symbols_together(monkeypatch):
+    """PRD 16 B47: one symbol has too few trades in 12 months, so each window takes the setting with the most R
+    over the 12 months before, all symbols pooled, and trades it on every symbol."""
+    from tools.research import lab
+
+    grid = lab.GRIDS["trend_d1"]
+    good, bad = grid[0].key(), grid[1].key()
+    months = pd.date_range("2023-02-01", "2025-09-01", freq="MS", tz="UTC")
+
+    def frame(symbol: str, key: str, r: float) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "open_time": months,
+                "close_time": months + pd.Timedelta(days=10),
+                "key": key,
+                "symbol": symbol,
+                "r_net": r,
+                "net": r * 5000.0,
+                "risk_money": 5000.0,
+                "swap": -50.0,
+                "spread_at_entry": 10.0,
+                "point": 0.01,
+                "stop_dist": 5.0,
+            }
+        )
+
+    # a symbol alone has 12 trades a year for a setting; the good setting wins only when the symbols are pooled
+    data = {
+        "XAUUSD": pd.concat([frame("XAUUSD", good, 1.0), frame("XAUUSD", bad, 1.5)]),
+        "EURUSD": pd.concat([frame("EURUSD", good, 0.5), frame("EURUSD", bad, -1.5)]),
+    }
+    monkeypatch.setattr(lab, "load", lambda period, family, s: data.get(s, pd.DataFrame()))
+    res = lab.trend_results()
+    assert set(res["chosen"].values()) == {lab.trend_label(grid[0])} and len(res["chosen"]) == 7
+    assert res["pooled"]["trades"] == res["per_symbol"]["XAUUSD"]["trades"] + res["per_symbol"]["EURUSD"]["trades"]
+    assert res["per_symbol"]["BTCUSD"]["trades"] == 0 and res["pooled"]["avg_r"] == pytest.approx(0.75)
+    assert res["swap_r"] == pytest.approx(-0.01 * res["pooled"]["trades"]) and res["hold_days"] == pytest.approx(10.0)
+    assert list(res["whole"]) == [lab.trend_label(p) for p in grid]
+    assert res["whole"][lab.trend_label(grid[1])]["sum_r"] == 0
+    monkeypatch.setattr(lab, "load", lambda period, family, s: pd.DataFrame())
+    assert lab.trend_results() == {}
+
+
+def test_a_daily_bar_is_priced_with_the_spread_of_its_last_minute():
+    """Not with the widest of its day, which is the rollover's: on forex that is above the EA's spread cap, and
+    every entry at a daily close was refused (PRD 16 B47)."""
+    from tools.research import lab
+
+    idx = pd.date_range("2024-03-04 00:00", periods=3 * 1440, freq="1min", tz="UTC")
+    spread = pd.Series(8.0, index=idx)
+    spread[idx.hour == 21] = 60.0  # the rollover hour
+    spread[idx[1439]] = 9.0  # the last minute of the first day
+    m1 = pd.DataFrame({"spread": spread}).drop(idx[2 * 1440 - 1])  # the second day's last minute is missing
+    days = pd.DatetimeIndex(sorted(set(idx.floor("D"))))
+    assert lab.closing_spread(m1, days).tolist() == [9.0, 8.0, 8.0]
+
+
+def test_the_fixed_dollar_scalper_is_the_one_the_owner_specified():
+    """PRD 16 B49: at 0.01 lots a stop of 1 or 2 USD and a target of 1 or 2 USD, four entry rules, M1 and M5, in
+    the London-New York overlap, up to 20 trades a day, on gold, BTCUSD and EURUSD."""
+    from tools.research import lab
+    from tools.research import strategies as st
+
+    assert lab.DOLLAR_FAMILIES == ["usd_pullback", "usd_burst", "usd_macd2", "usd_ema_stoch"]
+    for family in lab.DOLLAR_FAMILIES:
+        grid = lab.GRIDS[family]
+        assert lab.symbols_of(family) == ["XAUUSD", "BTCUSD", "EURUSD"]
+        assert [(p.tf, p.stop_usd, p.target_usd) for p in grid] == [
+            (tf, stop, target) for tf in ("M1", "M5") for stop, target in ((1, 1), (2, 2), (1, 2), (2, 1))
+        ]
+        assert len({p.key() for p in grid}) == 8 and {p.per_day for p in grid} == {20}
+        assert {p.rule for p in grid} == {family[4:]} and grid[0].label() == "M1, stop 1 USD, target 1 USD"
+    # the price move that is 1 USD at 0.01 lots, from each symbol's own contract
+    from research.data_io import load_spec  # noqa: PLC0415  (importing the lab put the reference on the path)
+
+    for symbol, unit in st.USD_PRICE.items():
+        spec = load_spec(symbol)
+        assert unit / spec.tick_size * spec.tick_value * 0.01 == pytest.approx(1.0), symbol
+    assert st.DOLLAR_HOLD_MIN == {"M1": 30, "M5": 60}
+
+
+@pytest.mark.parametrize("rule", ["pullback", "burst", "macd2", "ema_stoch"])
+def test_the_dollar_scalper_enters_only_in_the_overlap_and_reads_no_later_bar(rule):
+    from tools.research import strategies as st
+
+    b = bars(n=6000, freq="1min", seed=21)  # four days of minutes from Monday 2024-03-04
+    p = st.DollarParams(f"usd_{rule}", rule, tf="M1")
+    full = st.dollar_sides(b, p, 60)
+    close = (b.index + pd.Timedelta(minutes=1)).tz_convert("Europe/London")
+    minute = close.hour * 60 + close.minute
+    inside = (minute > 13 * 60) & (minute <= 15 * 60 + 45) & (close.day_of_week < 5)
+    assert (full[~inside] == 0).all() and set(np.unique(full)) <= {-1, 0, 1}
+    for cut in (2500, 4100, 5555):
+        assert np.array_equal(full[:cut], st.dollar_sides(b.iloc[:cut], p, 60)), (rule, cut)
+    s = st.DollarScalp(p, "XAUUSD")
+    assert np.array_equal(s.wanted_mask(b.index, None, "XAUUSD"), inside)
+    assert np.array_equal(s.prepare(b, None, "XAUUSD")["side"].to_numpy(), full)
+
+
+def test_a_dollar_trade_loses_its_stop_and_makes_its_target_from_the_entry_price():
+    from types import SimpleNamespace
+
+    from tools.research import strategies as st
+
+    idx = pd.DatetimeIndex([pd.Timestamp("2024-03-04 14:00", tz="UTC"), pd.Timestamp("2024-03-04 15:50", tz="UTC")])
+    spec = SimpleNamespace(round_price=lambda x: round(x, 3))
+    tick = SimpleNamespace(ask=2000.24, bid=2000.00)
+    gold = st.DollarScalp(st.DollarParams("usd_pullback", "pullback", tf="M1", stop_usd=1.0, target_usd=2.0), "XAUUSD")
+    buy = gold.evaluate_at({"side": np.array([1, 1]), "index": idx}, 0, "XAUUSD", spec, tick, None).signal
+    assert (buy.entry, buy.sl, buy.tp) == (2000.24, 1999.24, 2002.24)  # from the ask: 1 USD down, 2 USD up
+    assert buy.expires_at == pd.Timestamp("2024-03-04 14:31", tz="UTC").to_pydatetime()  # 30 minutes after the close
+    sell = gold.evaluate_at({"side": np.array([-1, -1]), "index": idx}, 0, "XAUUSD", spec, tick, None).signal
+    assert (sell.entry, sell.sl, sell.tp) == (2000.0, 2001.0, 1998.0)  # from the bid
+    late = gold.evaluate_at({"side": np.array([1, 1]), "index": idx}, 1, "XAUUSD", spec, tick, None).signal
+    assert late.expires_at == pd.Timestamp("2024-03-04 16:00", tz="UTC").to_pydatetime()  # out by 16:00 London
+    assert gold.evaluate_at({"side": np.array([0, 0]), "index": idx}, 0, "XAUUSD", spec, tick, None).signal is None
+    # the same dollars are 100 times the price on BTCUSD and a thousandth on EURUSD
+    btc = st.DollarScalp(st.DollarParams("usd_macd2", "macd2", tf="M5", stop_usd=2.0, target_usd=1.0), "BTCUSD")
+    b = btc.evaluate_at(
+        {"side": np.array([1, 1]), "index": idx}, 0, "BTCUSD", spec, SimpleNamespace(ask=60010.0, bid=60000.0), None
+    )
+    assert (b.signal.sl, b.signal.tp) == (59810.0, 60110.0)
+    assert b.signal.expires_at == pd.Timestamp("2024-03-04 15:05", tz="UTC").to_pydatetime()  # an M5 bar, 60 minutes
+    eur = st.DollarScalp(st.DollarParams("usd_burst", "burst", tf="M1"), "EURUSD")
+    e = eur.evaluate_at(
+        {"side": np.array([-1, -1]), "index": idx},
+        0,
+        "EURUSD",
+        SimpleNamespace(round_price=lambda x: round(x, 5)),
+        SimpleNamespace(ask=1.08010, bid=1.08000),
+        None,
+    )
+    assert (e.signal.sl, e.signal.tp) == (1.08100, 1.07900)  # 10 pips each way
+    # a spread wider than the stop leaves no room for one
+    wide = SimpleNamespace(ask=2001.5, bid=2000.0)
+    assert gold.evaluate_at({"side": np.array([1, 1]), "index": idx}, 0, "XAUUSD", spec, wide, None).signal is None
+
+
+def test_the_dollar_results_are_counted_at_the_smallest_lot():
+    """A trade's R times what its stop cost at 0.01 lots (the entry's slippage is part of that cost)."""
+    from tools.research import lab
+
+    when = pd.to_datetime(["2024-03-04 13:10", "2024-03-04 14:00", "2024-03-05 13:30", "2024-04-04 13:30"], utc=True)
+    t = pd.DataFrame({"open_time": when, "r_net": [1.0, -1.0, -1.0, 0.5], "stop_dist": [1.03, 1.03, 2.06, 1.03]})
+    d = lab.dollars(t, "XAUUSD")
+    assert (d["trades"], d["days"]) == (4, 3) and d["per_day"] == pytest.approx(4 / 3)
+    assert d["usd"] == pytest.approx(1.03 - 1.03 - 2.06 + 0.515) and d["usd_trade"] == pytest.approx(d["usd"] / 4)
+    assert d["worst_day"] == pytest.approx(-2.06) and d["usd_month"] == pytest.approx(d["usd"] / (31 / 30.44))
+    btc = lab.dollars(t.assign(stop_dist=[103.0, 103.0, 206.0, 103.0]), "BTCUSD")
+    assert btc["usd"] == pytest.approx(d["usd"])  # 100 of BTCUSD's price is the same dollar
+    assert lab.dollars(t.iloc[0:0], "XAUUSD")["trades"] == 0

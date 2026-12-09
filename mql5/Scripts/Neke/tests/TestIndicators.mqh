@@ -80,6 +80,55 @@ void NkTestIndicators(CNkTestKit &t)
    t.EqualS(NkHtfBlock(NK_HTF_H1, NK_BUY, 0.0), "H1 trend warming up", "HTF warming up");
    t.EqualS(NkHtfBlock(NK_HTF_H4, NK_BUY, -1.0), "against the H4 trend", "against the HTF trend");
    t.EqualS(NkHtfBlock(NK_HTF_H4, NK_SELL, -1.0), "", "with the HTF trend");
+   //--- B48: bars that cannot be real are not decided on
+   NkTick q;
+   q.bid = x.c[n - 1];
+   q.ask = x.c[n - 1];
+   q.time = x.t[n - 1] + x.tf_s;
+   t.EqualS(NkBarsFault(x, q), "", "the recorded bars are bars a decision can be made on");
+   double biggest = 0.0;
+   for(int k = 1; k < n; k++)
+     {
+      double from_close = MathMax(MathAbs(x.h[k] - x.c[k - 1]), MathAbs(x.l[k] - x.c[k - 1]));
+      biggest = MathMax(biggest, MathMax(x.h[k] - x.l[k], from_close) / x.c[k]);
+     }
+   t.Check(biggest < NK_BAR_MAX_MOVE / 4.0, "... their largest move is far below the bound");
+   CBarCtx bad;
+   NkIndicatorBars(bad, n);
+   bad.l[n - 1] = 0.0;
+   t.Contains(NkBarsFault(bad, q), "price of zero or below", "a bar with a low of zero (the BTCUSD bar of 2026-12-02)");
+   NkIndicatorBars(bad, n);
+   bad.o[20] = -1.0;
+   t.Contains(NkBarsFault(bad, q), "price of zero or below", "a negative price, anywhere in the window");
+   NkIndicatorBars(bad, n);
+   bad.h[30] = bad.l[30] - 0.5 * bad.l[30] * 0.001;
+   t.Contains(NkBarsFault(bad, q), "high is below its low", "a high below its low");
+   NkIndicatorBars(bad, n);
+   bad.h[40] = bad.c[40] * 1.5;
+   t.Contains(NkBarsFault(bad, q), "moves 5", "a bar half its price tall");
+   NkIndicatorBars(bad, n);
+   for(int k = 50; k < n; k++)
+     {
+      bad.o[k] *= 1.3;
+      bad.h[k] *= 1.3;
+      bad.l[k] *= 1.3;
+      bad.c[k] *= 1.3;
+     }
+   NkTick q_bad;
+   q_bad.bid = bad.c[n - 1];
+   q_bad.ask = bad.c[n - 1];
+   q_bad.time = q.time;
+   t.Contains(NkBarsFault(bad, q_bad), "moves 2", "a hole in the history: the price jumps 30% from one close to the next bar");
+   NkIndicatorBars(bad, n);
+   q_bad.bid = x.c[n - 1] * 0.75;
+   q_bad.ask = q_bad.bid;
+   t.Contains(NkBarsFault(bad, q_bad), "25% away from the quote", "the newest close and the quote disagree");
+   q_bad.bid = x.c[n - 1] * 0.9;
+   t.EqualS(NkBarsFault(bad, q_bad), "", "a quote 10% from the close is a market, not a fault");
+   q_bad.bid = 0.0;
+   t.EqualS(NkBarsFault(bad, q_bad), "", "no quote to compare with: the bars alone are judged");
+   CBarCtx none;
+   t.EqualS(NkBarsFault(none, q), "", "no bars: nothing impossible in them (the caller refuses an empty window itself)");
    t.End();
   }
 

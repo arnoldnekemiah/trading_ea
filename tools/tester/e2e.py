@@ -257,6 +257,30 @@ SCENARIOS = [
         expect={"min_trades": 60, "bases": {"EURUSD", "GBPUSD", "USDJPY"}},
     ),
     Scenario(
+        "risk-by-symbol",
+        "a risk % per symbol (PRD 16 B51): the London-open breakout with EURUSD at 1% a trade, GBPUSD and USDJPY at "
+        "the general 0.5%",
+        {"E1L_Enable": "true", "E1L_Symbols": "EURUSD,GBPUSD,USDJPY", "InpRiskPerTradeBySymbol": "EURUSD=1"},
+        date(2025, 6, 1),
+        date(2026, 11, 1),
+        symbol="EURUSDm",
+        expect={
+            "min_trades": 20,
+            "bases": {"EURUSD", "GBPUSD", "USDJPY"},
+            "risk_by_base": {"EURUSD": 1.0, "GBPUSD": 0.5, "USDJPY": 0.5},
+        },
+    ),
+    Scenario(
+        "risk-by-symbol-refused",
+        "a mistyped name in RiskPerTradeBySymbol: the EA refuses to start, instead of trading that symbol at another "
+        "risk without a word",
+        {"E1L_Enable": "true", "E1L_Symbols": "EURUSD", "InpRiskPerTradeBySymbol": "EURUSDm=1"},
+        date(2026, 6, 1),
+        date(2026, 7, 1),
+        symbol="EURUSDm",
+        expect={"refused_start": "EURUSDM is not a symbol of a switched-on engine", "max_trades": 0},
+    ),
+    Scenario(
         "forex-zones",
         "order block and supply/demand on the forex pairs and gold",
         {
@@ -316,6 +340,29 @@ SCENARIOS = [
             "modifies": True,
         },
     ),
+    Scenario(
+        "e1u-small-within",
+        "a 100 USD account, the minimum lot up to 15% risk, 20% a day and EntryWithinLossLimits (PRD 16 B46): a "
+        "trade whose stop-out would take the day past its limit is refused, and no day loses more than the limit",
+        {
+            "E1U_Enable": "true",
+            "InpMinLotMaxRiskPct": "15",
+            "InpMaxDailyLossPct": "20",
+            "InpMaxDrawdownPct": "100",
+            "InpMaxTradesPerSymbolPerDay": "6",
+            "InpEntryWithinLossLimits": "true",
+        },
+        date(2026, 6, 1),
+        date(2026, 11, 1),
+        deposit=100.0,
+        expect={
+            "per_day": 6,
+            "min_trades": 5,
+            "volume": 0.01,
+            "blocked": "does not fit today's loss limit",
+            "day_loss_max": 20.0,
+        },
+    ),
 ]
 
 
@@ -372,11 +419,22 @@ def require_demo_account(lines: list[str]) -> None:
     """The lab runs on a demo account only (PRD 16 B43). A run whose terminal did not say "demo account" is not
     used: the owner's own MetaTrader, whose saved accounts the lab copies, may be on a real one."""
     if any("real account" in line for line in lines):
-        raise RuntimeError("the lab terminal logged in to a REAL account: the run is discarded. Log the lab in to "
-                           "the demo account (scripts/lab_terminal.sh open) before any other run")
+        raise RuntimeError(
+            "the lab terminal logged in to a REAL account: the run is discarded. Log the lab in to "
+            "the demo account (scripts/lab_terminal.sh open) before any other run"
+        )
     if not any("demo account" in line for line in lines):
-        raise RuntimeError("the lab terminal did not say it is on a demo account: the run is discarded "
-                           "(build/lab/logs; scripts/lab_terminal.sh open shows which account it uses)")
+        raise RuntimeError(
+            "the lab terminal did not say it is on a demo account: the run is discarded "
+            "(build/lab/logs; scripts/lab_terminal.sh open shows which account it uses)"
+        )
+
+
+def joined_logs(files: list[Path]) -> str:
+    """The tester agent's log of one run, numbers of 8 digits and more masked (logins). The agent starts a new
+    file at midnight, so a run that crosses it has two: joined in the order of their names, which are dates.
+    (Found 2026-12-04: a run from 23:57 to 00:02 was kept as its first half and read as "did not finish".)"""
+    return re.sub(r"\d{8,}", "<n>", "".join(f.read_bytes().decode("utf-16", "replace") for f in files))
 
 
 def run_tester(
@@ -391,16 +449,21 @@ def run_tester(
     news: str = "history",
     prefix: str = "neke-e2e",
     expert: str | None = None,
+    leverage: int | None = None,
 ) -> Path:
     """One tester run of the EA in the lab terminal with these inputs; its journals, the agent's log and the
-    report are collected into `out` (emptied first). Runs must go one at a time: they share the journal folder."""
+    report are collected into `out` (emptied first). Runs must go one at a time: they share the journal folder.
+    `leverage`: the account's leverage in the tester (1:100 when not given, as every run before PRD 16 B52);
+    `leverage_of` reads from the run's log what the tester really used."""
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     set_name = f"{prefix}-{name}.set"
     write_set_file(LAB / "MQL5" / "Profiles" / "Tester" / set_name, inputs)
     write_set_file(out / set_name, inputs)
     prepare_news(news)
-    extra = {"expert": expert} if expert else {}
+    extra: dict = {"expert": expert} if expert else {}
+    if leverage is not None:
+        extra["leverage"] = leverage
     ini = tester_ini(
         symbol, "M5", date_from, date_to, set_name, f"{prefix}-{name}", deposit=deposit, model=model, **extra
     )
@@ -424,8 +487,9 @@ def run_tester(
     if journal.exists():
         for f in journal.glob("*.csv"):
             shutil.copy2(f, out / f.name)
-    for log in agent_logs.glob("Agent-*/logs/*.log"):
-        (out / "agent.log").write_text(re.sub(r"\d{8,}", "<n>", log.read_bytes().decode("utf-16", "replace")))
+    text = joined_logs(sorted(agent_logs.glob("Agent-*/logs/*.log")))
+    if text:
+        (out / "agent.log").write_text(text)
     for report in LAB.glob(f"{prefix}-{name}*"):
         shutil.move(str(report), out / report.name)
     return out
@@ -441,6 +505,8 @@ def read_csv(path: Path) -> pd.DataFrame:
 
 
 def to_time(series: pd.Series) -> pd.Series:
+    if pd.api.types.is_datetime64_any_dtype(series):  # a journal read by gate.load_trades: parsed already
+        return series
     return pd.to_datetime(series.str.replace(".", "-", regex=False), utc=True, errors="coerce")
 
 
@@ -494,6 +560,13 @@ def opened_in_window(t: pd.Timestamp, slot: str, window: tuple[str, int, int]) -
 RUNTIME_ERROR = re.compile(r"(critical|array out of range|zero divide|invalid pointer|stack overflow)", re.I)
 
 
+def leverage_of(log: str) -> int | None:
+    """The leverage a tester run really had, from the agent's own line ("initial deposit 100.00 USD, leverage
+    1:100"); None when the log does not say."""
+    m = re.search(r"initial deposit [\d.]+ \w+, leverage 1:(\d+)", log)
+    return int(m.group(1)) if m else None
+
+
 def log_problems(log: str) -> list[str]:
     """The tester agent's log: the run finished, and without a runtime error."""
     problems = []
@@ -517,6 +590,21 @@ def order_problems(orders: pd.DataFrame) -> list[str]:
         if not ok:
             problems.append(f"order without a valid SL/TP: {row.signal_id} {row.side} {price} sl {sl} tp {tp}")
     return problems
+
+
+# a stop can be filled a little beyond its price: this much over a day's limit is slippage, not a broken rule
+DAY_LOSS_SLACK = 1.1
+
+
+def worst_day_pct(trades: pd.DataFrame) -> float:
+    """The worst UTC day of the closed trades, as the EA counts a day (EA-FR-20): each trade a % of the equity it
+    was sized on, compounded over the day it closed on. 0.0 when no day lost."""
+    if trades.empty:
+        return 0.0
+    r = pd.to_numeric(trades["net"]) / pd.to_numeric(trades["equity_at_entry"])
+    day = to_time(trades["close_time_utc"]).dt.floor("D")
+    result = (1.0 + r).groupby(day.to_numpy()).prod() - 1.0
+    return float(min(0.0, result.min()) * 100.0)
 
 
 def audit(s: Scenario, out: Path) -> dict:
@@ -669,6 +757,11 @@ def audit(s: Scenario, out: Path) -> dict:
         problems.append(f"no entry was refused with '{e['blocked']}'")
     if "volume" in e and len(trades) and set(pd.to_numeric(trades["volume"])) != {e["volume"]}:
         problems.append(f"volumes {set(trades['volume'])}, expected only {e['volume']}")
+    if "day_loss_max" in e and len(trades):
+        worst = worst_day_pct(trades)
+        facts["worst_day_pct"] = round(worst, 2)
+        if worst < -e["day_loss_max"] * DAY_LOSS_SLACK:
+            problems.append(f"a day lost {-worst:.2f}%, more than its limit of {e['day_loss_max']}%")
     if "forced_off" in e:
         offs = [m for m in facts.get("mode_changes", []) if "-> Off" in m and e["forced_off"] in m]
         if not offs:
@@ -693,6 +786,12 @@ def audit(s: Scenario, out: Path) -> dict:
         if missing:
             problems.append(f"no trade on {sorted(missing)}")
         facts["bases"] = trades["base"].value_counts().to_dict()
+    if "risk_by_base" in e and len(trades):  # PRD 16 B51: each symbol's trades at its own risk %
+        risk = pd.to_numeric(trades["risk_pct"]).round(4)
+        facts["risk_by_base"] = {b: sorted(set(risk[trades["base"] == b])) for b in sorted(e["risk_by_base"])}
+        for base, pct in e["risk_by_base"].items():
+            if facts["risk_by_base"][base] != [pct]:
+                problems.append(f"{base} trades risked {facts['risk_by_base'][base]}%, not {pct}%")
     if "no_entry_utc" in e and len(trades):
         lo, hi = e["no_entry_utc"]
         minutes = trades["open_t"].dt.hour * 60 + trades["open_t"].dt.minute

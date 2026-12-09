@@ -533,6 +533,7 @@ def execute(
     model: int = MODEL_OHLC_M1,
     deposit: float = DEPOSIT,
     expert: str | None = None,
+    leverage: int | None = None,
 ) -> dict:
     health = out / "health.json"
     if keep and health.exists() and not json.loads(health.read_text())["problems"]:
@@ -548,9 +549,14 @@ def execute(
         deposit=deposit,
         prefix="neke-hours",
         expert=expert,
+        leverage=leverage,
     )
     log = (out / "agent.log").read_text() if (out / "agent.log").exists() else ""
     problems = e2e.log_problems(log) + e2e.order_problems(e2e.read_csv(out / "orders.csv"))
+    if leverage is not None and e2e.leverage_of(log) != leverage:  # a run at another leverage is another test
+        problems.append(f"the tester ran at leverage 1:{e2e.leverage_of(log)}, not the 1:{leverage} asked for")
+    if "did not start:" in log:  # a refused start also ends with "thread finished", and with no trade
+        problems.append("the EA refused to start: " + log.split("did not start:", 1)[1].splitlines()[0].strip()[:160])
     facts = {
         "run": name,
         "seconds": int((out / "seconds.txt").read_text()),

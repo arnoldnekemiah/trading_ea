@@ -3,6 +3,75 @@
 Every release has an entry (EA-FR-55). The version is `NK_VERSION` in `mql5/Include/Neke/Types.mqh` and is shown
 in the panel's title. The state file format is `NK_STATE_VERSION`; a newer EA reads an older file.
 
+## 0.13.0 (2026-12-03), not released
+
+One new risk setting (PRD 16 B51). No engine changed, and with the setting empty the EA trades exactly as 0.12.1.
+
+- **A risk % for one symbol: `RiskPerTradeBySymbol`.** Until now one number, `RiskPerTradePct`, sized every trade.
+  `EURUSD=1` gives EURUSD trades 1% and leaves every other symbol at `RiskPerTradePct`; `EURUSD=1,XAUUSD=0.25` sets
+  two. It is not a fixed lot: the lot follows the balance and each trade's stop, never rounded up, and everything
+  after it still applies to the larger size (the smallest-lot rule, `MaxOpenRiskPct`, the loss limits,
+  `EntryWithinLossLimits`). The text is read strictly: the EA does not start when it cannot read it, when a
+  number is above a loss limit or `MaxOpenRiskPct`, or when it names a symbol that no switched-on engine trades,
+  and it says which. Empty by default and in both presets, so loading a preset empties it. The Experts log
+  repeats the setting at every start.
+- **Why not the fixed lots that were asked for (0.5, 1, 2 on EURUSD).** On the EURUSD trades of the tests one lot
+  loses 143 USD at a usual stop and up to 697 USD at the widest. From 100 USD an account at 1 lot is gone on the
+  first trade in both tested periods; 1 lot needs about 10,000 USD to come through them, and 20,800 USD to do so
+  without falling more than 30%. A risk % reaches those lots by itself as the balance grows
+  (`docs/eurusd-lots.md`, install guide "Another size for one symbol").
+- **With `EntryWithinLossLimits` on, the EA switches itself Off under the drawdown limit when a trade of none of
+  the traded symbols fits** (0.12.1's rule read `RiskPerTradePct`; it now reads the smallest risk % among the
+  symbols the switched-on engines trade, each with its own number when it has one).
+- **The start line of the Experts log names the account's leverage.**
+
+## 0.12.1 (2026-12-02), not released
+
+One fix to 0.12.0's `EntryWithinLossLimits` (PRD 16 B50). No engine changed, and nothing changes with the input off.
+
+- **The EA no longer goes quiet just under its drawdown limit.** With `EntryWithinLossLimits` on, no trade is
+  opened that could pass a limit, so the drawdown stops just short of `MaxDrawdownPct` and the EA never reached
+  the point where it switches itself Off and says why. In the tests of the new low-balance preset it ended in Auto
+  with 0.39% left of its 60%, and then refused every signal for two years without a message
+  (`docs/low-balance-check.md`). A day's limit starts again the next day; a drawdown does not. Now, when no EA
+  trade is open and less than one trade's risk (`RiskPerTradePct`) is left of the drawdown limit, the EA switches
+  itself Off as it does at the limit, with the reason on the red line: `Switched off: drawdown 59.61% of 60%: no
+  trade fits`. Auto is refused with the same reason until you set a later `DrawdownPeakSince` or a higher
+  `MaxDrawdownPct` (install guide, "If something is wrong").
+
+## 0.12.0 (2026-12-02), not released
+
+The panel says when MetaTrader does not let the EA trade, and a loss limit can now be held before a trade
+instead of after it (PRD 16 B46). No engine changed.
+
+- **"Cannot trade yet" in red, with what to do.** MetaTrader unticks an EA's own "Allow Algo Trading" box when you
+  change to another account. Switching the toolbar button back on is not enough, and the panel used to answer a
+  click on Auto with a reason cut off after "(its ...". Now a red line says it in every mode, before you click
+  anything: `Cannot trade yet: press F7 > Common > tick "Allow Algo Trading"`. The same for the toolbar button,
+  a login that cannot trade and a broker that allows no EAs. A click on Auto or Approve is answered with the
+  same fix. When trading is allowed again the line says to click Auto twice.
+- **Long answers are no longer cut.** An answer to a click that is longer than one line takes the two lines under
+  the trades, when no warning needs the first.
+- **The Experts log's "What to do"** names the fix for the actual cause, not all of them at once.
+- **New input `EntryWithinLossLimits` (off by default).** With it on, the EA does not open a trade whose stop-out
+  would take the day's loss, the week's loss or the drawdown past its limit, counting the trades already open at
+  their stops. Until now a limit was looked at only after a loss: with a limit of 40% a day, a trade risking 17%
+  was opened with the day at -36%, and the day ended near -53% (the owner's real account, 1 December 2026). A
+  signal refused this way is only skipped; the EA stays in its mode and takes the next one that fits.
+- **The low-balance preset is tighter.** The smallest lot is traded while it risks at most 10% of the account
+  (20% before), the day's loss limit is 20% (40% before), and `EntryWithinLossLimits` is on. It trades less on a
+  small balance: gold is mostly refused below about 100 to 250 USD. `exness-standard.set` is unchanged apart
+  from carrying the new input, switched off.
+- **No decision on bars that cannot be real** (PRD 16 B48). On the first bar after the account was changed on
+  2 December, MetaTrader served bars with a price near zero for three symbols, and the London breakout signalled
+  on all three (EURUSD and GBPUSD "buy" with the price inside the range, BTCUSD "sell" with a stop 6,589 USD
+  away). The EA was in Off, so nothing was traded. Now a pair decides nothing while a bar in its window has a
+  price of zero or below, a high below its low, or a move of more than 20% of its price, or while the newest
+  close is more than 20% away from the live quote. Its reason then reads "bars not ready in the terminal: ..." and
+  it looks again every second. No real bar of the traded symbols comes near that (the largest in the recorded
+  3.8 years is 8.4%, on BTCUSD).
+- This build also contains the fix of 0.11.0's pair switch (the box stays on the pair that was switched).
+
 ## 0.11.0 (2026-11-30), not released
 
 A new layout for the panel (PRD 16 B43). No trading rule changed.

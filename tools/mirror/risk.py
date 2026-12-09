@@ -65,6 +65,12 @@ class RiskConfig:
     group_stop_loss_r: float = 0.0
     group_lock_at_r: float = 0.0
     group_lock_r: float = 0.0
+    # PRD 16 B46 (no reference): a trade whose stop-out would pass a loss limit is not opened
+    entry_within_loss_limits: bool = False
+    # PRD 16 B51 (no reference: the old bot has one risk % for every symbol): (our name, its own risk %)
+    risk_by_symbol: list[tuple[str, float]] = field(default_factory=list)
+    # the smallest risk % of the symbols that are traded (B50); 0 = not told which are: risk_per_trade_pct
+    least_risk_pct: float = 0.0
 
 
 @dataclass
@@ -149,6 +155,108 @@ def effective_risk_pct(base: float, drawdown_pct: float, atr_ratio: float, c: Ri
     return base * mult
 
 
+MAX_RISK_SYMBOLS = 8  # NK_MAX_RISK_SYMBOLS
+
+
+def plain_number(text: str) -> bool:
+    """NkPlainNumber: digits with at most one dot and at least one digit ("2", "0.25"); not "0,5", "2%", "1e2"."""
+    digits = dots = 0
+    for ch in text:
+        if "0" <= ch <= "9":
+            digits += 1
+        elif ch == ".":
+            dots += 1
+        else:
+            return False
+    return digits > 0 and dots <= 1
+
+
+def parse_risk_by_symbol(text: str, c: RiskConfig) -> str:
+    """NkParseRiskBySymbol (PRD 16 B51): "EURUSD=2, XAUUSD=0.25" -> c.risk_by_symbol. "" when it reads, else what
+    is wrong with it. Strict: a number that cannot be read must not leave a symbol at another risk without a word."""
+    c.risk_by_symbol = []
+    c.least_risk_pct = 0.0  # a new list: which symbols are traded is told again (risk_traded_symbols)
+    for item in text.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        kv = item.split("=")
+        name = value = ""
+        if len(kv) == 2:
+            name, value = kv[0].strip().upper(), kv[1].strip()
+        problem = ""
+        pct = 0.0
+        if not name or not plain_number(value):
+            problem = f'"{item}" is not NAME=number, for example EURUSD=2'
+        else:
+            pct = float(value)
+            if not pct > 0 or pct > 100:
+                problem = f"{name}={value}: the number must be above 0 and at most 100"
+        if not problem and any(k == name for k, _ in c.risk_by_symbol):
+            problem = f"{name} is named twice"
+        if not problem and len(c.risk_by_symbol) >= MAX_RISK_SYMBOLS:
+            problem = f"more than {MAX_RISK_SYMBOLS} symbols"
+        if problem:
+            c.risk_by_symbol = []
+            return problem
+        c.risk_by_symbol.append((name, pct))
+    return ""
+
+
+def risk_by_symbol_problem(c: RiskConfig) -> str:
+    """NkRiskBySymbolProblem (B51): a listed risk that one loss would carry past a loss limit, or that the open-risk
+    cap could never let through. A number exactly at a limit fits, as a trade landing exactly on it does (B46)."""
+    for name, pct in c.risk_by_symbol:
+        head = f"{name}={nk_num(pct)}"
+        if pct > c.max_daily_loss_pct + 1e-9:
+            return (
+                f"{head} is above MaxDailyLossPct ({nk_num(c.max_daily_loss_pct)}): one loss would pass the day's limit"
+            )
+        if pct > c.max_drawdown_pct + 1e-9:
+            return (
+                f"{head} is above MaxDrawdownPct ({nk_num(c.max_drawdown_pct)}): one loss would pass the drawdown limit"
+            )
+        if c.max_weekly_loss_pct > 0 and pct > c.max_weekly_loss_pct + 1e-9:
+            return (
+                f"{head} is above MaxWeeklyLossPct ({nk_num(c.max_weekly_loss_pct)}): "
+                "one loss would pass the week's limit"
+            )
+        if c.max_open_risk_pct > 0 and pct > c.max_open_risk_pct + 1e-9:
+            return f"{head} is above MaxOpenRiskPct ({nk_num(c.max_open_risk_pct)}): no such trade could be opened"
+    return ""
+
+
+def risk_symbol_unknown(c: RiskConfig, bases: list[str]) -> str:
+    """NkRiskSymbolUnknown (B51): the first listed symbol the switched-on engines do not trade; "" when all are."""
+    for name, _ in c.risk_by_symbol:
+        if name not in bases:
+            return name
+    return ""
+
+
+def base_risk_pct(c: RiskConfig, base: str) -> float:
+    """NkBaseRiskPct (B51): the risk % a trade on `base` starts from: the symbol's own, or risk_per_trade_pct."""
+    for name, pct in c.risk_by_symbol:
+        if name == base:
+            return pct
+    return c.risk_per_trade_pct
+
+
+def smallest_risk_pct(c: RiskConfig) -> float:
+    """NkSmallestRiskPct (B51): B50's "one trade's own risk": the smallest risk % of the symbols that are traded.
+    Not told which are (the reference's cases): risk_per_trade_pct, as before B51."""
+    return c.least_risk_pct if c.least_risk_pct > 0 else c.risk_per_trade_pct
+
+
+def risk_traded_symbols(c: RiskConfig, bases: list[str]) -> None:
+    """NkRiskTradedSymbols (B51): tell the settings which symbols the switched-on engines trade."""
+    c.least_risk_pct = 0.0
+    for base in bases:
+        pct = base_risk_pct(c, base)
+        if not c.least_risk_pct > 0 or pct < c.least_risk_pct:
+            c.least_risk_pct = pct
+
+
 def return_of(net: float, base: float, equity: float) -> float:
     b = base if base > 0 else equity
     return net / b if b > 0 else 0.0
@@ -186,6 +294,14 @@ def bot_result(
     )
 
 
+def floating_pct(open_: list[tuple[float, float]], equity: float) -> float:
+    """NkFloatingPct: the open trades' floating result, each as a % of the equity it was sized on, summed."""
+    floating_r = 0.0
+    for net, base in open_:
+        floating_r += return_of(net, base, equity)
+    return normalize(floating_r * 100.0, 4)
+
+
 @dataclass
 class AccountState:
     equity: float = 10_000.0
@@ -193,13 +309,26 @@ class AccountState:
     drawdown_pct: float = 0.0
     week_pct: float = 0.0
     open_total: int = 0
+    open_real: int = 0  # open real EA trades, in every mode: the loss limits read those (B50)
     open_on_symbol: int = 0
     trades_today: int = 0
     open_risk_pct: float = 0.0
+    floating_pct: float = 0.0  # the open real trades' floating result, %; 0 for the paper trades of Watch
     open_bases: list[str] = field(default_factory=list)
     open_sides: list[int] = field(default_factory=list)
     group_open: int = 0  # open EA trades on the signal's symbol AND side (B40)
     group_net: float = 0.0  # their floating result together, money
+
+
+def drawdown_used_up(s: AccountState, c: RiskConfig) -> str:
+    """NkDrawdownUsedUp (PRD 16 B50): with no real EA trade open and less than one trade's own risk left of the
+    drawdown limit, the limit is used up. "" when it is not, or B46 is off."""
+    if not c.entry_within_loss_limits or not c.max_drawdown_pct > 0 or s.open_real > 0:
+        return ""
+    one = effective_risk_pct(smallest_risk_pct(c), s.drawdown_pct, 0.0, c)  # B51: of a traded symbol
+    if not one > 0 or c.max_drawdown_pct - s.drawdown_pct >= one - 1e-9:
+        return ""
+    return f"drawdown {s.drawdown_pct:.2f}% of {nk_num(c.max_drawdown_pct)}%: no trade fits"
 
 
 def account_breach(s: AccountState, c: RiskConfig) -> str:
@@ -209,8 +338,38 @@ def account_breach(s: AccountState, c: RiskConfig) -> str:
         return f"daily loss {daily_loss:.2f}% >= limit {nk_num(c.max_daily_loss_pct)}%"
     if c.max_drawdown_pct > 0 and s.drawdown_pct >= c.max_drawdown_pct:
         return f"drawdown {s.drawdown_pct:.2f}% >= limit {nk_num(c.max_drawdown_pct)}%"
+    used_up = drawdown_used_up(s, c)
+    if used_up:
+        return used_up
     if c.max_weekly_loss_pct > 0 and weekly_loss >= c.max_weekly_loss_pct:
         return f"weekly loss {weekly_loss:.2f}% >= limit {nk_num(c.max_weekly_loss_pct)}%"
+    return ""
+
+
+def loss_limit_block(s: AccountState, c: RiskConfig, risk_pct: float) -> str:
+    """NkLossLimitBlock (PRD 16 B46): would this trade's stop-out, with every open trade at its stop too, pass a
+    loss limit? "" when it fits, or the check is off."""
+    if not c.entry_within_loss_limits:
+        return ""
+    at_stops = s.floating_pct + s.open_risk_pct
+    room = c.max_daily_loss_pct - (at_stops - s.day_pct)
+    if c.max_daily_loss_pct > 0 and risk_pct > room + 1e-9:
+        return (
+            f"this trade's {risk_pct:.2f}% risk does not fit today's loss limit: "
+            f"{max(0.0, room):.2f}% left of {nk_num(c.max_daily_loss_pct)}%"
+        )
+    room = c.max_drawdown_pct - (at_stops + s.drawdown_pct)
+    if c.max_drawdown_pct > 0 and risk_pct > room + 1e-9:
+        return (
+            f"this trade's {risk_pct:.2f}% risk does not fit the drawdown limit: "
+            f"{max(0.0, room):.2f}% left of {nk_num(c.max_drawdown_pct)}%"
+        )
+    room = c.max_weekly_loss_pct - (at_stops - s.week_pct)
+    if c.max_weekly_loss_pct > 0 and risk_pct > room + 1e-9:
+        return (
+            f"this trade's {risk_pct:.2f}% risk does not fit this week's loss limit: "
+            f"{max(0.0, room):.2f}% left of {nk_num(c.max_weekly_loss_pct)}%"
+        )
     return ""
 
 
@@ -337,7 +496,7 @@ def check_entry(
     exposure = exposure_block(base, side, s, c.max_same_currency_direction)
     if exposure:
         return BLOCK, exposure, 0.0, 0.0
-    risk_pct = effective_risk_pct(c.risk_per_trade_pct, s.drawdown_pct, atr_ratio, c)
+    risk_pct = effective_risk_pct(base_risk_pct(c, base), s.drawdown_pct, atr_ratio, c)
     size = size_position(s.equity, risk_pct, entry, sl, spec, loss_per_lot, c.min_lot_max_risk_pct)
     if not size.volume > 0:
         return BLOCK, size.reason or "zero size", 0.0, risk_pct
@@ -345,6 +504,9 @@ def check_entry(
         total = s.open_risk_pct + size.risk_amount / s.equity * 100.0
         if total > c.max_open_risk_pct:
             return BLOCK, f"open risk would be {total:.2f}% of equity > max", 0.0, 0.0
+    ahead = loss_limit_block(s, c, size.risk_amount / s.equity * 100.0 if s.equity > 0 else risk_pct)
+    if ahead:
+        return BLOCK, ahead, 0.0, 0.0
     if size.reason:
         return ALLOW, size.reason, size.volume, (size.risk_amount / s.equity * 100.0 if s.equity > 0 else risk_pct)
     return ALLOW, "", size.volume, risk_pct

@@ -106,7 +106,7 @@ def tester_ini(
         "ForwardMode=0",
         f"Deposit={deposit:g}",
         f"Currency={currency}",
-        f"Leverage={leverage}",
+        f"Leverage=1:{leverage}",  # as a ratio: a bare number is ignored and the run is at 1:100 (found 2026-12-03)
         "ProfitInPips=0",
         f"Report={report}",
         "ReplaceReport=1",

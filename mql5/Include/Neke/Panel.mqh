@@ -37,9 +37,7 @@
 #define NK_PANEL_BOX_ROWS   6              // the box's lines; the grid block is at least this tall
 #define NK_PANEL_CHROME_W   10             // the dialog's own borders: MetaTrader does not scale them
 #define NK_PANEL_CHROME_H   34             // ... and its caption
-//--- MetaTrader draws at most 63 characters of a chart label and drops the rest without a sign (seen on the
-//    owner's terminal, 2026-11-19), so every line is cut here, with "...", or made to fit
-#define NK_PANEL_CHARS      63
+//--- every line is cut to NK_PANEL_CHARS (PanelView.mqh), with "...", or made to fit
 #define NK_PANEL_CHARS_BOX  42             // a line of the selected pair's box (its pixel width, 8-point text)
 #define NK_PANEL_CHARS_TILE 38             // a tile's caption
 #define NK_CONFIRM_MS       6000
@@ -185,6 +183,13 @@ private:
       m_message_at = GetTickCount();
      }
 
+   //--- B46: why the terminal or the account lets no order of the EA through now (NK_TRADING_*). The tester
+   //    has no such switch
+   int               Blocked(void) const
+     {
+      return(m_ctx.tester ? NK_TRADING_OK : Entry::TradingBlock());
+     }
+
    //--- clicks ---------------------------------------------------------------
    void              ClickMode(const int which)
      {
@@ -201,7 +206,13 @@ private:
       string refused = m_trader.ModeRefused(mode);
       if(StringLen(refused) > 0)
         {
-         Say("Cannot switch to " + NkModeName(mode) + ": " + refused);
+         //--- B46: when it is the terminal or the account that lets no order through, the answer is what to do
+         //    about it (the cause is in the red line); any other refusal is said whole, over two lines if need be
+         int block = Blocked();
+         if(block != NK_TRADING_OK && refused == NkTradingCause(block))
+            Say(NkBlockedAnswer(NkModeName(mode), block));
+         else
+            Say("Cannot switch to " + NkModeName(mode) + ": " + refused);
          m_confirm_auto = 0;
          return;
         }
@@ -278,12 +289,19 @@ private:
       if(!v.confirm_close)
          m_confirm_close = 0;
       bool switched_off = (m_ctx.mode == NK_MODE_OFF && StringLen(m_ctx.off_reason) > 0);
+      v.blocked = Blocked();
       string status = "Mode: " + NkModeName(m_ctx.mode);
       if(switched_off)
          status += ". The EA switched itself off; why is in red below.";
       else
          if(m_ctx.mode == NK_MODE_OFF)
-            status += ". No new trades. Click Auto twice to trade.";
+           {
+            //--- B46: "click Auto" is no advice while MetaTrader would refuse it
+            if(v.blocked != NK_TRADING_OK)
+               status += ". Trading is not allowed yet: see the red line.";
+            else
+               status += ". No new trades. Click Auto twice to trade.";
+           }
          else
             if(m_ctx.mode == NK_MODE_WATCH)
               {
@@ -390,10 +408,17 @@ private:
             w1 = "Group: " + m_ctx.group_note;      // EA-FR-56: the open groups, while no click is being answered
       if(!m_ctx.licensed)
          w0 = "Licence: " + m_ctx.licence_note + ". Watch mode only." + (StringLen(w0) > 0 ? " | " + w0 : "");
-      if(switched_off)
+      //--- B46: the EA switched itself off because MetaTrader let no order through. While that lasts the fix below
+      //    says it all; once it is over, the old cause would only mislead
+      bool off_for_block = (switched_off && NkIsTradingCause(m_ctx.off_reason));
+      if(switched_off && !off_for_block)
          w0 = "Switched off: " + m_ctx.off_reason + (StringLen(w0) > 0 ? " | " + w0 : "");
-      v.warn0 = w0;
-      v.warn1 = w1;
+      if(off_for_block && v.blocked == NK_TRADING_OK)
+         w0 = "Trading is allowed again: click Auto twice to trade." + (StringLen(w0) > 0 ? " | " + w0 : "");
+      //--- first of all, in every mode: MetaTrader lets no order through, and what to do about it
+      if(v.blocked != NK_TRADING_OK)
+         w0 = NkBlockedLine(v.blocked) + (StringLen(w0) > 0 ? " | " + w0 : "");
+      v.warn0_answer = NkWarnLines(w0, w1, v.warn0, v.warn1);
       v.account = StringFormat("%s account %I64d | news: %s", (m_ctx.demo ? "Demo" : "Real"), m_ctx.login,
                                m_ctx.news.Source());
      }
@@ -492,6 +517,7 @@ private:
            }
         }
       m_warn[0].Text(Cut(v.warn0));
+      m_warn[0].Color(v.warn0_answer ? NK_COL_MUTED : clrFireBrick);
       m_warn[1].Text(Cut(v.warn1));
       ChartRedraw(m_chart_id);            // the timer refreshes it: without this a quiet chart repaints late
      }

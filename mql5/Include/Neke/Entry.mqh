@@ -21,18 +21,25 @@ public:
       e.volume = 0.0;
      }
 
-   //--- may the terminal and the account send orders for an EA at all; "" when they may
-   static string     TradingRefused(void)
+   //--- may the terminal and the account send orders for an EA at all: NK_TRADING_OK, or the first cause that
+   //    says no (NK_TRADING_*, PanelView.mqh). The panel shows the fix for that cause (PRD 16 B46)
+   static int        TradingBlock(void)
      {
       if(!TerminalInfoInteger(TERMINAL_TRADE_ALLOWED))
-         return("Algo Trading is switched off in the terminal");
+         return(NK_TRADING_TERMINAL);
       if(!MQLInfoInteger(MQL_TRADE_ALLOWED))
-         return("this EA is not allowed to trade (its \"Allow Algo Trading\" box is unticked)");
+         return(NK_TRADING_EA_BOX);
       if(!AccountInfoInteger(ACCOUNT_TRADE_ALLOWED))
-         return("trading is disabled for this account");
+         return(NK_TRADING_ACCOUNT);
       if(!AccountInfoInteger(ACCOUNT_TRADE_EXPERT))
-         return("the broker does not allow Expert Advisors on this account");
-      return("");
+         return(NK_TRADING_BROKER);
+      return(NK_TRADING_OK);
+     }
+
+   //--- the same in words; "" when they may
+   static string     TradingRefused(void)
+     {
+      return(NkTradingCause(TradingBlock()));
      }
 
    //--- In this order, stopping at the first refusal:

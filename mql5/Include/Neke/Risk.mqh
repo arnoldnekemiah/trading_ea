@@ -15,6 +15,7 @@
 #include "News.mqh"
 
 #define NK_MAX_DD_STEPS 6
+#define NK_MAX_RISK_SYMBOLS 8
 
 //--- the customer's risk settings (reference: bot/config.py RiskConfig). 0 = off where noted.
 struct NkRiskConfig
@@ -55,6 +56,14 @@ struct NkRiskConfig
    double            group_stop_loss_r;          // 0 = off
    double            group_lock_at_r;            // 0 = off
    double            group_lock_r;
+   //--- PRD 16 B46 (no reference): a trade whose stop-out would pass a loss limit is not opened
+   bool              entry_within_loss_limits;
+   //--- PRD 16 B51 (no reference: the old bot has one risk % for every symbol): a symbol's own risk %
+   int               risk_symbols;               // 0 = risk_per_trade_pct for every symbol
+   string            risk_symbol[NK_MAX_RISK_SYMBOLS];      // our names, upper case
+   double            risk_symbol_pct[NK_MAX_RISK_SYMBOLS];
+   double            least_risk_pct;             // the smallest risk % of the symbols that are traded (B50);
+                                                 // 0 = not told which are: risk_per_trade_pct
   };
 
 void NkRiskDefaults(NkRiskConfig &c)
@@ -95,6 +104,9 @@ void NkRiskDefaults(NkRiskConfig &c)
    c.group_stop_loss_r = 0.0;
    c.group_lock_at_r = 0.0;
    c.group_lock_r = 0.0;
+   c.entry_within_loss_limits = false;   // the reference's behaviour: a limit is read after a loss only
+   c.risk_symbols = 0;                   // the reference's behaviour: one risk % for every symbol
+   c.least_risk_pct = 0.0;
   }
 
 //--- "5:0.5,10:0.25" -> drawdown steps; false when the text cannot be read
@@ -122,6 +134,114 @@ bool NkParseDrawdownSteps(const string text, NkRiskConfig &c)
       c.dd_steps++;
      }
    return(true);
+  }
+
+//--- digits with at most one dot and at least one digit: "2", "0.25". Not "0,5", "2%", "1e2" or "-1"
+bool NkPlainNumber(const string text)
+  {
+   int n = StringLen(text);
+   int digits = 0, dots = 0;
+   for(int i = 0; i < n; i++)
+     {
+      ushort ch = StringGetCharacter(text, i);
+      if(ch >= '0' && ch <= '9')
+         digits++;
+      else if(ch == '.')
+         dots++;
+      else
+         return(false);
+     }
+   return(digits > 0 && dots <= 1);
+  }
+
+//--- "EURUSD=2, XAUUSD=0.25" -> the risk % of the symbols it names (PRD 16 B51). "" when it reads, else what is
+//    wrong with it. Strict: a number that cannot be read must not leave a symbol at another risk without a word
+string NkParseRiskBySymbol(const string text, NkRiskConfig &c)
+  {
+   c.risk_symbols = 0;
+   c.least_risk_pct = 0.0;   // a new list: which symbols are traded is told again (NkRiskTradedSymbols)
+   string items[];
+   int n = StringSplit(text, ',', items);
+   for(int i = 0; i < n; i++)
+     {
+      string item = items[i];
+      StringTrimLeft(item);
+      StringTrimRight(item);
+      if(StringLen(item) == 0)
+         continue;
+      string kv[];
+      string name = "", value = "";
+      if(StringSplit(item, '=', kv) == 2)
+        {
+         name = kv[0];
+         value = kv[1];
+         StringTrimLeft(name);
+         StringTrimRight(name);
+         StringToUpper(name);
+         StringTrimLeft(value);
+         StringTrimRight(value);
+        }
+      string problem = "";
+      double pct = 0.0;
+      if(StringLen(name) == 0 || !NkPlainNumber(value))
+         problem = "\"" + item + "\" is not NAME=number, for example EURUSD=2";
+      else
+        {
+         pct = StringToDouble(value);
+         if(!(pct > 0) || pct > 100)
+            problem = name + "=" + value + ": the number must be above 0 and at most 100";
+        }
+      for(int k = 0; k < c.risk_symbols && StringLen(problem) == 0; k++)
+         if(c.risk_symbol[k] == name)
+            problem = name + " is named twice";
+      if(StringLen(problem) == 0 && c.risk_symbols >= NK_MAX_RISK_SYMBOLS)
+         problem = StringFormat("more than %d symbols", NK_MAX_RISK_SYMBOLS);
+      if(StringLen(problem) > 0)
+        {
+         c.risk_symbols = 0;
+         return(problem);
+        }
+      c.risk_symbol[c.risk_symbols] = name;
+      c.risk_symbol_pct[c.risk_symbols] = pct;
+      c.risk_symbols++;
+     }
+   return("");
+  }
+
+//--- B51: a listed risk that one loss would carry past a loss limit, or that the open-risk cap could never let
+//    through. "" when each fits. A number exactly at a limit fits, as a trade landing exactly on it does (B46)
+string NkRiskBySymbolProblem(const NkRiskConfig &c)
+  {
+   for(int i = 0; i < c.risk_symbols; i++)
+     {
+      double pct = c.risk_symbol_pct[i];
+      string head = c.risk_symbol[i] + "=" + NkNum(pct);
+      if(pct > c.max_daily_loss_pct + 1e-9)
+         return(head + " is above MaxDailyLossPct (" + NkNum(c.max_daily_loss_pct) + "): one loss would pass the day's limit");
+      if(pct > c.max_drawdown_pct + 1e-9)
+         return(head + " is above MaxDrawdownPct (" + NkNum(c.max_drawdown_pct) + "): one loss would pass the drawdown limit");
+      if(c.max_weekly_loss_pct > 0 && pct > c.max_weekly_loss_pct + 1e-9)
+         return(head + " is above MaxWeeklyLossPct (" + NkNum(c.max_weekly_loss_pct) + "): one loss would pass the week's limit");
+      if(c.max_open_risk_pct > 0 && pct > c.max_open_risk_pct + 1e-9)
+         return(head + " is above MaxOpenRiskPct (" + NkNum(c.max_open_risk_pct) + "): no such trade could be opened");
+     }
+   return("");
+  }
+
+//--- B51: the first listed symbol that is not among `bases` (what the switched-on engines trade); "" when every
+//    one is. A mistyped name would otherwise leave its symbol at RiskPerTradePct without a word
+string NkRiskSymbolUnknown(const NkRiskConfig &c, const string &bases[], const int n)
+  {
+   for(int i = 0; i < c.risk_symbols; i++)
+     {
+      bool found = false;
+      for(int k = 0; k < n; k++)
+         if(bases[k] == c.risk_symbol[i])
+            found = true;
+      if(!found)
+         return(c.risk_symbol[i]);
+     }
+   return("");
   }
 
 //+------------------------------------------------------------------+
@@ -231,6 +351,36 @@ double NkEffectiveRiskPct(const double base, const double drawdown_pct, const do
    return(base * mult);
   }
 
+//--- PRD 16 B51: the risk % a trade on `base` starts from: the symbol's own number, or RiskPerTradePct
+double NkBaseRiskPct(const NkRiskConfig &c, const string base)
+  {
+   for(int i = 0; i < c.risk_symbols; i++)
+      if(c.risk_symbol[i] == base)
+         return(c.risk_symbol_pct[i]);
+   return(c.risk_per_trade_pct);
+  }
+
+//--- ... and B50's "one trade's own risk", when it asks whether any trade still fits under the drawdown limit:
+//    the smallest risk % of the symbols that are traded. Not told which are (the reference's cases, the tests of
+//    0.12.1): RiskPerTradePct, as before B51
+double NkSmallestRiskPct(const NkRiskConfig &c)
+  {
+   return(c.least_risk_pct > 0 ? c.least_risk_pct : c.risk_per_trade_pct);
+  }
+
+//--- B51: tell the settings which symbols the switched-on engines trade (at start, after the list is read). With
+//    EURUSD the only one and EURUSD=2, "no trade fits" from 2% left; with gold beside it at 0.5%, from 0.5% left
+void NkRiskTradedSymbols(NkRiskConfig &c, const string &bases[], const int n)
+  {
+   c.least_risk_pct = 0.0;
+   for(int i = 0; i < n; i++)
+     {
+      double pct = NkBaseRiskPct(c, bases[i]);
+      if(!(c.least_risk_pct > 0) || pct < c.least_risk_pct)
+         c.least_risk_pct = pct;
+     }
+  }
+
 //+------------------------------------------------------------------+
 //| Loss-limit accounting (EA-FR-20; reference: bot_result)          |
 //+------------------------------------------------------------------+
@@ -288,6 +438,16 @@ void NkBotResultCalc(const NkClosed &closed[], const int n_closed, const double 
    out.drawdown_pct = NormalizeDouble(MathMax(0.0, (peak_idx - now_idx) / peak_idx * 100.0), 4);
   }
 
+//--- the open trades' floating result, each as a % of the equity it was sized on, summed (as NkBotResultCalc
+//    counts them into the day's result and the drawdown). PRD 16 B46
+double NkFloatingPct(const double &open_net[], const double &open_base[], const int n_open, const double equity)
+  {
+   double floating_r = 0.0;
+   for(int i = 0; i < n_open; i++)
+      floating_r += NkReturnOf(open_net[i], open_base[i], equity);
+   return(NormalizeDouble(floating_r * 100.0, 4));
+  }
+
 //+------------------------------------------------------------------+
 //| What the limits and guards see                                   |
 //+------------------------------------------------------------------+
@@ -299,10 +459,13 @@ struct NkAccountState
    double            week_pct;         // the EA's own result this trading week, %
    double            pnl_today;        // money
    int               open_total;       // open EA trades (paper trades in Watch)
+   int               open_real;        // open real EA trades, in every mode: the loss limits read those (B50)
    int               open_on_symbol;   // ... on the signal's symbol
    int               trades_today;     // trades today that use up the signal's turn (EA-FR-21)
    string            used_by;          // the engines that made them, for the message
    double            open_risk_pct;    // the open trades' risk to their stops, % of equity
+   double            floating_pct;     // the open real trades' floating result, % (it is inside day_pct,
+                                       // week_pct and drawdown_pct); 0 for the paper trades of Watch
    string            open_bases[];     // the open EA trades, for the currency exposure cap
    int               open_sides[];
    int               group_open;       // open EA trades on the signal's symbol AND side (B40)
@@ -317,17 +480,33 @@ void NkAccountStateClear(NkAccountState &s)
    s.week_pct = 0.0;
    s.pnl_today = 0.0;
    s.open_total = 0;
+   s.open_real = 0;
    s.open_on_symbol = 0;
    s.trades_today = 0;
    s.used_by = "";
    s.open_risk_pct = 0.0;
+   s.floating_pct = 0.0;
    ArrayResize(s.open_bases, 0);
    ArrayResize(s.open_sides, 0);
    s.group_open = 0;
    s.group_net = 0.0;
   }
 
-//--- why a loss limit is breached, "" when none is (reference: account_breach)
+//--- PRD 16 B50: with the limits asked before a trade (B46) the drawdown stops short of its limit, and unlike a
+//    day or a week it never starts again. With no real EA trade open and less than one trade's own risk left of
+//    it, the limit is used up: "" when it is not, or B46 is off. Exactly one trade's risk left still fits one
+string NkDrawdownUsedUp(const NkAccountState &s, const NkRiskConfig &c)
+  {
+   if(!c.entry_within_loss_limits || !(c.max_drawdown_pct > 0) || s.open_real > 0)
+      return("");
+   double one = NkEffectiveRiskPct(NkSmallestRiskPct(c), s.drawdown_pct, 0.0, c);   // B51: of a traded symbol
+   if(!(one > 0) || c.max_drawdown_pct - s.drawdown_pct >= one - 1e-9)
+      return("");
+   return(StringFormat("drawdown %.2f%% of %s%%: no trade fits", s.drawdown_pct, NkNum(c.max_drawdown_pct)));
+  }
+
+//--- why a loss limit is breached, "" when none is (reference: account_breach; the drawdown that is used up
+//    before it is reached is B50's and has no reference)
 string NkAccountBreach(const NkAccountState &s, const NkRiskConfig &c)
   {
    double daily_loss = MathMax(0.0, -s.day_pct);
@@ -336,8 +515,35 @@ string NkAccountBreach(const NkAccountState &s, const NkRiskConfig &c)
       return(StringFormat("daily loss %.2f%% >= limit %s%%", daily_loss, NkNum(c.max_daily_loss_pct)));
    if(c.max_drawdown_pct > 0 && s.drawdown_pct >= c.max_drawdown_pct)
       return(StringFormat("drawdown %.2f%% >= limit %s%%", s.drawdown_pct, NkNum(c.max_drawdown_pct)));
+   string used_up = NkDrawdownUsedUp(s, c);
+   if(StringLen(used_up) > 0)
+      return(used_up);
    if(c.max_weekly_loss_pct > 0 && weekly_loss >= c.max_weekly_loss_pct)
       return(StringFormat("weekly loss %.2f%% >= limit %s%%", weekly_loss, NkNum(c.max_weekly_loss_pct)));
+   return("");
+  }
+
+//--- PRD 16 B46: would this trade's stop-out pass a loss limit? "" when it fits, or the check is off. Each limit
+//    is asked with every open trade at its stop too: the limit's own figure, without the open trades' floating
+//    result (their stops replace it), plus their risk, plus this trade's. A trade that lands exactly on a limit
+//    fits. NkAccountBreach reads the limits after a loss; this reads them before one.
+string NkLossLimitBlock(const NkAccountState &s, const NkRiskConfig &c, const double risk_pct)
+  {
+   if(!c.entry_within_loss_limits)
+      return("");
+   double at_stops = s.floating_pct + s.open_risk_pct;      // what the open trades still take away at their stops
+   double room = c.max_daily_loss_pct - (at_stops - s.day_pct);
+   if(c.max_daily_loss_pct > 0 && risk_pct > room + 1e-9)
+      return(StringFormat("this trade's %.2f%% risk does not fit today's loss limit: %.2f%% left of %s%%", risk_pct,
+                          MathMax(0.0, room), NkNum(c.max_daily_loss_pct)));
+   room = c.max_drawdown_pct - (at_stops + s.drawdown_pct);
+   if(c.max_drawdown_pct > 0 && risk_pct > room + 1e-9)
+      return(StringFormat("this trade's %.2f%% risk does not fit the drawdown limit: %.2f%% left of %s%%", risk_pct,
+                          MathMax(0.0, room), NkNum(c.max_drawdown_pct)));
+   room = c.max_weekly_loss_pct - (at_stops - s.week_pct);
+   if(c.max_weekly_loss_pct > 0 && risk_pct > room + 1e-9)
+      return(StringFormat("this trade's %.2f%% risk does not fit this week's loss limit: %.2f%% left of %s%%",
+                          risk_pct, MathMax(0.0, room), NkNum(c.max_weekly_loss_pct)));
    return("");
   }
 
@@ -449,7 +655,8 @@ void NkRiskRefuse(NkRiskDecision &d, const ENUM_NK_VERDICT verdict, const string
 //--- in the PRD's order: loss limits; open trades in total; open trades on the symbol; no adding to a group in
 //    loss (B40); trades per pair per
 //    day; the signal's time window; the spread cap (no cap set: refused); the weekend rule; the news blackout;
-//    the currency exposure cap; adaptive risk; the size; the open-risk cap.
+//    the currency exposure cap; adaptive risk, on the symbol's own risk % when it has one (B51); the size; the
+//    open-risk cap; the loss limits with this trade at its stop (B46, when switched on).
 void NkCheckEntry(const NkSignal &signal, const NkSpec &spec, const NkTick &tick, const NkRiskConfig &c,
                   const NkAccountState &s, const datetime now_utc, const CNkNews *news,
                   const double loss_per_lot, NkRiskDecision &d)
@@ -530,7 +737,7 @@ void NkCheckEntry(const NkSignal &signal, const NkSpec &spec, const NkTick &tick
       NkRiskRefuse(d, NK_BLOCK, exposure);
       return;
      }
-   double risk_pct = NkEffectiveRiskPct(c.risk_per_trade_pct, s.drawdown_pct, signal.atr_ratio, c);
+   double risk_pct = NkEffectiveRiskPct(NkBaseRiskPct(c, signal.base), s.drawdown_pct, signal.atr_ratio, c);
    NkSize size;
    NkSizePosition(s.equity, risk_pct, signal.entry, signal.sl, spec, loss_per_lot, c.min_lot_max_risk_pct, size);
    if(!(size.volume > 0))
@@ -547,6 +754,12 @@ void NkCheckEntry(const NkSignal &signal, const NkSpec &spec, const NkTick &tick
                                                 total, NkNum(c.max_open_risk_pct), s.open_risk_pct));
          return;
         }
+     }
+   string ahead = NkLossLimitBlock(s, c, (s.equity > 0) ? size.risk_amount / s.equity * 100.0 : risk_pct);
+   if(StringLen(ahead) > 0)
+     {
+      NkRiskRefuse(d, NK_BLOCK, ahead);
+      return;
      }
    d.verdict = NK_ALLOW;
    d.volume = size.volume;

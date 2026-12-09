@@ -50,6 +50,19 @@ def test_every_preset_passes_the_eas_input_checks(name):
     for count in ("InpMaxOpenTradesTotal", "InpMaxOpenTradesPerSymbol", "InpMaxTradesPerSymbolPerDay"):
         assert int(v[count]) >= 1, count
     assert int(v["InpTradesPerDayScope"]) in (ps.ENUMS["NK_SCOPE_PAIR"], ps.ENUMS["NK_SCOPE_ENGINE_PAIR"])
+    # PRD 16 B51: a preset carries no symbol's own risk (the customer types it), and what it carries must read
+    from tools.mirror import risk as rk
+
+    assert v["InpRiskPerTradeBySymbol"] == ""
+    limits = rk.RiskConfig(
+        max_daily_loss_pct=float(v["InpMaxDailyLossPct"]),
+        max_drawdown_pct=float(v["InpMaxDrawdownPct"]),
+        max_weekly_loss_pct=float(v["InpMaxWeeklyLossPct"]),
+        max_open_risk_pct=float(v["InpMaxOpenRiskPct"]),
+    )
+    assert (
+        rk.parse_risk_by_symbol(v["InpRiskPerTradeBySymbol"], limits) == "" and rk.risk_by_symbol_problem(limits) == ""
+    )
     assert not set(v) & set(ps.NOT_IN_PRESETS)  # loading a preset keeps the licence key
     assert not set(v) & set(ps.TESTER_ONLY)  # nor does it carry the Strategy Tester's own inputs (PRD 16 B42)
     assert set(ps.TESTER_ONLY) <= set(ps.default_inputs())

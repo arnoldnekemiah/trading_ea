@@ -104,6 +104,39 @@ void NkTestPanel(CNkTestKit &t)
    t.Check(fits, "no line is longer than the width");
    t.EqualS(NkPanelCut("abcdefghij", 8), "abcde...", "a line cut to its width");
    t.EqualS(NkPanelCut("", 8), " ", "an empty line is one space (a label with no text shows the word Label)");
+   //--- B46: MetaTrader lets no order of the EA through: the cause, and a fix that fits one line of the panel
+   t.EqualS(NkTradingCause(NK_TRADING_OK), "", "trading allowed: no cause");
+   t.EqualS(NkTradingFix(NK_TRADING_OK), "", "... no fix");
+   t.EqualS(NkBlockedLine(NK_TRADING_OK), "", "... and no red line");
+   for(int block = NK_TRADING_TERMINAL; block <= NK_TRADING_BROKER; block++)
+     {
+      string name = "cause " + IntegerToString(block);
+      t.Check(StringLen(NkTradingCause(block)) > 0 && NkIsTradingCause(NkTradingCause(block)), name + " has its words");
+      t.Check(StringLen(NkTradingTodo(block)) > 0, name + " has its what-to-do for the log");
+      t.Check(StringLen(NkTradingFix(block)) > 0, name + " has its fix for the panel");
+      t.Check(StringLen(NkBlockedLine(block)) <= NK_PANEL_CHARS, name + ": the red line fits a chart label");
+      t.Check(StringLen(NkBlockedAnswer("Approve", block)) <= NK_PANEL_CHARS, name + ": the answer to a click fits");
+     }
+   t.EqualS(NkBlockedLine(NK_TRADING_EA_BOX), "Cannot trade yet: press F7 > Common > tick \"Allow Algo Trading\"",
+            "the box MetaTrader unticks when the account is changed: where to tick it");
+   t.EqualS(NkBlockedAnswer("Auto", NK_TRADING_TERMINAL), "Auto refused: click \"Algo Trading\" in the toolbar",
+            "a click on Auto is answered with the fix");
+   t.Check(!NkIsTradingCause("") && !NkIsTradingCause("daily loss 40.04% >= limit 40%"),
+           "a loss limit is not one of these causes");
+   //--- the two lines under the trades
+   string w0, w1;
+   t.Check(!NkWarnLines("XAUUSD has no spread cap", "Mode is now Watch.", w0, w1), "a warning and a short answer");
+   t.EqualS(w0, "XAUUSD has no spread cap", "... the warning in the red line");
+   t.EqualS(w1, "Mode is now Watch.", "... the answer in the other");
+   string long_answer = "Cannot switch to Auto: no valid licence: Watch mode only (the licence server could not be reached)";
+   t.Check(!NkWarnLines("XAUUSD has no spread cap", long_answer, w0, w1), "a warning is never pushed out by an answer");
+   t.EqualS(w0, "XAUUSD has no spread cap", "... it stays");
+   t.EqualS(w1, long_answer, "... and the answer is cut when drawn");
+   t.Check(NkWarnLines("", long_answer, w0, w1), "no warning: a long answer takes both lines");
+   t.EqualS(w0, "Cannot switch to Auto: no valid licence: Watch mode only (the", "... broken at a space");
+   t.EqualS(w1, "licence server could not be reached)", "... and whole");
+   t.Check(!NkWarnLines("", "Mode is now Off.", w0, w1) && w0 == "" && w1 == "Mode is now Off.",
+           "a short answer stays in its own line");
    //--- the bar of a limit
    t.Near(NkLimitShare(1.0, 2.0), 0.5, 1e-12, "half the limit is used");
    t.Near(NkLimitShare(3.0, 2.0), 1.0, 1e-12, "more than the limit fills the bar");

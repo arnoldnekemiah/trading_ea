@@ -172,12 +172,11 @@ public:
         }
       if(!m_ctx.tester)
         {
-         string refused = Entry::TradingRefused();
-         if(StringLen(refused) > 0)
+         int block = Entry::TradingBlock();
+         if(block != NK_TRADING_OK)
            {
-            todo = "switch on Algo Trading in the terminal's toolbar and tick \"Allow Algo Trading\" on the EA's "
-                   "Common tab; log in with the main password, not the investor password";
-            return(refused);
+            todo = NkTradingTodo(block);          // B46: the one for this cause
+            return(NkTradingCause(block));
            }
         }
       if(m_ctx.mode == NK_MODE_OFF)
@@ -268,6 +267,7 @@ public:
       s.day_pct = m_ctx.result.day_pct;
       s.drawdown_pct = m_ctx.result.drawdown_pct;
       s.week_pct = m_ctx.week_pct;
+      s.open_real = m_ctx.open_real;
       string breach = NkAccountBreach(s, m_ctx.risk);
       if(StringLen(breach) > 0)
          return(breach);
@@ -287,6 +287,7 @@ public:
       s.day_pct = m_ctx.result.day_pct;
       s.drawdown_pct = m_ctx.result.drawdown_pct;
       s.week_pct = m_ctx.week_pct;
+      s.open_real = m_ctx.open_real;
       string breach = NkAccountBreach(s, m_ctx.risk);
       if(StringLen(breach) > 0)
          SetMode(NK_MODE_OFF, breach, false);
@@ -394,6 +395,17 @@ public:
            {
             NkDecisionNone(d, "no quote for " + symbol);
             Remember(i, bar_utc, d);
+            continue;
+           }
+         //--- B48: a bar that cannot be real (the first bar after the account was changed, 2026-12-02): no decision
+         //    on it, and a look again next second, as for a history that is still loading
+         string fault = NkBarsFault(x, tick);
+         if(StringLen(fault) > 0)
+           {
+            NkDecisionNone(d, "bars not ready in the terminal: " + fault);
+            Remember(i, bar_utc, d);
+            m_ctx.pairs[i].last_bar = before;
+            m_ctx.pairs[i].retry = true;
             continue;
            }
          engine.Prepare(x);

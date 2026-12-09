@@ -87,6 +87,8 @@ public:
    //--- the EA's own result, refreshed each loop
    NkBotResult       result;
    double            week_pct;
+   double            floating_pct;       // the open real trades' floating result, % (B46)
+   int               open_real;          // how many real EA trades are open (B50)
    double            equity;
    string            warnings;
 
@@ -124,6 +126,8 @@ public:
       result.day_pct = 0.0;
       result.drawdown_pct = 0.0;
       week_pct = 0.0;
+      floating_pct = 0.0;
+      open_real = 0;
       equity = 0.0;
       warnings = "";
      }
@@ -393,6 +397,8 @@ public:
       int n = OpenResults(net, base_equity);
       datetime day = clock.DayStartUtc(now_utc, risk.trading_day);
       NkBotResultCalc(ledger, ledger_count, net, base_equity, n, equity, day, risk.drawdown_peak_since, result);
+      floating_pct = NkFloatingPct(net, base_equity, n, equity);
+      open_real = n;
       week_pct = 0.0;
       if(risk.max_weekly_loss_pct > 0)
         {
@@ -516,6 +522,8 @@ public:
       s.day_pct = result.day_pct;
       s.drawdown_pct = result.drawdown_pct;
       s.week_pct = week_pct;
+      s.floating_pct = paper ? 0.0 : floating_pct;   // B46: the limits read the real trades; so does this
+      s.open_real = open_real;                       // B50: in Watch too
       s.pnl_today = result.pnl_today;
       double risk_money = 0.0;
       for(int i = 0; i < trade_count; i++)

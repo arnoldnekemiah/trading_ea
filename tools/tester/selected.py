@@ -90,8 +90,9 @@ SMALL = (
 
 
 # Gold on a small account (owner, 2026-11-27: "I need gold"). Gold's smallest lot risks 12 to 25 USD at its stop,
-# so on about 100 USD it can only trade with the low-balance preset's risk settings: the smallest lot while it
-# risks at most 20%, loss limits 40% a day and 60% drawdown. All six combinations; standard counts
+# so on about 100 USD it can only trade with the low-balance preset's risk settings of that day: the smallest lot
+# while it risks at most 20%, loss limits 40% a day and 60% drawdown (the preset itself went to 10% and 20% with
+# 0.12.0, PRD 16 B46; this one stays as it was tested). All six combinations; standard counts
 SMALL_GOLD = (
     "100 USD: all six with gold, smallest lot up to 20% risk, limits 40% a day and 60% drawdown",
     {"InpMinLotMaxRiskPct": "20", "InpMaxDailyLossPct": "40", "InpMaxDrawdownPct": "60"},

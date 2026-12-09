@@ -219,6 +219,56 @@ bool NkGetTick(const string symbol, const CNkClock &clock, NkTick &tick)
    return(true);
   }
 
+//--- PRD 16 B48: no real bar of these symbols moves a fifth of its price (the largest M15 move in 3.8 recorded
+//    years is 8.4%, on BTCUSD). One that does is the terminal's fault: a hole in the history, or a bar it built
+//    wrongly, as on the first bar after the account was changed on 2026-12-02
+#define NK_BAR_MAX_MOVE 0.20
+
+//--- "" when the bars are something a decision can be made on; otherwise what in them cannot be real. Read before
+//    any engine sees them: one such bar puts the ATR of the bars after it out by orders of magnitude
+string NkBarsFault(const CBarCtx &x, const NkTick &tick)
+  {
+   //--- numbers only in the loop: it runs over the whole window for every decision
+   int bad = -1, kind = 0;
+   double move = 0.0;
+   for(int i = 0; i < x.n && bad < 0; i++)
+     {
+      if(!(x.o[i] > 0) || !(x.h[i] > 0) || !(x.l[i] > 0) || !(x.c[i] > 0))
+        {
+         bad = i;
+         kind = 1;
+         break;
+        }
+      if(x.h[i] < x.l[i])
+        {
+         bad = i;
+         kind = 2;
+         break;
+        }
+      move = x.h[i] - x.l[i];
+      if(i > 0)
+         move = MathMax(move, MathMax(MathAbs(x.h[i] - x.c[i - 1]), MathAbs(x.l[i] - x.c[i - 1])));
+      if(move > NK_BAR_MAX_MOVE * x.c[i])
+        {
+         bad = i;
+         kind = 3;
+        }
+     }
+   if(bad >= 0)
+     {
+      string when = TimeToString(x.t[bad], TIME_DATE | TIME_MINUTES) + " UTC";
+      if(kind == 1)
+         return("a bar with a price of zero or below (" + when + ")");
+      if(kind == 2)
+         return("a bar whose high is below its low (" + when + ")");
+      return(StringFormat("a bar that moves %.0f%% of its price (%s)", move / x.c[bad] * 100.0, when));
+     }
+   if(x.n > 0 && tick.bid > 0 && MathAbs(tick.bid - x.c[x.n - 1]) > NK_BAR_MAX_MOVE * x.c[x.n - 1])
+      return(StringFormat("the newest close is %.0f%% away from the quote",
+                          MathAbs(tick.bid - x.c[x.n - 1]) / x.c[x.n - 1] * 100.0));
+   return("");
+  }
+
 //--- the quote a bar's close stands for: bid = close, ask = close + the bar's spread (reference: backtester)
 void NkBarTick(const CBarCtx &x, const int i, const NkSpec &spec, NkTick &tick)
   {

@@ -10,8 +10,10 @@ from tools.tester import e2e
 from tools.tester import lowbalance as lb
 from tools.tester.e2e import default_inputs
 
-PRESET = {
-    "InpMinLotMaxRiskPct": "20",
+PRESET = {  # the owner's preset from 0.12.0 (PRD 16 B46)
+    "InpMinLotMaxRiskPct": "10",
+    "InpMaxDailyLossPct": "20",
+    "InpEntryWithinLossLimits": "true",
     "InpMaxOpenTradesPerSymbol": "2",
     "InpMaxOpenRiskPct": "0.0",
     "InpMaxDrawdownPct": "60",
@@ -23,13 +25,19 @@ PRESET = {
 
 
 def test_the_variants_are_the_ones_fixed_before_the_runs():
-    assert list(lb.VARIANTS) == ["A", "B", "C", "D"]
-    a, b, c, d = (lb.inputs_of(v, PRESET) for v in lb.VARIANTS)
+    assert list(lb.VARIANTS) == ["A", "B", "C", "D", "E"]
+    a, b, c, d, e = (lb.inputs_of(v, PRESET) for v in lb.VARIANTS)
+    # A to D keep the limit and the path they were decided with, whatever the preset holds now ...
+    for v in (a, b, c, d):
+        assert (v["InpMaxDailyLossPct"], v["InpEntryWithinLossLimits"]) == ("40", "false")
+    # ... and E is the preset as it ships from 0.12.0
+    assert (e["InpMinLotMaxRiskPct"], e["InpMaxDailyLossPct"], e["InpEntryWithinLossLimits"]) == ("10", "20", "true")
+    assert (e["InpMaxOpenTradesPerSymbol"], e["InpMaxOpenRiskPct"]) == ("2", "0.0")
     assert (a["InpMinLotMaxRiskPct"], a["InpMaxOpenTradesPerSymbol"], a["InpMaxOpenRiskPct"]) == ("20", "2", "0.0")
     assert (b["InpMinLotMaxRiskPct"], b["InpMaxOpenTradesPerSymbol"], b["InpMaxOpenRiskPct"]) == ("5", "1", "25")
     assert (c["InpMinLotMaxRiskPct"], c["InpMaxOpenTradesPerSymbol"], c["InpMaxOpenRiskPct"]) == ("3", "1", "25")
     assert {k: v for k, v in d.items() if k not in lb.FEWER} == {k: v for k, v in c.items() if k not in lb.FEWER}
-    for v in (a, b, c):  # the owner's symbol lists, not the tester's single-symbol ones
+    for v in (a, b, c, e):  # the owner's symbol lists, not the tester's single-symbol ones
         assert v["E1L_Symbols"] == PRESET["E1L_Symbols"] and v["E1U_Symbols"] == "XAUUSD,BTCUSD"
         assert v["InpMaxDrawdownPct"] == "60" and v["InpTesterMode"] == e2e.BASE["InpTesterMode"]
     assert "GBPUSD" not in d["E1L_Symbols"] and "GBPUSD" not in d["E2_Symbols"]

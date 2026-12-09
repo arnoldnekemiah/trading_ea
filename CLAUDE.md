@@ -43,6 +43,10 @@ added as a second directory; Appendix A of the PRD maps rules to files.
 - MQL5 runs in the lab terminal: `scripts/lab_terminal.sh` (a portable copy under build/lab with the owner's saved
   demo login, algorithmic trading off on charts). `script Test_All`, DecisionDump and the Strategy Tester
   (`python -m tools.tester.e2e`) are allowed there; nothing in the lab attaches an EA to a live chart.
+- The lab and `scripts/compile.sh` share the Wine server of the owner's own MetaTrader (one `WINEPREFIX`). Never
+  kill a lab process (`terminal64.exe`, `metatester64.exe` under `build/lab`) while the owner's MetaTrader is open:
+  on 2026-12-02 doing so took the shared server down and froze the owner's terminal with the EA in Auto. Let a
+  run finish, or let `lab_terminal.sh` stop it at its own time limit.
 - The lab runs on a demo account only: `lab_terminal.sh` refuses `script` and `tester` when the lab's own
   `config/common.ini` names a server that is not a demo one (B43), and `tools.tester.e2e.run_tester` discards a run
   whose terminal did not log "demo account". The owner's own MetaTrader is on a real account.
@@ -55,4 +59,17 @@ added as a second directory; Appendix A of the PRD maps rules to files.
 - Presets: `python -m tools.presets` writes `mql5/Presets/Neke/*.set` from the EA's own input defaults.
 - Customer package: `python -m tools.package` -> `dist/NeketraderEA-<version>.zip` (the direct-sale `.ex5`, presets,
   install guide, risk disclosure). Licence server: `https://trader.ikondesoft.com` (`LicenceKey.mqh`).
+- The demo forward test (PRD 9.3): `python -m tools.reports.forward --login <demo login> --since <date>` reads the
+  EA's own journals in the owner's MetaTrader (read-only) and writes `out/forward/`. The owner's MetaTrader
+  unticks the EA's "Allow Algo Trading" box whenever the account is changed; ticking it is the owner's step (B46).
+- `EntryWithinLossLimits` (B46, off by default, on in the low-balance preset) has no reference: its cases are
+  hand-worked in `TestRisk.mqh` and `tests/test_risk_limits.py`, with the same numbers. So is its second half, the
+  drawdown limit that is used up before it is reached (B50, `NkDrawdownUsedUp`).
+- `RiskPerTradeBySymbol` (B51, a symbol's own risk %; empty by default and in every preset) has no reference
+  either: hand-worked cases in `TestRisk.mqh` and `tests/test_risk_by_symbol.py`, with the same numbers. It is read
+  in `Risk.mqh` only (`NkBaseRiskPct`; `NkSmallestRiskPct` for B50, told the traded symbols once at start by
+  `NkRiskTradedSymbols`). There is no fixed-lot input and none is to be added
+  (PRD principle 2; what a lot does to an account: `python -m tools.tester.lots`, `docs/eurusd-lots.md`).
+- A tester run's leverage is 1:100 unless a study passes `leverage=` (`hours.execute`); what the tester really
+  used is read from its log (`e2e.leverage_of`), and a run at another leverage than asked for is a problem (B52).
 - What was verified and what was not: `docs/verification.md`. Build decisions: PRD section 16.

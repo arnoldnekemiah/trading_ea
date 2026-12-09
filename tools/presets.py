@@ -121,7 +121,7 @@ ENGINES = ("E1L", "E1U", "E2", "E3", "E5", "E6")
 # Shipped variants of a broker preset (PRD 16 B33): other risk and count settings, every engine still OFF (a shipped
 # preset never switches one on; the packager refuses it too). The customer switches on the engines they choose.
 VARIANTS = {
-    # owner's choice of 2026-11-19: low balances from $10, as many trades as the engines find, scalping included
+    # owner's choice of 2026-11-19: low balances, as many trades as the engines find, scalping included
     "exness-low-balance": (
         "exness-standard",
         {
@@ -132,13 +132,17 @@ VARIANTS = {
             "InpMaxOpenTradesTotal": "8",
             "InpNewsMinutesBefore": "15",
             "InpNewsMinutesAfter": "15",
-            # small accounts: 0.5% is below 0.01 lot there, so trade 0.01 lot while it risks at most 20%; the
-            # lot grows by itself with the balance (0.5% of equity) once 0.5% buys more than 0.01
-            "InpMinLotMaxRiskPct": "20",
-            # loss limits loose enough for several minimum-lot losses in a day
-            "InpMaxDailyLossPct": "40",
+            # small accounts: 0.5% is below 0.01 lot there, so trade 0.01 lot while it risks at most 10%; the
+            # lot grows by itself with the balance (0.5% of equity) once 0.5% buys more than 0.01.
+            # 10 and 20 since 0.12.0 (PRD 16 B46; 20 and 40 before): on 2026-11-30 and 2026-12-01 the owner's
+            # real account of under 50 USD lost 17% to 20% on each of three stop-outs, and 40% in one day
+            "InpMinLotMaxRiskPct": "10",
+            # loss limits loose enough for two minimum-lot losses in a day ...
+            "InpMaxDailyLossPct": "20",
             "InpMaxDrawdownPct": "60",
-            # no cap on the open risk: one minimum lot may be 20% here, and the standard 2% cap (PRD 16 B40)
+            # ... and held: no trade whose stop-out would pass one (B46)
+            "InpEntryWithinLossLimits": "true",
+            # no cap on the open risk: one minimum lot may be 10% here, and the standard 2% cap (PRD 16 B40)
             # would refuse every trade
             "InpMaxOpenRiskPct": "0",
         },
@@ -148,7 +152,7 @@ VARIANTS = {
 # what each shipped preset is for (the package's READ ME FIRST.txt)
 PURPOSE = {
     "exness-standard": "Exness Standard accounts",
-    "exness-low-balance": "Exness Standard, small balances from 10 USD: larger risks, read the install guide first",
+    "exness-low-balance": "Exness Standard, small balances: larger risks, read the install guide first",
 }
 
 # The owner's own presets: a shipped preset with engines switched on. Like the tester sets they are written to

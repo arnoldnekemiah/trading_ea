@@ -99,14 +99,16 @@ def test_the_owner_presets_are_the_standard_preset_with_what_was_tested():
 
 def test_the_small_preset_with_gold_is_the_six_at_the_low_balance_risk():
     """Owner, 2026-11-27: gold on about 100 USD. Its smallest lot risks 12 to 25 USD, so it trades only with the
-    low-balance preset's settings; nothing else differs from what was tested."""
+    low-balance preset's settings of that day (20%, 40% a day, 60%); nothing else differs from what was tested.
+    The low-balance preset went to 10% and 20% a day with 0.12.0 (PRD 16 B46); this one stays as tested."""
     from tools import presets
 
     gold, plain = sel.small_gold_inputs(), sel.inputs_of("A")
     assert {k for k in gold if gold[k] != plain[k]} == set(sel.SMALL_GOLD[1])
+    assert sel.SMALL_GOLD[1] == {"InpMinLotMaxRiskPct": "20", "InpMaxDailyLossPct": "40", "InpMaxDrawdownPct": "60"}
+    assert gold["InpEntryWithinLossLimits"] == "false"
     low = presets.shipped_inputs("exness-low-balance")
-    for k in ("InpMinLotMaxRiskPct", "InpMaxDailyLossPct", "InpMaxDrawdownPct"):
-        assert float(gold[k]) == float(low[k]), k
+    assert float(gold["InpMaxDrawdownPct"]) == float(low["InpMaxDrawdownPct"])
     owner = sel.owner_inputs("exness-selected-small-gold")
     on = sorted(k[:-7] for k, x in owner.items() if k.endswith("_Enable") and x == "true")
     assert on == ["E1L", "E1U", "E2", "E3", "E5"] and owner["E1U_Symbols"] == "XAUUSD"

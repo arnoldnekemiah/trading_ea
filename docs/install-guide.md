@@ -140,8 +140,10 @@ Open the inputs, group **Risk**. The defaults are deliberately careful.
 | Input | Default | Meaning |
 |---|---|---|
 | RiskPerTradePct | 0.5 | Each trade risks this % of your equity if its stop is hit |
+| RiskPerTradeBySymbol | empty | Another risk % for a symbol, for example `EURUSD=1`. See "Another size for one symbol" below |
 | MaxDailyLossPct | 2.0 | The EA's own loss in a day that switches it Off |
 | MaxDrawdownPct | 10.0 | The EA's own fall from its best result that switches it Off |
+| DrawdownPeakSince | empty | Count that fall from this UTC date, written `YYYY.MM.DD`. Empty: from the EA's first trade on the account |
 | MaxOpenTradesTotal | 6 | Open EA trades at once |
 | MaxOpenTradesPerSymbol | 6 | Open EA trades on one symbol. A trade is added only while the open ones on that symbol and side are not in loss together |
 | MaxTradesPerSymbolPerDay | 6 | New trades on one symbol in a day |
@@ -188,25 +190,65 @@ its target. With the default
 limits such an account cannot trade; raising the limits to fit the smallest lot means accepting losses of 10% or
 more per trade.
 
+### Another size for one symbol
+
+Every symbol is sized by RiskPerTradePct. **RiskPerTradeBySymbol** (from version 0.13.0) gives a symbol a number of
+its own: `EURUSD=1` makes EURUSD trades risk 1% and leaves every other symbol at RiskPerTradePct;
+`EURUSD=1,XAUUSD=0.25` sets two. Use the names of the Symbols lists (`EURUSD`, not `EURUSDm`), a dot for decimals
+and a comma between symbols.
+
+The EA has no fixed-lot setting. The lot follows your balance and each trade's own stop, so the same number gives
+a larger lot as the balance grows. With a stop of 14 pips, the usual one on EURUSD:
+
+| Balance | EURUSD=1 | EURUSD=2 |
+|---|---|---|
+| 100 USD | 0.01 lots (the smallest lot, when MinLotMaxRiskPct allows it) | 0.01 lots |
+| 1,000 USD | 0.07 lots | 0.14 lots |
+| 3,500 USD | 0.25 lots | 0.50 lots |
+| 7,000 USD | 0.50 lots | 1.00 lot |
+
+Before you raise a number, read `eurusd-lots.md`:
+
+- **A larger number is a larger loss on every losing trade, and it does not make the trades better.** None of the
+  engines has passed our tests on EURUSD. The EURUSD trades of the tests, taken at 0.5% a trade, fell 20% from
+  their best point; the same trades at 2% fell 59%, and at 5% they fell 91%.
+- **The limits still apply to the larger size:** MaxOpenRiskPct, the loss limits, and with EntryWithinLossLimits
+  the check before the trade. A number above MaxDailyLossPct, MaxDrawdownPct, MaxWeeklyLossPct or MaxOpenRiskPct
+  (those that are set) is refused when the EA starts. With the default limits the most you can type is `2`.
+- **A smaller number does not go below the smallest lot.** On a small account `XAUUSD=0.25` still trades 0.01 lots
+  of gold when MinLotMaxRiskPct allows the smallest lot; it makes gold smaller only once RiskPerTradePct buys more
+  than 0.01 lots.
+- **The EA does not start with a text it cannot read**, or one that names a symbol no switched-on engine trades.
+  The message names what is wrong. A mistyped name would otherwise leave that symbol at the general number
+  without telling you.
+- **Loading a preset empties it.** Type it again afterwards. The Experts log repeats it at every start:
+  `risk per trade: EURUSD 2%; every other symbol 0.5%`.
+
 ### The low-balance preset
 
-`exness-low-balance.set` is `exness-standard.set` with the limits raised so that a balance from 10 USD can trade:
+`exness-low-balance.set` is `exness-standard.set` with the limits raised so that a small balance can trade:
 
 | Setting | exness-standard | exness-low-balance |
 |---|---|---|
-| MinLotMaxRiskPct | 0 (off) | 20: the smallest lot while it risks at most 20% of equity |
-| MaxDailyLossPct | 2 | 40 |
+| MinLotMaxRiskPct | 0 (off) | 10: the smallest lot while it risks at most 10% of equity (20 before 0.12.0) |
+| MaxDailyLossPct | 2 | 20 (40 before 0.12.0) |
 | MaxDrawdownPct | 10 | 60 |
+| EntryWithinLossLimits | off | on: no trade whose stop-out would carry the day, or the drawdown, past its limit |
 | MaxTradesPerSymbolPerDay | 6, shared by the engines | 5 for each engine (TradesPerDayScope: engine and pair) |
 | MaxOpenTradesPerSymbol / MaxOpenTradesTotal | 6 / 6 | 2 / 8 |
-| MaxOpenRiskPct | 2 | 0 (no cap: one smallest lot can be 20% here) |
+| MaxOpenRiskPct | 2 | 0 (no cap: one smallest lot can be 10% here) |
 | News pause | 30 minutes before and after | 15 minutes before and after |
 
-What this means in money: one losing trade can cost up to a fifth of the account, and the EA switches itself Off
-only after the day's losses reach 40%. Several trades can be open at once, and they can all lose together: on a
-95 USD demo account, four trades open at the same time risked 43% of the account. Gold's smallest lot usually
-risks more than the whole of a 10 USD account (15 to 25 USD at its stop), so the EA refuses gold trades there. Use this preset only with money you can
-afford to lose entirely. Like every preset, it switches no engine on.
+What this means in money: one losing trade can cost up to a tenth of the account, and a day can cost a fifth of
+it. With **EntryWithinLossLimits** on, the EA does not open a trade whose stop-out, together with the stop-outs of
+the trades already open, would take the day past 20%; a price that jumps over a stop can still lose more. Before
+0.12.0 this preset allowed 20% a trade and 40% a day and looked at the limit only after a loss: on a real account
+of under 50 USD that cost 17% to 20% on each of three stop-outs, and 40% in one day (1 December 2026).
+
+The smaller cap also means fewer trades on a small balance. Gold's smallest lot risks 4 to 25 USD at its stop,
+so the EA refuses most gold trades below about 100 to 250 USD; BTCUSD's risks 1 to 8 USD; a forex pair's 1 to 2
+USD, a tenth of a 10 to 20 USD account. Use this preset only with money you can afford to lose entirely. Like
+every preset, it switches no engine on.
 
 ## 7. Notifications on your phone
 
@@ -310,11 +352,14 @@ Then check these in order:
    smallest lot (0.01) would risk more, the signal is refused and the Experts tab says "blocked (risk): size ...
    is below the minimum". Rough figures on Exness Standard in November 2026:
 
-   | Symbol | What 0.01 lot risks at the stop | `exness-standard` (0.5% a trade) needs about | `exness-low-balance` (up to 20%) needs about |
+   | Symbol | What 0.01 lot risks at the stop | `exness-standard` (0.5% a trade) needs about | `exness-low-balance` (up to 10%) needs about |
    |---|---|---|---|
-   | XAUUSD | 15 to 25 USD | 3,000 to 5,000 USD | 85 to 125 USD |
-   | BTCUSD | 4 to 8 USD | 800 to 1,700 USD | 20 to 45 USD |
-   | EURUSD, GBPUSD, USDJPY | 1 to 2 USD | 200 to 400 USD | 5 to 10 USD |
+   | XAUUSD | 15 to 25 USD | 3,000 to 5,000 USD | 150 to 250 USD |
+   | BTCUSD | 4 to 8 USD | 800 to 1,700 USD | 40 to 80 USD |
+   | EURUSD, GBPUSD, USDJPY | 1 to 2 USD | 200 to 400 USD | 10 to 20 USD |
+
+   With the low-balance preset a signal is also refused when its risk does not fit in what is left of the day's
+   loss limit ("this trade's ... risk does not fit today's loss limit").
 
 6. **Algo Trading** is switched off in the toolbar, or the computer is asleep or MetaTrader is closed
    (section 8).
@@ -331,7 +376,16 @@ changes the results: the tests in `validation.md` let every trade run to its sto
 | "SymbolMap names symbols this broker does not have; using XAUUSD -> ..." | The preset was written for another account type. The EA found your broker's symbol by itself and trades it; check that the name shown is the one you want, then correct **SymbolMap** to remove the message |
 | "another Neketrader EA is already running on this account" | Remove the EA from the other chart |
 | "XAUUSD has no spread cap" | Load the preset, or set **MaxSpreadPoints**, e.g. `XAUUSD=300` |
-| "Algo Trading is switched off in the terminal" | Click the Algo Trading button in the toolbar |
+| "did not start: input RiskPerTradeBySymbol: ..." | The text could not be read, a number is above one of your loss limits or MaxOpenRiskPct, or a name is not a symbol that a switched-on engine trades. Write it as `EURUSD=1` or `EURUSD=1,XAUUSD=0.25`, with the names of the Symbols lists; or empty it |
+| "Cannot trade yet: click "Algo Trading" in the toolbar" (red line on the panel) | Click the Algo Trading button in the toolbar so that it is on |
+| "Cannot trade yet: press F7 > Common > tick "Allow Algo Trading"", or Auto answers "Auto refused: ..." | MetaTrader has unticked the EA's own permission. It does that whenever you change to another account (its option "Disable algorithmic trading when the account has been changed", which is worth keeping: it stops an EA set up on a demo account from trading a real one unasked). Click the EA's chart, press **F7**, open the **Common** tab, tick **Allow Algo Trading**, click OK. The small hat beside the EA's name at the top right of the chart turns blue. Then click **Auto** twice. Switching the toolbar button on is not enough |
+| "Cannot trade yet: this login cannot trade (investor password?)" | Log in with the account's main password. If it is the main one, ask the broker why trading is disabled |
+| "Cannot trade yet: the broker allows no EAs on this account" | Ask the broker to allow Expert Advisors, or use another account type |
+| A pair's reason reads "bars not ready in the terminal", sometimes with ": a bar ..." after it | MetaTrader is still loading that symbol's history, or holds a bar that cannot be real (a price of zero, a jump of more than a fifth of the price). It happens right after logging in or changing account. The EA decides nothing on such bars and looks again every second; it usually clears by itself within a minute. If it stays, open a chart of that symbol on the timeframe named in the box, scroll back so MetaTrader reloads its history, or restart MetaTrader |
+| "Trading is allowed again: click Auto twice to trade." | The EA had switched itself to Off while MetaTrader did not let it trade. It does not go back to Auto by itself: click **Auto**, then **Auto** again |
+| "signal ... blocked (risk): this trade's ... risk does not fit today's loss limit" | **EntryWithinLossLimits** is on (the low-balance preset): the trade's stop-out would have taken the day past **MaxDailyLossPct**. The EA keeps running and takes the next signal that fits |
+| "signal ... blocked (risk): this trade's ... risk does not fit the drawdown limit" | The same for **MaxDrawdownPct**: the trade's stop-out would have taken the EA's fall from its best result past the limit. Smaller trades are still taken. The Drawdown tile shows how much of the limit is used |
+| "Switched off: drawdown ... >= limit ..." or "Switched off: drawdown ... of ...: no trade fits" | The EA's own result has fallen from its best by as much as **MaxDrawdownPct** allows. "No trade fits" is what you see with **EntryWithinLossLimits** on: less than one trade's risk (**RiskPerTradePct**) is left of the limit, so every signal would be refused. The EA does not start again by itself, and Auto is refused while the drawdown stands. This limit is there to make you stop and look: read the report (the **Report** button) before going on. To go on, open the inputs (**F7**) and either set **DrawdownPeakSince** to today's date, e.g. `2026.12.02` (the fall is then counted from that day), or raise **MaxDrawdownPct**; then click **Auto** twice |
 | "Licence: ... Watch mode only" | Check the key, and that the licence address is in the allowed list (section 2). The message names the address and the reason |
 | "news calendar unavailable" | MetaTrader has no calendar data yet. The EA keeps working without the news pause |
 | No panel | Input **ShowPanel** must be `true`. When the panel cannot be drawn the EA tries again every 5 seconds and says so in the Experts tab; if it stays away, remove the EA and attach it again |

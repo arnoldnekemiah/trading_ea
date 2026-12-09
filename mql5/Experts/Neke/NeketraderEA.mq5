@@ -51,6 +51,7 @@ input int                 InpReportDays             = 30;            // ReportDa
 //--- Risk --------------------------------------------------------------------
 input group "Risk"
 input double              InpRiskPerTradePct          = 0.5;         // RiskPerTradePct: % of equity risked per trade
+input string              InpRiskPerTradeBySymbol     = "";          // RiskPerTradeBySymbol: another risk % for a symbol, e.g. EURUSD=1,XAUUSD=0.25 (empty = RiskPerTradePct for all)
 input double              InpMaxDailyLossPct          = 2.0;         // MaxDailyLossPct: the EA's own loss today that switches it Off
 input double              InpMaxDrawdownPct           = 10.0;        // MaxDrawdownPct: the EA's own drawdown that switches it Off
 input double              InpMaxWeeklyLossPct         = 0.0;         // MaxWeeklyLossPct: the same for the week (0 = off)
@@ -61,6 +62,7 @@ input ENUM_NK_COUNT_SCOPE InpTradesPerDayScope        = NK_SCOPE_PAIR; // Trades
 input double              InpMaxEntryDriftR           = 0.3;         // MaxEntryDriftR: refuse when price moved more than this part of the stop
 input double              InpMinLotMaxRiskPct         = 0.0;         // MinLotMaxRiskPct: small accounts, trade the minimum lot up to this risk % (0 = off)
 input double              InpMaxOpenRiskPct           = 2.0;         // MaxOpenRiskPct: cap on the open trades' total risk (0 = off)
+input bool                InpEntryWithinLossLimits    = false;       // EntryWithinLossLimits: no trade whose stop-out would pass a loss limit
 input int                 InpMaxSameCurrencyDirection = 0;           // MaxSameCurrencyDirection: trades holding one currency the same way (0 = off)
 input int                 InpSpreadBreachSeconds      = 120;         // SpreadBreachSeconds: spread above its cap this long pauses the symbol
 input bool                InpWeekendRule              = true;        // WeekendRule: no forex entries from Friday 20:00 to Sunday 22:00 UTC (crypto trades every day)
@@ -233,6 +235,7 @@ string ReadRiskInputs(void)
    g_ctx.risk.max_entry_drift_r = InpMaxEntryDriftR;
    g_ctx.risk.min_lot_max_risk_pct = InpMinLotMaxRiskPct;
    g_ctx.risk.max_open_risk_pct = InpMaxOpenRiskPct;
+   g_ctx.risk.entry_within_loss_limits = InpEntryWithinLossLimits;   // PRD 16 B46
    //--- B40: never an input. B39 / EA-FR-56: the group exits
    g_ctx.risk.no_add_to_losing_group = true;
    g_ctx.risk.group_exits = InpGroupExits;
@@ -264,6 +267,12 @@ string ReadRiskInputs(void)
    g_ctx.risk.approval_timeout_seconds = InpApprovalTimeoutSeconds;
    if(!NkParseDrawdownSteps(InpAdaptiveDrawdownSteps, g_ctx.risk))
       return("AdaptiveDrawdownSteps must look like 5:0.5,10:0.25 (drawdown %:multiplier, multiplier at most 1)");
+   //--- PRD 16 B51: a symbol's own risk %; read strictly, and held against the limits it must fit in
+   string by_symbol = NkParseRiskBySymbol(InpRiskPerTradeBySymbol, g_ctx.risk);
+   if(StringLen(by_symbol) == 0)
+      by_symbol = NkRiskBySymbolProblem(g_ctx.risk);
+   if(StringLen(by_symbol) > 0)
+      return("RiskPerTradeBySymbol: " + by_symbol);
    string since = InpDrawdownPeakSince;
    StringTrimLeft(since);
    StringTrimRight(since);
@@ -349,6 +358,40 @@ string BuildPairs(void)
         }
      }
    return(problem);
+  }
+
+//--- PRD 16 B51: a symbol named in RiskPerTradeBySymbol must be one a switched-on engine trades (a mistyped
+//    name would otherwise leave that symbol at RiskPerTradePct without a word); and the risk settings are told
+//    which symbols are traded, for B50's "no trade fits"
+string RiskTradedSymbols(void)
+  {
+   string bases[];
+   ArrayResize(bases, g_ctx.pair_count);
+   string traded = "";
+   for(int i = 0; i < g_ctx.pair_count; i++)
+     {
+      bases[i] = g_ctx.pairs[i].base;
+      if(StringFind(", " + traded + ", ", ", " + bases[i] + ", ") < 0)
+         traded += (StringLen(traded) > 0 ? ", " : "") + bases[i];
+     }
+   string unknown = NkRiskSymbolUnknown(g_ctx.risk, bases, g_ctx.pair_count);
+   if(StringLen(unknown) == 0)
+     {
+      NkRiskTradedSymbols(g_ctx.risk, bases, g_ctx.pair_count);
+      return("");
+     }
+   return("RiskPerTradeBySymbol: " + unknown + " is not a symbol of a switched-on engine ("
+          + (StringLen(traded) > 0 ? "they trade " + traded : "none is switched on")
+          + "). Use the names of the Symbols lists, for example EURUSD=1");
+  }
+
+//--- "EURUSD 2%, XAUUSD 0.25%": the symbols with a risk of their own, for the log
+string RiskBySymbolText(void)
+  {
+   string text = "";
+   for(int i = 0; i < g_ctx.risk.risk_symbols; i++)
+      text += (i > 0 ? ", " : "") + g_ctx.risk.risk_symbol[i] + " " + NkNum(g_ctx.risk.risk_symbol_pct[i]) + "%";
+   return(text);
   }
 
 //--- the panel (not in non-visual tester runs, EA-NFR-4). Without it the customer cannot change the mode, so a
@@ -541,6 +584,9 @@ int Start(void)
    problem = BuildPairs();
    if(StringLen(problem) > 0)
       return(Refuse(problem));
+   problem = RiskTradedSymbols();
+   if(StringLen(problem) > 0)
+      return(Refuse("input " + problem));
    //--- EA-FR-43
    string why;
    if(!TakeLock(why))
@@ -619,7 +665,11 @@ int Start(void)
    g_dev_mismatches = 0;
    Print(NK_PRODUCT, " ", NK_VERSION, " started: mode ", NkModeName(g_ctx.mode), ", ", g_ctx.pair_count,
          " engine-symbol pair(s), account ", g_ctx.login, (g_ctx.demo ? " (demo)" : " (real)"),
-         ", server time is UTC", (g_ctx.clock.OffsetNow() >= 0 ? "+" : ""), DoubleToString(g_ctx.clock.OffsetNow() / 3600.0, 1));
+         ", server time is UTC", (g_ctx.clock.OffsetNow() >= 0 ? "+" : ""), DoubleToString(g_ctx.clock.OffsetNow() / 3600.0, 1),
+         ", leverage 1:", AccountInfoInteger(ACCOUNT_LEVERAGE));
+   if(g_ctx.risk.risk_symbols > 0)   // PRD 16 B51: the panel has no line for it, so the log says it at every start
+      Print(NK_PRODUCT, ": risk per trade: ", RiskBySymbolText(), "; every other symbol ",
+            NkNum(g_ctx.risk.risk_per_trade_pct), "%");
    g_why_logged = "";
    if(!g_ctx.tester)
       LogWhyNoTrades();

@@ -71,6 +71,32 @@ def test_a_tester_run_is_described_by_an_ini_and_a_set_file(tmp_path):
     assert "E1U_RR=2.0||1.0||0.5||3.0||Y" in plan.set_file_text({"E1U_RR": 2.0}, {"E1U_RR": (1.0, 0.5, 3.0)})
 
 
+def test_the_testers_leverage_is_asked_for_and_read_back():
+    """PRD 16 B52: a study may ask for the account's own leverage (every run before it had 1:100), and what the
+    tester really used is read from the agent's own line, not taken on trust."""
+    from tools.tester import e2e
+
+    args = ("EURUSDm", "M5", date(2025, 1, 1), date(2025, 4, 1), "neke-x.set", "neke-x")
+    # written as a ratio: the tester ignores a bare number (a run asked for 2000 that way had 1:100)
+    assert "Leverage=1:100\r\n" in plan.tester_ini(*args)
+    assert "Leverage=1:2000\r\n" in plan.tester_ini(*args, leverage=2000)
+    log = "CS\t0\t19:02:03.253\tTester\tinitial deposit 100.00 USD, leverage 1:2000\nCS\t0\t19:02:03\tTester\tok"
+    assert e2e.leverage_of(log) == 2000
+    assert e2e.leverage_of("CS\t0\tTester\tinitial deposit 10000.00 USD, leverage 1:100") == 100
+    assert e2e.leverage_of("no such line") is None
+
+
+def test_a_run_that_crosses_midnight_keeps_both_of_its_log_files(tmp_path):
+    from tools.tester import e2e
+
+    first, second = tmp_path / "20261203.log", tmp_path / "20261204.log"
+    first.write_bytes("\ufeffCS\t0\t23:59:59\tTester\tlogin 477453989 ok\r\n".encode("utf-16-le"))
+    second.write_bytes("\ufeffCS\t0\t00:00:01\tTester\tthread finished\r\n".encode("utf-16-le"))
+    text = e2e.joined_logs(sorted([second, first]))
+    assert text.index("23:59:59") < text.index("thread finished") and "477453989" not in text and "<n>" in text
+    assert e2e.joined_logs([]) == ""
+
+
 def test_a_dry_run_writes_the_files_and_starts_nothing(tmp_path):
     out = tmp_path / "e1u"
     assert (
@@ -183,8 +209,23 @@ def test_the_walk_forward_plan_names_every_step_and_never_optimises_on_the_holdo
     # every range names an input the EA really has
     known = set(default_inputs_names())
     assert all(name in known for ranges in wf.RANGES.values() for name in ranges)
-    assert wf.main(["--engine", "E2", "--symbol", "XAUUSDm", "--from", "2023-01-02", "--to", "2026-10-19", "--out",
-                    str(tmp_path / "e2")]) == 0
+    assert (
+        wf.main(
+            [
+                "--engine",
+                "E2",
+                "--symbol",
+                "XAUUSDm",
+                "--from",
+                "2023-01-02",
+                "--to",
+                "2026-10-19",
+                "--out",
+                str(tmp_path / "e2"),
+            ]
+        )
+        == 0
+    )
 
 
 def default_inputs_names():
@@ -219,3 +260,24 @@ def test_the_end_to_end_audit_reads_each_pairs_own_entry_window():
     london = ("Europe/London", 8 * 60, 9 * 60)
     assert e2e.opened_in_window(utc("2025-07-01 07:15"), "E1L", london)  # 08:15 in London in summer
     assert not e2e.opened_in_window(utc("2025-01-07 07:15"), "E1L", london)  # 07:15 in London in winter
+
+
+def test_the_worst_day_is_counted_as_the_ea_counts_a_day():
+    """PRD 16 B46's scenario is judged on it: each trade a % of the equity it was sized on, compounded over the UTC
+    day it closed on."""
+    from tools.tester import e2e
+
+    when = ["2026.06.01 14:00:00", "2026.06.01 23:59:59", "2026.06.02 00:00:00", "2026.06.03 10:00:00"]
+    trades = pd.DataFrame(
+        {
+            "close_time_utc": when,
+            "net": ["-10.0", "-9.0", "-5.0", "8.0"],
+            "equity_at_entry": ["100.0", "90.0", "81.0", "76.0"],
+        }
+    )
+    assert e2e.worst_day_pct(trades) == pytest.approx(-19.0)  # 0.9 * 0.9 - 1
+    assert e2e.worst_day_pct(trades.iloc[3:]) == 0.0 and e2e.worst_day_pct(trades.iloc[0:0]) == 0.0
+    within = next(s for s in e2e.SCENARIOS if s.name == "e1u-small-within")
+    assert within.inputs["InpEntryWithinLossLimits"] == "true" and within.deposit == 100.0
+    assert float(within.inputs["InpMinLotMaxRiskPct"]) < float(within.inputs["InpMaxDailyLossPct"]) == 20.0
+    assert within.expect["day_loss_max"] == 20.0 and "does not fit today's loss limit" in within.expect["blocked"]

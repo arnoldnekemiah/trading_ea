@@ -5,7 +5,7 @@
 #ifndef NEKE_TYPES_MQH
 #define NEKE_TYPES_MQH
 
-#define NK_VERSION        "0.11.0"
+#define NK_VERSION        "0.13.0"
 #define NK_PRODUCT        "Neketrader EA"
 #define NK_DIR            "Neke\\"
 #define NK_NA             EMPTY_VALUE     // "not available" for indicator values (the reference's NaN)
@@ -297,6 +297,58 @@ string NkModeName(const ENUM_NK_MODE mode)
       case NK_MODE_AUTO:    return("Auto");
       default:              return("Off");
      }
+  }
+
+//--- why the terminal or the account does not let the EA send orders (Entry::TradingBlock; PRD 16 B46).
+//    In the order they are asked
+#define NK_TRADING_OK        0
+#define NK_TRADING_TERMINAL  1              // the Algo Trading button in the toolbar is off
+#define NK_TRADING_EA_BOX    2              // the EA's own "Allow Algo Trading" box is unticked
+#define NK_TRADING_ACCOUNT   3              // trading is disabled for this login
+#define NK_TRADING_BROKER    4              // the broker allows no Expert Advisors on the account
+
+//--- the cause in words; "" when trading is allowed
+string NkTradingCause(const int block)
+  {
+   switch(block)
+     {
+      case NK_TRADING_TERMINAL:
+         return("Algo Trading is switched off in the terminal");
+      case NK_TRADING_EA_BOX:
+         return("this EA is not allowed to trade (its \"Allow Algo Trading\" box is unticked)");
+      case NK_TRADING_ACCOUNT:
+         return("trading is disabled for this account");
+      case NK_TRADING_BROKER:
+         return("the broker does not allow Expert Advisors on this account");
+     }
+   return("");
+  }
+
+//--- is `text` one of those causes (the reason the EA switched itself off for)
+bool NkIsTradingCause(const string text)
+  {
+   for(int block = NK_TRADING_TERMINAL; block <= NK_TRADING_BROKER; block++)
+      if(text == NkTradingCause(block))
+         return(true);
+   return(false);
+  }
+
+//--- what the customer does about it, for the Experts log (the panel's short line is NkTradingFix, PanelView.mqh)
+string NkTradingTodo(const int block)
+  {
+   switch(block)
+     {
+      case NK_TRADING_TERMINAL:
+         return("click the Algo Trading button in the terminal's toolbar so that it is on");
+      case NK_TRADING_EA_BOX:
+         return("click the EA's chart, press F7, open the Common tab and tick \"Allow Algo Trading\" (MetaTrader "
+                "unticks it when the account is changed)");
+      case NK_TRADING_ACCOUNT:
+         return("log in with the main password, not the investor password; if it is the main one, ask the broker");
+      case NK_TRADING_BROKER:
+         return("ask the broker to allow Expert Advisors on this account, or use another account type");
+     }
+   return("");
   }
 
 //--- "HH:MM" -> minutes of the day; -1 when it cannot be read
