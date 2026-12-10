@@ -36,6 +36,27 @@ class BarCtx:
     sh: list[float] = field(default_factory=list)
     sl: list[float] = field(default_factory=list)
     impulse: list[bool] = field(default_factory=list)
+    v: list[float] = field(default_factory=list)  # tick volume (E7's VWAP)
+    point: float = 0.0  # the symbol's point (E7 prices a recorded spread with it)
+    # E7, the noise area (PRD 16 B55): see NoiseArea.mqh
+    ns_of: list[int] = field(default_factory=list)
+    ns_min: list[int] = field(default_factory=list)
+    ns_close_utc: list[int] = field(default_factory=list)
+    na_upper: list[float] = field(default_factory=list)
+    na_lower: list[float] = field(default_factory=list)
+    na_vwap: list[float] = field(default_factory=list)
+    na_price: list[float] = field(default_factory=list)
+    na_side: list[int] = field(default_factory=list)
+    na_why: list[int] = field(default_factory=list)
+    na_since: list[int] = field(default_factory=list)
+    # E8, the index dip (PRD 16 B55): see IndexDip.mqh
+    dc_of: list[int] = field(default_factory=list)
+    dc_rsi: list[float] = field(default_factory=list)
+    dc_trend: list[float] = field(default_factory=list)
+    dc_exit: list[float] = field(default_factory=list)
+    dc_usual: list[float] = field(default_factory=list)
+    dc_opens: list[bool] = field(default_factory=list)
+    dc_why: list[int] = field(default_factory=list)
 
     @property
     def n(self) -> int:

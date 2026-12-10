@@ -1,6 +1,6 @@
 # Verification record
 
-Version 0.13.0, updated 2026-12-04. What was verified, by what, and what was not. Written for the owner and for
+Version 0.15.0, updated 2026-12-09. What was verified, by what, and what was not. Written for the owner and for
 whoever continues the build.
 
 ## Since 2026-11-18: tested inside MetaTrader
@@ -215,6 +215,105 @@ Not verified in 0.13.0: the new setting typed into the inputs window of a live c
 line on a live account (the tester's is checked). Whether any EURUSD strategy has an edge is not something a size
 can show: the study says what each size did to the account in two known periods.
 
+### Research, 2026-12-09: the eleventh search (PRD 16 B53). The EA is unchanged
+
+Asked by the owner on 2026-12-09 ("research algorithms we can use to make it profitable"). The answer:
+`docs/profitability-research.md`; the search and its tables: `docs/strategy-search.md`, eleventh search. No EA
+source changed: the script `ExportBars.mq5`, research tools and documents only. The installed EA stays 0.13.0.
+
+| Check | Result |
+|---|---|
+| Fixed before any run | PRD row B53 (the rules at their published settings, the data, the costs, the dates "after publication", the verdicts) and its two amendments were written before the first run of either tool |
+| Each rule on days worked by hand (`tests/test_index_intraday.py`, 13 tests; `tests/test_daily_rules.py`, 18) | the last half hour (entry at the ask, exit at the bid, a stop touched by the bid's low or by the ask's high); the noise area (the band, the VWAP, the exit at a look, the stop at the opposite band, a second trade the same day); Wilder's RSI; the dip rule with and without its stop, with a cost for each day and with financing by the night; the 200-day rule; the breakout ensemble and its stop that is never lowered; an account curve |
+| Nothing after a decision is read | the same trades when the bars are cut short, for every rule; K1B reads the 14 sessions before and no other (a wild first session changes the 15th day's trade and not the 16th's) |
+| An effect that is there is found, and noise is not | on made-up sessions and closes: t above 3 with the effect planted, under 3 without |
+| The session clock | 09:30 New York is 14:30 UTC on 7 March 2025 and 13:30 UTC on 10 March; Frankfurt 08:00 and 07:00 UTC around 30 March; a half day is left out |
+| The replication made before the row was written | reproduced by the tool exactly: Nasdaq 100, trades opened from 2008 on: 160, +0.54% a trade, 70% won, t 3.83, worst -7.9%; before 2008: 171 trades, +0.60%, t 2.40, worst -29.3%. Found: the row had called the 160 "from 2009"; from 2009-01-01, the date it fixes, there are 159 (+0.57%). The row now says so; no verdict depends on it |
+| The lab's exports (`scripts/lab_terminal.sh script ExportBars <set>`, one symbol a call) | US500m 1,849,090 one-minute bars, USTECm 1,860,889, DE30m 1,812,262, XAUUSDm 32,875 hourly bars; each specification file says the times were written with an offset of 0 given as an input. The server keeps one-minute index bars from July 2021 (one bar a day before): 1,344 New York sessions |
+| Found: an export an hour early | the first export of US500 read the server's offset from the terminal as it started and got +1 hour (the next start, ten minutes later, read 0). The first K1 run on it is void. Seen in the result: every K1A trade of 2021 and 2022 lost exactly the spread. Now: the offset is an input in the lab's sets (`python -m tools.research.store --sets`), `ExportBars` records the offset it applied, `store` refuses another offset than the server's or an export that does not say (`tests/test_store.py`, 7 tests), and the study stops unless the bars' daily pause begins at 17:00 New York (it begins there in 2024, 2025 and 2026; at 15:59 in 2021 and 2022) |
+| The owner's own MetaTrader and that fault | not affected: the EA's start line says "server time is UTC+0.0" on each of its last 14 starts (27 November to 4 December), and the EA reads the offset again every minute |
+| Found: times in microseconds | this pandas keeps a time index in microseconds, and both tools divided as if it were nanoseconds; caught by the first test, before any run. `store.seconds` reads any resolution |
+| The official run | `python -m tools.research.index_intraday`, `python -m tools.research.daily_rules` on the stored exports: the numbers of `docs/strategy-search.md`. The US500 and USTEC numbers are the same as a dry run made on the files before the re-export (US500's times put right in memory) |
+| `scripts/compile.sh`: both EA builds and all 11 scripts | 0 errors, 0 warnings (`ExportBars` changed; nothing else did) |
+| `.venv/bin/pytest`, `.venv/bin/ruff check .` | 620 passed, 4 skipped (E5 has no mirror); clean. 38 new |
+| An independent review of `index_intraday.py`, `daily_rules.py` and `store.py`, by a reviewer who was not told the results | all five rules written again from PRD B53: identical trades and returns (K1A; K1B with and without the VWAP, with missing bars, at 1 and 1.5 times the spread; K2 plain, with the stop on closes and on lows, financed; K3; K4). 60 trials that altered every bar after a chosen look: no earlier entry moved. No look-ahead, no cost on the wrong side, no wrong sign. Found and fixed, each with a test: the deepest fall started from the first result instead of from 1 (a first day of -10% read as no fall); K1's Sharpe ratio and days' t left out sessions without a trade (K1B on USTEC 1.19 -> 0.91); 174 session bars of 2023 with a recorded spread of 0 (now the last spread above zero stands; one K1A trade on each US index changed); the clock check read the year's median pause, so an offset wrong in one season would have passed (now each season of the newest year); a session without its first bar (none in this data) is now left out. Both studies run again: every verdict the same; the largest change in a published number is K1A on USTEC, t -3.69 -> -3.70 |
+
+Not verified: what a market order really pays in the cash session (the spread recorded in the one-minute bars is
+one number at every hour of the day, the broker's quoted figure; the 1.5 and 2 times rows are read for that);
+whether this account is charged the overnight swap the terminal names; fills and slippage beyond the spread;
+anything before July 2021 on one-minute bars; the S&P 500's closes before December 2016; the VWAP on real traded
+volume (a CFD has tick counts only); the dip rule's stop inside a day on public closes (judged at the close
+there; on the broker's bars a touch is filled at the stop, which flatters a gap through it); Bitcoin's overnight
+charge (8% a year assumed, not exported). `Test_All` and the tester scenarios were not run again: no EA source
+changed.
+
+### 0.15.0 (2026-12-09): the server's clock from its quotes (PRD 16 B56)
+
+Asked by the owner on 2026-12-09 ("make the version 0.15.0 and have them in the MT5 replace what is there"). Found
+on the way, in the owner's Experts log: 0.14.0's three starts that day said "server time is UTC+1.0".
+
+| Check | Result |
+|---|---|
+| What the terminal's clocks said (`scripts/lab_terminal.sh script ClockCheck`, the lab terminal, same Mac and Wine, 12:10 UTC) | `TimeGMT()` 12:10:13 and the last quote of XAUUSDm 12:10:13 (server time): the server is UTC+0, as always. `TimeTradeServer()`, MetaTrader's own estimate of the server's time, 13:10:13. The Mac's clock was 0.15 s from a time server; its zone and Wine's are UTC+3. So the EA's offset (estimate minus `TimeGMT()`) was +1 hour, and every bar was placed an hour early |
+| The two new rules against hand-worked cases, same numbers in both (`TestClock.mqh`, `tests/test_clock_live.py`) | rounding to 30 minutes (3 s, -899 s, +901 s, +1 h 7 s, -5 h, +5:30); a quote is fresh only when its time moved on since a call at most 5 s before; that morning's numbers give UTC+0 from the quote and UTC+1 from the estimate |
+| What does not change | the Strategy Tester's clock is its input, so a tester run does not reach the new code; `NowUtc()` was already `TimeGMT()` whenever the estimate was right |
+| `scripts/compile.sh`: both EA builds and all 12 scripts | 0 errors, 0 warnings |
+| `Test_All` in the lab terminal | 22,672 checks, 0 failed, "EA 0.15.0" (12 new, in `clock`) |
+| No trading rule moved (`python -m tools.tester.e2e`; 0.14.0's journals in `out/e2e-0.14.0/`) | 23 of 23 scenarios pass; in the 19 that trade, every `trades.csv` byte for byte 0.14.0's (3,311 rows) and every `orders.csv` but for the milliseconds a request took |
+| `.venv/bin/pytest`, `.venv/bin/ruff check .` | 660 passed, 4 skipped (E5 has no mirror); clean. 9 new (the live clock); the first run found the new `ClockCheck` outside the files allowed to read the terminal's clocks (`tests/test_repo_rules.py`), which now names it, a read-only script |
+| Installed in the owner's MetaTrader | on the owner's word, with MetaTrader open and 0.14.0 running in Auto on the demo (0 positions; no order since 2026-12-03): `Experts/NeketraderEA.ex5` replaced by the packaged 0.15.0 (`dist/NeketraderEA-0.15.0.zip`, SHA-256 `5a98de30...`, byte for byte the build the checks above ran) and `Presets/exness-low-balance.set` by a merge: 0.15.0's low-balance preset with every engine the owner runs switched on (`tools.presets.personal_inputs`), and from the installed file the licence key and address and the owner's E1L list with BTCUSD. Against the installed file only `SymbolMap` and `MaxSpreadPoints` changed (the two indices) and eight inputs were added (E7, E8, `ForwardTestSince`, `RiskPerTradeBySymbol`, all off or empty); the key is the same. 0.14.0 and the old preset kept in `build/backup-mt5/0.14.0-2026-12-09/`. The running EA is not touched by the swap: 0.15.0 loads when the owner attaches it again or restarts MetaTrader. In that log, at 12:05 UTC, an E6 BTCUSD signal of 0.14.0 was refused "window already closed": its one-hour window had been placed an hour early |
+| The owner's presets in MetaTrader, updated on the owner's word ("all presets are messed up ... I want all engines true by default up to E8") | All six files in `MQL5/Presets` rewritten for 0.15.0 with all eight engines on, after a copy of each in `build/backup-mt5/presets-2026-12-09-1710/`. The installed `exness-low-balance.set` had been saved over from an inputs window at 17:02 (the EA's bare defaults, only E7 and E8 on, no key, no symbol map or spread caps); it is 0.15.0's low-balance preset again with the owner's key, address and E1L list. `exness-standard` is 0.15.0's standard with the owner's E1L list; the three `exness-selected` files are `tools.tester.selected`'s, rebuilt on 0.15.0; `new.set`, the owner's own save, keeps its values (40% a day, the smallest lot up to 20%) with the two indices added to its map and caps. Each file read back: eight engines on, the indices mapped and capped. The shipped presets and the EA's defaults keep every engine off (PRD 9.3, CLAUDE.md); `tools/presets.py` now turns E7 and E8 on in the owner's own preset too |
+
+| On the owner's demo chart, 2026-12-09 (the owner's Experts log; times are the Mac's, UTC+3) | The new reading, seen at each start (16:37, 17:05, 17:19): "server time is UTC+0.0 by the quotes' own times; the terminal's server time says UTC+1.0", two seconds after the start line. At 17:19 the owner loaded the rebuilt `exness-low-balance.set`: "21 engine-symbol pair(s)"; Auto at 17:31. Then: the gold buy of 16:40 closed at its target (+8.62 USD, +1.00R); E1U bought BTCUSD at 17:40, 0.01 lots, "minimum lot: 2.7% of equity at risk (cap 10%)", and closed at its target at 17:55 (+7.72 USD, +1.94R); at 18:00 (10:00 New York, E7's first check of the day) E7 signalled a USTEC buy and the risk check blocked it: "size 0.0021 lots is below the minimum 0.05 and the minimum lot would risk 12.1% (cap 10%)". The panel (the owner's picture, about 18:55) shows the eight engine columns and seven symbols, the E7 USTEC cell marked red, and the red line "Risk set 0.5%; smallest lot: USTEC 12.1%, BTCUSD 2.7%" |
+
+Not verified in 0.15.0: E8 on a live chart (it decides once a day on the bar ending 16:00 New York and had not yet
+done so); the panel's clicks other than the mode buttons. Why MetaTrader's estimate of the server time went wrong
+that day is not known.
+
+### 2026-12-10: E1U on BTCUSD tested; the owner's standard preset for a 5,000 USD demo. The EA is unchanged
+
+| Check | Result |
+|---|---|
+| The demo day of 2026-12-09 (the owner's Experts log and the EA's `trades.csv`, `decisions.csv`, read-only) | 7 trades, -1.26 USD, -0.31R: E6 5 trades -1.67R, E1U 2 trades +1.36R; each trade risked 1.7 to 8.1% (the smallest lot) against the 0.5% set. Every trade matches its engine's signal and the sizing rule; no fault. E1U's gold buy at 16:25 UTC was its range's second break (the first, 14:30, came while the EA was Off after a preset load). The owner kept E6 on and two positions a symbol after seeing the evidence |
+| E1U on BTCUSD in the Strategy Tester (`python -m tools.tester.pairtest run E1U BTCUSD`; method and bar written into `docs/hours-check.md` before the first run) | 4 runs, no problem; **failed the gate**: 953 trades, profit factor 1.00, t 0.12 (2023-01 to 2025-10), -10.9R on the holdout; with the owner's counts -3.0R in 2,365 trades. The old bot's lab had marked the same settings "FAILED out of sample". The demo's +7.4R in 8 trades: 1 to 2% of 8-trade stretches in the tested trades do as well |
+| `tests/test_pairtest.py`, `.venv/bin/ruff check .` | 5 passed; clean |
+| The owner's `Presets/exness-standard.set` in MetaTrader, on the owner's question after setting the demo's balance to 5,000 USD | `InpDrawdownPeakSince` and `InpForwardTestSince` set to 2026.12.10 (both were empty), so the drawdown of the small-balance trades (about 38%) does not switch the EA off under the 10% limit, and the panel's forward line counts from that day; nothing else changed. Read back: 8 engines on, 0.5% a trade, 2% a day, 10% drawdown. The file before is in `build/backup-mt5/presets-2026-12-10/`. The EA was in Auto with the low-balance preset and one open BTCUSD sell (0.16 lots, 0.5%) from 06:35 UTC; loading the preset is the owner's step |
+
+Not verified: the standard preset loaded on the chart (the owner's step), and whether the EA's drawdown count
+starts again at 0 there (it should, by `DrawdownPeakSince`; the panel's DRAWDOWN tile will show it).
+
+### 0.14.0 (2026-12-09): the panel's four changes, and engines E7 and E8 (PRD 16 B54, B55)
+
+Asked by the owner on 2026-12-09 ("proceed with stage B and C"), after the eleventh search. Both rows were written
+before any code; what the checks found was put right and dated in the rows. Nothing was installed in the owner's
+MetaTrader, attached to a chart or committed.
+
+| Check | Result |
+|---|---|
+| The panel's pure rules (`PanelView.mqh`, suite `panel`) | 111 checks, 0 failed: the results text and colours, the box's three lines, the risk warning (each symbol once, the worst first, the set risk first when it is one; every line fits), the forward range by hand (0.1R, sd 1.2, 16 trades: -0.3935 to +0.5935), the forward line before, during and after eight weeks |
+| The two risk outputs (`Risk.mqh`, mirror `check_entry_full`) against hand-worked cases, same numbers in both (`TestRisk.mqh`, `tests/test_risk_warning.py`) | 0.10 lots set 0.5% and carrying 0.5%; 0.09 lots on 9,990 USD carrying 0.45%; on 100 USD the smallest lot carrying 5%, whether refused (no smallest-lot rule) or taken (`MinLotMaxRiskPct` 10); refused after the size: both kept; before the size: both 0. Every reference case unchanged (risk suite 728 checks, 0 failed) |
+| The tested records (`tools/pairrecord.py`, `tests/test_pair_record.py`) | 19 pairs: 14 from the hours study's journals, E6 on two symbols from the lab, E7 and E8 from the eleventh search's code; `PairRecord.mqh` is the committed table; every summary is its R values'; the verdicts are their tests'. The panel's normal range agrees with the bootstrap of `forward_inside_range` within 12% of the range's width on every pair at 5, 10, 20 and 40 trades |
+| The panel's pictures (`scripts/lab_terminal.sh script PanelPreview`, 12 pictures) | read one by one: the results view (green and red cells, "-" with no trade), the red cells and red line of a risk too high, the box's live, tested and risk lines, the forward line, eight engines and seven symbols in the grid, and the earlier pictures unchanged. Found and fixed: the red line too long for two symbols (66 of 63 characters) and the box's risk line cut; both shorter now |
+| The US market calendar (`NkUsShortSession`; `tests/test_us_calendar.py`, 7 tests; `TestClock.mqh`) | the exchange's published closures and 13:00 closes of 2024 to 2027 exactly; Easter; New Year's Day on a Saturday. On the broker's USTEC bars since July 2021: 49 sessions with their first bar and under 300 minutes, every one on a calendar day but a data gap on 2021-07-16, and no full session on one. Found: B55 first said E7 would trade about three short sessions a year it could not foresee; there are 8 to 10, and the exchange's rules name them all |
+| E7 and E8's mirrors against the research code that judged them (`tests/test_index_engines.py`, 11 tests) | E7: every one of B53's 793 entries on USTEC from 2023-02-15 at the same look with the same side, and its 501 exits at the band where the mirror's rule exit says out. E8: 43 of 43 (USTEC) and 45 of 45 (US500) entries and exits, stops included, on the research's closes and on E8's own; a seeded random walk of 1,500 days the same. E8's closes are the research's on every day but 2021-12-31 (the broker's bars stop at 14:58 New York) |
+| E7 and E8 in MetaTrader against their mirrors (`Test_All`, parity; fixtures `python -m tools.fixtures index`) | no difference: E7 on 1,088 looks of USTEC with 64 signals and its rule exits on every look (913 buy, 927 sell); E8 on 1,343 closes of each index with 43 and 45 signals and 756 and 777 exits |
+| The target every order carries | three times the stop distance: touched by 2 of E7's 1,150 tested trades and by none of E8's 43 and 45 (the research tools report it; every other number of both studies is unchanged) |
+| E7 and E8 in the Strategy Tester against the research's own trades (`python -m tools.tester.indexrecord check`, 2026-06-01 to 2026-12-08, `out/indexrecord/report.md`) | 116 trades, every one also a trade of the research (E7 99 of 103, E8 7 of 7 on USTEC and 10 of 10 on US500); the four E7 signals not taken were refused by B40 (an E7 buy while an E8 buy on USTEC was in loss); every E7 trade out by 16:01 New York (60 by its rule, 39 at 16:00); E8 out by its rule or its stop as in the research; every order with SL and TP; +8.6R. Each pair's average R is inside its tested range. Found by the first two runs, both corrected in B55 before any forward data: the spread caps (first 300 and 100 points, read from all hours, paused USTEC and refused 26 of the research's trades; now 500 and 160 from the cash session) and the record's account (at 10,000 USD seven signals with wide stops were refused because USTEC's smallest lot would risk more than 0.5%; the record runs at 25,000 USD) |
+| No trading rule of 0.13.0 moved (`python -m tools.tester.e2e`; 0.13.0's journals kept in `out/e2e-0.13.0/`) | 23 of 23 scenarios pass; in the 19 that trade, every `trades.csv` byte for byte 0.13.0's (3,311 rows) and every `orders.csv` but for the milliseconds a request took |
+| `scripts/compile.sh`: both EA builds and all 11 scripts | 0 errors, 0 warnings |
+| `Test_All` in the lab terminal, on the final build (`.ex5` SHA-256 `ff57dd4a...`) | 22,660 checks, 0 failed, "EA 0.14.0" (22,598 at 0.13.0: panel, risk, clock and the parity of E7 and E8 are the new ones) |
+| `.venv/bin/pytest`, `.venv/bin/ruff check .` | 651 passed, 4 skipped (E5 has no mirror); clean. 31 new since the eleventh search: the tested records, the risk outputs, the calendar, the two engines against their research code and their fixtures |
+| The customer package (`python -m tools.package --no-compile`, `dist/NeketraderEA-0.14.0.zip`) | the packaged `.ex5` (SHA-256 `ff57dd4a...`) is byte for byte the one every check above ran |
+| Installed in the owner's MetaTrader (2026-12-09, on the owner's word) | `Experts/NeketraderEA.ex5` replaced by that file while MetaTrader was closed (no `terminal64.exe` running); 0.13.0 (`9c67fec1...`) and the preset kept in `build/backup-mt5/0.13.0-2026-12-09/`. The preset was not touched: it has no line for the new inputs, so `ForwardTestSince` stays empty and E7 and E8 off. Before the swap: MetaTrader had stopped on 2026-12-04 at 16:56 ("terminal stopped due to system shutdown"), its last connection said "0 positions, 0 orders", every EA order since has its closed trade, and the EA's last mode line was "mode Off -> Auto" of 16:55:05 that day (the owner's click). So the saved mode is Auto, and 0.14.0 resumes it when MetaTrader is next opened, as 0.13.0 would have |
+
+Not verified in 0.14.0: the panel's new button and the box on a live chart (clicks are checked by the owner); the
+forward-test line and the warning with the EA's own state on a chart (they are drawn from hand-written views in the
+pictures); a rule exit of a real position at the broker, and E7 or E8 on any account, demo or real (the Strategy
+Tester only); what the owner's account is charged for holding an index overnight (the record uses the tester's
+swap); fills at 16:00 New York for E8 beyond the tester's one-minute bars; the server's own H1 bars against the ones
+the fixtures build from one-minute bars (the tester check, which used the server's, took the research's trades).
+The forward record has not started: its first week ends on 2026-12-19.
+
 ### Strategy Tester
 
 `python -m tools.tester.e2e` runs 19 scenarios in the lab terminal's Strategy Tester on the Exness demo server's
@@ -381,6 +480,10 @@ any change with `scripts/lab_terminal.sh script Test_All` and `python -m tools.t
 3. **Demo chart** (Phase 7): attach the EA to a demo chart; try each mode; in Approve, approve one signal and
    reject one; switch an engine off and on; click Close all (two clicks) and Report; restart MetaTrader with a
    trade open and check that the panel shows it again.
+   **0.14.0 on a chart** (demo): click **Show results** and back (**Show state**); click a pair and read its three
+   new lines (live, tested, risk); set **ForwardTestSince** to the day you start and check the forward line under
+   the mode line. On about 140 USD, after the first gold or BTCUSD signal the red line should name it with what its
+   smallest lot risks. E7 and E8 need USTEC and US500 in Market Watch (the preset names them); they are off.
    **0.13.0 on a chart** (demo): after a restart of MetaTrader the Experts tab's start line must say `0.13.0`
    and end with the account's `leverage 1:...` (tell Claude the number: the tester study assumed 1:2000). Only
    if a number is wanted: type `EURUSD=1` into RiskPerTradeBySymbol, and the Experts tab must say `risk per

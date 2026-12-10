@@ -8,6 +8,7 @@ A change to Clock.mqh is made here in the same commit. Times are Unix seconds (i
 from __future__ import annotations
 
 import calendar
+import math
 import time
 
 DAY_S = 86400
@@ -108,6 +109,18 @@ def in_window(minute_of_day: int, start_min: int, end_min: int) -> bool:
     return minute_of_day >= start_min or minute_of_day < end_min
 
 
+def round_offset(diff_s: int) -> int:
+    """NkRoundOffset (PRD 16 B56): a server offset in seconds, rounded to 30 minutes (MathRound: half away from 0)."""
+    q = diff_s / 1800.0
+    r = math.floor(abs(q) + 0.5)
+    return int((r if q >= 0 else -r) * 1800)
+
+
+def quote_fresh(quote: int, last_quote: int, since_last_call_ms: int) -> bool:
+    """NkQuoteFresh (PRD 16 B56): the newest quote time moved on since a call at most 5 seconds ago."""
+    return last_quote > 0 and quote > last_quote and 0 <= since_last_call_ms <= 5000
+
+
 class Clock:
     """CNkClock in fixed mode (tester, scripts): a base offset and a daylight-saving rule."""
 
@@ -169,3 +182,84 @@ def exit_time(close_utc: int, max_hold_minutes: int, before_rollover: bool, roll
         if roll - 5 * 60 < out:
             out = roll - 5 * 60
     return out
+
+
+# ----------------------------------------------------------------------------- the US stock market's calendar (B55)
+
+
+def date(year: int, month: int, day: int) -> int:
+    return calendar.timegm((year, month, day, 0, 0, 0))
+
+
+def day_of_week(t: int) -> int:
+    return _day_of_week(t)
+
+
+def nth_weekday(year: int, month: int, dow: int, n: int) -> int:
+    first = date(year, month, 1)
+    day = first + ((dow - _day_of_week(first) + 7) % 7) * DAY_S
+    if n > 0:
+        return day + (n - 1) * 7 * DAY_S
+    while True:
+        nxt = day + 7 * DAY_S
+        if _struct(nxt).tm_mon != month:
+            break
+        day = nxt
+    return day
+
+
+def observed(day: int) -> int:
+    dow = _day_of_week(day)
+    if dow == 6:
+        return day - DAY_S
+    if dow == 0:
+        return day + DAY_S
+    return day
+
+
+def easter(year: int) -> int:
+    a = year % 19
+    b = year // 100
+    c = year % 100
+    d = b // 4
+    e = b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i = c // 4
+    k = c % 4
+    l_ = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l_) // 451
+    month = (h + l_ - 7 * m + 114) // 31
+    day = ((h + l_ - 7 * m + 114) % 31) + 1
+    return date(year, month, day)
+
+
+def us_market_holiday(day: int) -> bool:
+    y = year_of(day)
+    new_year = date(y, 1, 1)
+    if _day_of_week(new_year) != 6 and day == observed(new_year):
+        return True
+    if day in (nth_weekday(y, 1, 1, 3), nth_weekday(y, 2, 1, 3)):
+        return True
+    if day == easter(y) - 2 * DAY_S:
+        return True
+    if day == nth_weekday(y, 5, 1, -1):
+        return True
+    if y >= 2022 and day == observed(date(y, 6, 19)):
+        return True
+    if day in (observed(date(y, 7, 4)), nth_weekday(y, 9, 1, 1)):
+        return True
+    return day in (nth_weekday(y, 11, 4, 4), observed(date(y, 12, 25)))
+
+
+def us_market_early_close(day: int) -> bool:
+    y = year_of(day)
+    dow = _day_of_week(day)
+    if day == nth_weekday(y, 11, 4, 4) + DAY_S:
+        return True
+    return day in (date(y, 7, 3), date(y, 12, 24)) and 1 <= dow <= 4
+
+
+def us_short_session(day: int) -> bool:
+    return us_market_holiday(day) or us_market_early_close(day)

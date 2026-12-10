@@ -1,0 +1,170 @@
+"""One engine on one pair in the Strategy Tester, on the periods of the panel's records (owner, 2026-12-10).
+
+    python -m tools.tester.pairtest run E1U BTCUSD [--keep]   # 4 runs: 2 periods x 2 sets of counts
+    python -m tools.tester.pairtest report E1U BTCUSD         # out/pairtest/<slot>-<base>/report.md
+
+First asked for E1U on BTCUSD, which the panel showed as "not tested" (docs/hours-check.md, "E1U on BTCUSD").
+The engine trades as the live EA trades it: with its built-in pair settings (PairSettings.mqh) where it has them,
+otherwise the standard preset's inputs; every other engine off; the broker's history (OHLC M1); 10,000 USD at 0.5% a
+trade; the loss limits opened up so that no run stops part-way (hours.RESEARCH). The periods are those of the hours
+study, which made the panel's E1 to E5 records: hours.CHOOSE and hours.HOLDOUT.
+
+Two sets of counts:
+  record  one trade a day and one open a pair (e2e.STANDARD_COUNTS), as the panel's other records were made;
+  b40     the standard preset's own since PRD 16 B40 (6 a day, 6 open a symbol, 6 in all, open risk up to 2%),
+          as the owner runs it.
+
+The bar, fixed before the first run (docs/hours-check.md): with the record's counts, the choosing period meets the
+gate's numbers (hours.choose_fails) and the holdout makes money; a t under 3 is not enough evidence either way
+(PRD 16 B53). Nothing here changes the EA or a preset, and nothing places an order on a broker account.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+
+from tools.presets import ROOT
+from tools.tester import e2e, hours
+
+OUT = ROOT / "out" / "pairtest"
+PERIODS = {"choose": hours.CHOOSE, "holdout": hours.HOLDOUT}
+COUNTS = {
+    "record": dict(e2e.STANDARD_COUNTS),
+    "b40": {
+        "InpMaxOpenTradesTotal": "6",
+        "InpMaxOpenTradesPerSymbol": "6",
+        "InpMaxTradesPerSymbolPerDay": "6",
+        "InpMaxOpenRiskPct": "2.0",
+    },
+}
+STRONG_T = 3.0  # PRD 16 B53: the t a rule found after 1,184 tries must reach
+
+
+def run_name(slot: str, base: str, period: str, counts: str) -> str:
+    return f"{slot.lower()}-{base.lower()}-{period}-{counts}"
+
+
+def folder(slot: str, base: str) -> Path:
+    return OUT / f"{slot.lower()}-{base.lower()}"
+
+
+def run_inputs(slot: str, base: str, counts: str) -> dict:
+    """The tester inputs of one run: this engine alone on this pair, as the live EA trades it, with these counts."""
+    if slot not in hours.SLOTS:
+        raise ValueError(f"{slot}: only {', '.join(hours.SLOTS)} (E6 to E8 have their own studies)")
+    inputs = hours.run_inputs(hours.Run(run_name(slot, base, "x", counts), slot, base, "now", {}), builtin=True)
+    inputs.update(COUNTS[counts])
+    return inputs
+
+
+def runs(slot: str, base: str) -> list[tuple[str, str, tuple[date, date], dict]]:
+    return [
+        (run_name(slot, base, period, counts), period, span, run_inputs(slot, base, counts))
+        for counts in COUNTS
+        for period, span in PERIODS.items()
+    ]
+
+
+def run(slot: str, base: str, keep: bool) -> int:
+    hours.prepare()
+    for name, _, span, inputs in runs(slot, base):
+        hours.say(hours.execute(name, hours.broker_symbol(base), inputs, span, folder(slot, base) / name, keep))
+    return 0
+
+
+def by_year(trades: pd.DataFrame) -> list[str]:
+    if not len(trades):
+        return []
+    rows = []
+    for year, part in trades.groupby(trades["open_time_utc"].dt.year):
+        s = hours.score(part)
+        rows.append(
+            f"| {year} | {s['trades']} | {s['win_rate']:.0%} | {hours.fmt_pf(s['profit_factor'])} | "
+            f"{s['avg_r']:+.3f} | {s['total_r']:+.1f} |"
+        )
+    return rows
+
+
+def verdict(choose: dict, holdout: dict, problems: list[str]) -> tuple[str, list[str]]:
+    """(the verdict, why) of the bar fixed before the first run."""
+    if problems:
+        return "no verdict: a run had a problem", problems
+    fails = hours.choose_fails(choose)
+    if holdout["net"] <= 0:
+        fails.append(f"the holdout made {holdout['net']:+.2f} USD")
+    if fails:
+        return "failed the gate", fails
+    if choose["t"] < STRONG_T:
+        return "passed the gate's numbers, not enough evidence (t < 3)", []
+    return "passed", []
+
+
+def report(slot: str, base: str) -> str:
+    home = folder(slot, base)
+    scores, problems, trades = {}, [], {}
+    for name, _, _, _ in runs(slot, base):
+        health = home / name / "health.json"
+        if not health.exists():
+            return f"run `python -m tools.tester.pairtest run {slot} {base}` first: {name} is missing\n"
+        problems += [f"{name}: {p}" for p in json.loads(health.read_text())["problems"]]
+        trades[name] = hours.load(home / name)
+        scores[name] = hours.score(trades[name])
+    lines = [
+        f"# {slot} on {base} in the Strategy Tester",
+        "",
+        "Generated by `python -m tools.tester.pairtest report`. Method and bar: docs/hours-check.md.",
+        "",
+        "| Counts | Period | Trades | Won | Profit factor | Avg R | Total R | t | R, spread x1.5 | Drawdown |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for name, period, span, _ in runs(slot, base):
+        s = scores[name]
+        lines.append(
+            f"| {name.rsplit('-', 1)[1]} | {period} {span[0]} to {span[1]} | {s['trades']} | {s['win_rate']:.0%} | "
+            f"{hours.fmt_pf(s['profit_factor'])} | {s['avg_r']:+.3f} | {s['total_r']:+.1f} | {s['t']:.2f} | "
+            f"{s['stressed_r']:+.1f} | {s['drawdown_pct']:.1f}% |"
+        )
+    both = pd.concat([trades[run_name(slot, base, p, "record")] for p in PERIODS], ignore_index=True)
+    word, why = verdict(
+        scores[run_name(slot, base, "choose", "record")], scores[run_name(slot, base, "holdout", "record")], problems
+    )
+    lines += ["", f"**Verdict (record's counts): {word}.**" + (" " + "; ".join(why) + "." if why else ""), ""]
+    lines += ["By year, record's counts, both periods:", ""]
+    lines += ["| Year | Trades | Won | Profit factor | Avg R | Total R |", "|---|---|---|---|---|---|"]
+    lines += by_year(both)
+    if len(both):
+        weekend = both["open_time_utc"].dt.day_of_week >= 5
+        for label, part in (("Monday to Friday", both[~weekend]), ("Saturday and Sunday", both[weekend])):
+            s = hours.score(part)
+            lines.append(
+                f"\n{label}: {s['trades']} trades, profit factor {hours.fmt_pf(s['profit_factor'])}, "
+                f"{s['total_r']:+.1f}R, t {s['t']:.2f}."
+            )
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("stage", choices=["run", "report"])
+    parser.add_argument("slot")
+    parser.add_argument("base")
+    parser.add_argument("--keep", action="store_true", help="skip runs that already finished cleanly")
+    args = parser.parse_args(argv)
+    slot, base = args.slot.upper(), args.base.upper()
+    if args.stage == "run":
+        return run(slot, base, args.keep)
+    home = folder(slot, base)
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "report.md").write_text(report(slot, base))
+    print(home / "report.md")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -3,6 +3,45 @@
 Every release has an entry (EA-FR-55). The version is `NK_VERSION` in `mql5/Include/Neke/Types.mqh` and is shown
 in the panel's title. The state file format is `NK_STATE_VERSION`; a newer EA reads an older file.
 
+## 0.15.0 (2026-12-09), not released
+
+One fix (PRD 16 B56). With the clock right, the EA trades exactly as 0.14.0.
+
+- **The server's clock is read from its quotes.** On 2026-12-09 MetaTrader's own estimate of the server's time ran an
+  hour ahead of the server's quote times on the Exness demo, and the EA, which read its offset from that estimate,
+  said "server time is UTC+1.0" and placed every candle an hour early: every engine traded an hour off its hours.
+  The EA now takes the offset from a fresh quote's own time, and decides nothing until a quote has confirmed it (on
+  an open market, a second). The Experts tab says which offset it uses and, when MetaTrader's estimate differs,
+  both numbers. The start line marks an offset that is not confirmed yet.
+- **A script to look at the clocks:** `ClockCheck` (read-only) writes MetaTrader's clocks side by side.
+
+## 0.14.0 (2026-12-09), not released
+
+Four changes to the panel (PRD 16 B54) and two new engines for US stock indices (B55), both experimental and off.
+No engine of 0.13.0 changed: with E7 and E8 off the EA trades exactly as 0.13.0.
+
+- **Results per pair.** A **Show results** button puts each engine-symbol pair's own result in its cell (the
+  total R of its closed trades, green or red); the box of the pair you click says it in a line, with money and the
+  paper trades. The totals are the Report's own arithmetic.
+- **A warning when a trade risks more than you set.** On a small account the broker's smallest lot can risk many
+  times your `RiskPerTradePct`. The pair's cell turns red and the red line names the symbol: `Risk set 0.5%;
+  smallest lot: XAUUSD 9.4%, BTCUSD 3.4%`. It only shows what the risk check already decided; nothing is refused or
+  allowed that was not before.
+- **Tested or experimental.** The box shows each pair's record in our tests and its verdict (`tested 892: PF 1.16,
+  failed the gate`; `not tested`); the Report has the same column. Every pair of 0.13.0 says "failed the gate" or
+  "not tested".
+- **A forward-test tracker.** New input `ForwardTestSince` (group General). The panel counts from that day and shows
+  `Forward test, week 2 of 8: 14 trades, 5 of 7 pairs in range`.
+- **E7 Noise area** (USTEC) and **E8 Index dip** (USTEC, US500): two published rules that held up in the eleventh
+  search (PRD 16 B53), at their published settings, with no setting to change. E7 trades the New York session every
+  half hour and is out by 16:00; E8 buys a two-day dip in an uptrend at the 16:00 close and holds it, overnight and
+  over weekends, until the first close above its 5-day average. Every order has a stop and a target (three times the
+  stop distance, which almost no tested trade reached). Off by default and in every preset; the presets now name the
+  two indices and their spread caps. At the smallest lot they need about 1,800 to 3,600 USD for a trade to risk 1%.
+- **New for those two:** an engine may now close its own trade when its rule says so (exit label `rule`); a US market
+  holiday calendar; the forex weekend rule no longer applies to US index CFDs; their trades are not joined into group
+  exits; the EA allows 24 engine-symbol pairs (was 18).
+
 ## 0.13.0 (2026-12-03), not released
 
 One new risk setting (PRD 16 B51). No engine changed, and with the setting empty the EA trades exactly as 0.12.1.

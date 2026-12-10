@@ -125,6 +125,8 @@ bool NkDumpEngine(const CNkEngine *engine, const NkSpec &spec, CBarCtx &x, const
       summary = "cannot write " + base_name + "-bars.csv";
       return(false);
      }
+   if(!(x.point > 0))
+      x.point = spec.point;
    engine.Prepare(x);
    //--- params
    int hp = FileOpen(base_name + "-params.json", FILE_WRITE | FILE_TXT | FILE_ANSI | flags);

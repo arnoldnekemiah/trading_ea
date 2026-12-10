@@ -257,11 +257,11 @@ def test_there_is_one_ea_with_e6_in_it_and_no_owner_build():
     for p in MQL.rglob("*.mq*"):
         assert "NEKE_OWNER_BUILD" not in p.read_text(), p
     inputs = (MQL / "Include" / "Neke" / "EngineInputs.mqh").read_text()
-    assert '#include "Engines\\OverlapScalper.mqh"' in inputs and "const int slots = 6;" in inputs
+    assert '#include "Engines\\OverlapScalper.mqh"' in inputs and "const int slots = 8;" in inputs  # E7, E8: B55
     assert "enabled[5] = E6_Enable;" in inputs and "lists[5] = E6_Symbols;" in inputs
     assert 'if(code == "E6")\n      return(NkMakeE6());' in inputs
     types = (MQL / "Include" / "Neke" / "Types.mqh").read_text()
-    assert re.search(r"^#define NK_MAX_PAIRS\s+18\b", types, flags=re.M) and types.count("#define NK_MAX_PAIRS") == 1
+    assert re.search(r"^#define NK_MAX_PAIRS\s+24\b", types, flags=re.M) and types.count("#define NK_MAX_PAIRS") == 1
 
 
 def test_the_shipped_presets_carry_e6_off_with_the_eas_defaults(tmp_path):

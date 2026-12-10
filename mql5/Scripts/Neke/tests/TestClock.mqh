@@ -80,6 +80,33 @@ void NkTestClock(CNkTestKit &t)
    t.EqualL(NkParseHHMM("25:00"), -1, "a wrong hour");
    t.EqualL(NkParseHHMM("abc"), -1, "not a time");
    t.EqualS(NkHHMM(510), "08:30", "minutes to HH:MM");
+   //--- PRD 16 B55: the US stock market's calendar (tests/test_us_calendar.py holds the exchange's lists)
+   t.Check(NkEaster(2025) == D'2025.04.20' && NkEaster(2026) == D'2026.04.05' && NkEaster(2027) == D'2027.03.28',
+           "Easter Sunday");
+   t.Check(NkUsMarketHoliday(D'2026.04.03') && NkUsMarketHoliday(D'2026.07.03') && NkUsMarketHoliday(D'2026.11.26'),
+           "Good Friday, Independence Day kept on the Friday, Thanksgiving");
+   t.Check(NkUsMarketHoliday(D'2027.06.18') && NkUsMarketHoliday(D'2027.12.24') && NkUsMarketHoliday(D'2022.06.20'),
+           "Juneteenth on the Friday before a Saturday and the Monday after a Sunday; Christmas on a Saturday");
+   t.Check(!NkUsMarketHoliday(D'2021.12.31') && !NkUsMarketHoliday(D'2026.12.07'),
+           "New Year's Day on a Saturday closes nothing on the Friday before; an ordinary Monday");
+   t.Check(NkUsMarketEarlyClose(D'2026.11.27') && NkUsMarketEarlyClose(D'2026.12.24') && NkUsMarketEarlyClose(D'2025.07.03'),
+           "the day after Thanksgiving, and December 24 and July 3 from Monday to Thursday close at 13:00");
+   t.Check(!NkUsMarketEarlyClose(D'2026.07.03') && !NkUsMarketEarlyClose(D'2027.12.24'),
+           "... not when they are the holiday itself");
+   t.Check(NkUsShortSession(D'2026.01.19') && !NkUsShortSession(D'2026.01.20'), "MLK Day is short, the next day full");
+   //--- PRD 16 B56: the live offset from a fresh quote (tests/test_clock_live.py, same numbers)
+   t.EqualL(NkRoundOffset(0), 0, "UTC+0");
+   t.EqualL(NkRoundOffset(3), 0, "a quote 3 seconds old is still UTC+0");
+   t.EqualL(NkRoundOffset(-899), 0, "under a quarter of an hour behind: UTC+0");
+   t.EqualL(NkRoundOffset(901), 1800, "just over a quarter of an hour: the next half hour");
+   t.EqualL(NkRoundOffset(3600 + 7), 3600, "UTC+1");
+   t.EqualL(NkRoundOffset(-5 * 3600 - 2), -5 * 3600, "UTC-5");
+   t.EqualL(NkRoundOffset(19800), 19800, "UTC+5:30");
+   t.Check(NkQuoteFresh(D'2026.12.09 12:10:13', D'2026.12.09 12:10:12', 1000), "a quote that moved on within a second");
+   t.Check(!NkQuoteFresh(D'2026.12.09 12:10:13', D'2026.12.09 12:10:13', 1000), "the same quote is not fresh");
+   t.Check(!NkQuoteFresh(D'2026.12.09 12:10:13', 0, 1000), "the first call has nothing to compare with");
+   t.Check(!NkQuoteFresh(D'2026.12.09 12:10:13', D'2026.12.09 12:00:00', 6000), "the last call 6 seconds ago: not sure");
+   t.Check(!NkQuoteFresh(D'2026.12.09 12:10:13', D'2026.12.09 12:10:12', -1), "no last call");
    t.End();
   }
 

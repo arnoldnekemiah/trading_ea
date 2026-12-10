@@ -252,6 +252,8 @@ struct NkSize
    double            volume;
    double            risk_amount;
    double            loss_per_lot;
+   double            carried;     // B54: what the size loses at the stop; under the smallest lot, what that lot
+                                  // would lose (also when it is refused); 0 when unknown
    string            reason;      // "" for an ordinary size
   };
 
@@ -294,6 +296,7 @@ void NkSizePosition(const double equity, const double risk_pct, const double ent
    out.volume = 0.0;
    out.risk_amount = 0.0;
    out.loss_per_lot = 0.0;
+   out.carried = 0.0;
    out.reason = "";
    double dist = MathAbs(entry - sl);
    if(!(dist > 0))
@@ -318,6 +321,7 @@ void NkSizePosition(const double equity, const double risk_pct, const double ent
    if(vol < spec.vol_min - 1e-12)
      {
       double min_risk = spec.vol_min * lpl;
+      out.carried = min_risk;
       if(min_lot_max_risk_pct > 0 && equity > 0 && min_risk <= equity * min_lot_max_risk_pct / 100.0)
         {
          out.volume = spec.vol_min;
@@ -336,6 +340,7 @@ void NkSizePosition(const double equity, const double risk_pct, const double ent
      }
    out.volume = vol;
    out.risk_amount = risk_amount;
+   out.carried = vol * lpl;
   }
 
 //--- adaptive risk (EA-FR-26; reference: effective_risk_pct)
@@ -641,6 +646,10 @@ struct NkRiskDecision
    double            volume;
    double            risk_pct;
    double            risk_amount;
+   //--- B54, for the panel only (no decision reads them): the risk % set for this trade, and the risk % its size
+   //    carries (NkSize.carried over the equity). Both 0 when the check stopped before the size
+   double            set_pct;
+   double            size_pct;
   };
 
 void NkRiskRefuse(NkRiskDecision &d, const ENUM_NK_VERDICT verdict, const string reason, const double risk_pct = 0.0)
@@ -650,6 +659,15 @@ void NkRiskRefuse(NkRiskDecision &d, const ENUM_NK_VERDICT verdict, const string
    d.volume = 0.0;
    d.risk_pct = risk_pct;
    d.risk_amount = 0.0;
+   d.set_pct = 0.0;
+   d.size_pct = 0.0;
+  }
+
+//--- B54: the two numbers of a check that reached the size
+void NkRiskSized(NkRiskDecision &d, const double set_pct, const double size_pct)
+  {
+   d.set_pct = set_pct;
+   d.size_pct = size_pct;
   }
 
 //--- in the PRD's order: loss limits; open trades in total; open trades on the symbol; no adding to a group in
@@ -711,7 +729,7 @@ void NkCheckEntry(const NkSignal &signal, const NkSpec &spec, const NkTick &tick
       NkRiskRefuse(d, NK_BLOCK, StringFormat("spread %s pts > max %s", NkNum(spread, 1), NkNum(spec.max_spread_points, 1)));
       return;
      }
-   if(c.weekend_rule && !spec.crypto && NkWeekendBlocked(now_utc, c.friday_cutoff_min, c.sunday_open_min))
+   if(c.weekend_rule && !spec.crypto && !spec.index && NkWeekendBlocked(now_utc, c.friday_cutoff_min, c.sunday_open_min))
      {
       NkRiskRefuse(d, NK_BLOCK, "forex weekend rule");
       return;
@@ -740,9 +758,11 @@ void NkCheckEntry(const NkSignal &signal, const NkSpec &spec, const NkTick &tick
    double risk_pct = NkEffectiveRiskPct(NkBaseRiskPct(c, signal.base), s.drawdown_pct, signal.atr_ratio, c);
    NkSize size;
    NkSizePosition(s.equity, risk_pct, signal.entry, signal.sl, spec, loss_per_lot, c.min_lot_max_risk_pct, size);
+   double size_pct = (s.equity > 0) ? size.carried / s.equity * 100.0 : 0.0;
    if(!(size.volume > 0))
      {
       NkRiskRefuse(d, NK_BLOCK, (StringLen(size.reason) > 0 ? size.reason : "zero size"), risk_pct);
+      NkRiskSized(d, risk_pct, size_pct);
       return;
      }
    if(c.max_open_risk_pct > 0 && s.equity > 0)
@@ -752,6 +772,7 @@ void NkCheckEntry(const NkSignal &signal, const NkSpec &spec, const NkTick &tick
         {
          NkRiskRefuse(d, NK_BLOCK, StringFormat("open risk would be %.2f%% of equity > max %s%% (%.2f%% already open)",
                                                 total, NkNum(c.max_open_risk_pct), s.open_risk_pct));
+         NkRiskSized(d, risk_pct, size_pct);
          return;
         }
      }
@@ -759,9 +780,11 @@ void NkCheckEntry(const NkSignal &signal, const NkSpec &spec, const NkTick &tick
    if(StringLen(ahead) > 0)
      {
       NkRiskRefuse(d, NK_BLOCK, ahead);
+      NkRiskSized(d, risk_pct, size_pct);
       return;
      }
    d.verdict = NK_ALLOW;
+   NkRiskSized(d, risk_pct, size_pct);
    d.volume = size.volume;
    d.risk_amount = size.risk_amount;
    if(StringLen(size.reason) > 0)   // the minimum lot of a small account: more than risk_pct is at risk

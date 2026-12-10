@@ -672,3 +672,383 @@ class OverlapScalper:
         if (side == SELL and d.sl <= tick.ask) or (side == BUY and d.sl >= tick.bid):
             return none("SL inside the spread")
         return d
+
+
+# ----------------------------------------------------------------------------- E7 the noise area (PRD 16 B55)
+
+NA_LOOKBACK = 14
+NA_STEP = 30
+NA_OPEN_MIN = 570  # 09:30 New York
+NA_LENGTH = 390
+NA_FULL_MIN = 300
+NA_TARGET_R = 3.0
+NA_NOT_LOOK, NA_NO_OPEN, NA_SHORT_DAY, NA_HISTORY, NA_INSIDE, NA_HOLDING, NA_OPENS = range(7)
+
+
+def hhmm(minutes: int) -> str:
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def _local_dow(utc: int, tz: int) -> int:
+    """MQL5 day_of_week of the local date: 0 = Sunday."""
+    return ck.day_of_week(ck.utc_to_local(utc, tz))
+
+
+@dataclass
+class NoiseArea:
+    """Engines/NoiseArea.mqh CNkNoiseArea, statement for statement. Its research twin, written apart from it, is
+    tools/research/index_intraday.py noise_area (the code that judged the rule in B53)."""
+
+    tf_s: int = 60
+    trades_per_day: int = 12
+
+    def history_bars(self) -> int:
+        return 40000
+
+    def has_rule_exits(self) -> bool:
+        return True
+
+    def wants(self, bar_open_utc: int) -> bool:
+        close = bar_open_utc + 60
+        m = ck.clock_minutes(close, ck.TZ_NEWYORK)
+        if m < NA_OPEN_MIN + NA_STEP or m > NA_OPEN_MIN + NA_LENGTH - NA_STEP or (m - NA_OPEN_MIN) % NA_STEP != 0:
+            return False
+        dow = _local_dow(close, ck.TZ_NEWYORK)
+        return 1 <= dow <= 5
+
+    def prepare(self, x: BarCtx) -> None:
+        n = x.n
+        x.ns_of = [-1] * n
+        x.ns_min = [-1] * n
+        x.na_upper = [NA] * n
+        x.na_lower = [NA] * n
+        x.na_vwap = [NA] * n
+        x.na_price = [NA] * n
+        x.na_side = [0] * n
+        x.na_why = [NA_NOT_LOOK] * n
+        x.na_since = [-1] * n
+        # 1. the sessions
+        day_of: list[int] = []
+        current = -1
+        for k in range(n):
+            local = ck.utc_to_local(x.t[k], ck.TZ_NEWYORK)
+            minute = (local % ck.DAY_S) // 60 - NA_OPEN_MIN
+            if minute < 0 or minute >= NA_LENGTH:
+                continue
+            day = local - (local % ck.DAY_S)
+            if day != current:
+                current = day
+                day_of.append(day)
+            x.ns_of[k] = len(day_of) - 1
+            x.ns_min[k] = minute
+        sessions = len(day_of)
+        x.ns_close_utc = [0] * sessions
+        # 2. each session's minutes
+        cells = sessions * NA_LENGTH
+        last = [NA] * cells
+        spread = [NA] * cells
+        vwap = [NA] * cells
+        bar_at = [-1] * cells
+        for k in range(n):
+            if x.ns_of[k] >= 0:
+                bar_at[x.ns_of[k] * NA_LENGTH + x.ns_min[k]] = k
+        has_open = [False] * sessions
+        full = [False] * sessions
+        day_open = [NA] * sessions
+        carried = NA
+        for s in range(sessions):
+            x.ns_close_utc[s] = ck.local_to_utc(day_of[s] + (NA_OPEN_MIN + NA_LENGTH) * 60, ck.TZ_NEWYORK)
+            count = 0
+            price, pv, vol = NA, 0.0, 0.0
+            for m in range(NA_LENGTH):
+                cell = s * NA_LENGTH + m
+                k = bar_at[cell]
+                if k >= 0:
+                    count += 1
+                    price = x.c[k]
+                    if x.spread[k] > 0:
+                        carried = float(x.spread[k])
+                    pv += (x.h[k] + x.l[k] + x.c[k]) / 3.0 * x.v[k]
+                    vol += x.v[k]
+                last[cell] = price
+                spread[cell] = carried
+                vwap[cell] = pv / vol if vol > 0 else NA
+            has_open[s] = bar_at[s * NA_LENGTH] >= 0
+            full[s] = has_open[s] and count >= NA_FULL_MIN
+            day_open[s] = x.o[bar_at[s * NA_LENGTH]] if has_open[s] else NA
+        first_spread = NA
+        for cell in range(cells):
+            if not is_na(spread[cell]):
+                first_spread = spread[cell]
+                break
+        for cell in range(cells):
+            if not is_na(spread[cell]):
+                break
+            spread[cell] = first_spread
+        # 3. the rule, session by session
+        looks = range(NA_STEP - 1, NA_LENGTH - NA_STEP, NA_STEP)
+        for s in range(sessions):
+            why = NA_NOT_LOOK
+            if not has_open[s]:
+                why = NA_NO_OPEN
+            elif ck.us_short_session(day_of[s]):
+                why = NA_SHORT_DAY
+            before: list[int] = []
+            b = s - 1
+            while b >= 0 and len(before) < NA_LOOKBACK:
+                if full[b]:
+                    before.append(b)
+                b -= 1
+            if why == NA_NOT_LOOK and len(before) < NA_LOOKBACK:
+                why = NA_HISTORY
+            if why != NA_NOT_LOOK:
+                for look in looks:
+                    k = bar_at[s * NA_LENGTH + look]
+                    if k >= 0:
+                        x.na_why[k] = why
+                continue
+            prev_close = last[before[0] * NA_LENGTH + NA_LENGTH - 1]
+            hi_base = max(day_open[s], prev_close)
+            lo_base = min(day_open[s], prev_close)
+            side, since, prev = 0, -1, NA_STEP - 1
+            stop = 0.0
+            for look in looks:
+                cell = s * NA_LENGTH + look
+                if side != 0:
+                    for m in range(prev + 1, look + 1):
+                        k = bar_at[s * NA_LENGTH + m]
+                        if k < 0:
+                            continue
+                        cost = spread[s * NA_LENGTH + m] * x.point
+                        if (side > 0 and x.l[k] <= stop) or (side < 0 and x.h[k] + cost >= stop):
+                            side = 0
+                            break
+                prev = look
+                sigma = 0.0
+                for b in range(NA_LOOKBACK):
+                    sigma += abs(last[before[b] * NA_LENGTH + look] / day_open[before[b]] - 1.0)
+                sigma /= NA_LOOKBACK
+                upper = hi_base * (1.0 + sigma)
+                lower = lo_base * (1.0 - sigma)
+                mean = vwap[cell]
+                up_stop = upper if is_na(mean) else max(upper, mean)
+                lo_stop = lower if is_na(mean) else min(lower, mean)
+                price = last[cell]
+                k = bar_at[cell]
+                if k >= 0:
+                    x.na_upper[k] = upper
+                    x.na_lower[k] = lower
+                    x.na_vwap[k] = mean
+                    x.na_price[k] = price
+                    x.na_why[k] = NA_INSIDE
+                if is_na(price):
+                    continue
+                if side != 0 and (price <= up_stop if side > 0 else price >= lo_stop):
+                    side = 0
+                if side != 0:
+                    if k >= 0:
+                        x.na_why[k] = NA_HOLDING
+                        x.na_since[k] = since
+                    continue
+                if price > up_stop:
+                    side, stop = BUY, lower
+                elif price < lo_stop:
+                    side, stop = SELL, upper
+                if side != 0:
+                    since = look
+                    if k >= 0:
+                        x.na_side[k] = side
+                        x.na_why[k] = NA_OPENS
+
+    def evaluate(self, x: BarCtx, i: int, tick: Tick, spec: Spec) -> Decision:
+        if i < 0 or i >= x.n or not self.wants(x.t[i]):
+            return none("outside the looks")
+        why = x.na_why[i]
+        if why == NA_NOT_LOOK:
+            return none("outside the looks")
+        if why == NA_NO_OPEN:
+            return none("no 09:30 bar today")
+        if why == NA_SHORT_DAY:
+            return none("outside session: a US market holiday or early close")
+        if why == NA_HISTORY:
+            return none("not enough history: fewer than 14 full sessions")
+        if why == NA_INSIDE:
+            vw = "none" if is_na(x.na_vwap[i]) else nk_num(x.na_vwap[i], spec.digits)
+            lo, up = nk_num(x.na_lower[i], spec.digits), nk_num(x.na_upper[i], spec.digits)
+            return none(f"inside the noise area ({lo} to {up}, VWAP {vw})")
+        if why == NA_HOLDING:
+            return none("the rule is in a position since " + hhmm(NA_OPEN_MIN + x.na_since[i] + 1))
+        side = x.na_side[i]
+        entry = tick.ask if side == BUY else tick.bid
+        sl = x.na_lower[i] if side == BUY else x.na_upper[i]
+        risk = (entry - sl) * side
+        if not risk > 0:
+            return none("price beyond the stop")
+        tp = entry + side * NA_TARGET_R * risk
+        expires = x.ns_close_utc[x.ns_of[i]]
+        d = Decision(
+            True, "", side, nk_round(entry, spec.digits), nk_round(sl, spec.digits), nk_round(tp, spec.digits), expires
+        )
+        band = nk_num(x.na_upper[i] if side == BUY else x.na_lower[i], spec.digits)
+        vw = "none" if is_na(x.na_vwap[i]) else nk_num(x.na_vwap[i], spec.digits)
+        where = "above" if side == BUY else "below"
+        d.reason = f"noise area {side_name(side)}: price {where} the band {band} and the VWAP {vw}"
+        ok, bad = levels_valid(side, d.entry, d.sl, d.tp)
+        if not ok:
+            return none("price beyond levels: " + bad)
+        if (side == SELL and d.sl <= tick.ask) or (side == BUY and d.sl >= tick.bid):
+            return none("SL inside the spread")
+        return d
+
+    def exit_now(self, x: BarCtx, i: int, side: int) -> bool:
+        if i < 0 or i >= x.n or not self.wants(x.t[i]) or is_na(x.na_price[i]) or is_na(x.na_upper[i]):
+            return False
+        mean = x.na_vwap[i]
+        if side == BUY:
+            level = x.na_upper[i] if is_na(mean) else max(x.na_upper[i], mean)
+            return not x.na_price[i] > level
+        level = x.na_lower[i] if is_na(mean) else min(x.na_lower[i], mean)
+        return not x.na_price[i] < level
+
+
+# ----------------------------------------------------------------------------- E8 the index dip (PRD 16 B55)
+
+DIP_RSI_DAYS = 2
+DIP_RSI_BELOW = 10.0
+DIP_TREND_DAYS = 200
+DIP_EXIT_DAYS = 5
+DIP_STOP_MULT = 3.0
+DIP_STOP_DAYS = 20
+DIP_CLOSE_MIN = 960  # 16:00 New York
+DIP_TARGET_R = 3.0
+DIP_HISTORY, DIP_NO_DIP, DIP_BELOW_TREND, DIP_HOLDING, DIP_EXITS, DIP_OPENS = range(6)
+
+
+@dataclass
+class IndexDip:
+    """Engines/IndexDip.mqh CNkIndexDip, statement for statement. Its research twin, written apart from it, is
+    tools/research/daily_rules.py dip_trades (the code that judged the rule in B53)."""
+
+    tf_s: int = 3600
+    trades_per_day: int = 1
+
+    def history_bars(self) -> int:
+        return 10000
+
+    def has_rule_exits(self) -> bool:
+        return True
+
+    def wants(self, bar_open_utc: int) -> bool:
+        close = bar_open_utc + self.tf_s
+        if ck.clock_minutes(close, ck.TZ_NEWYORK) != DIP_CLOSE_MIN:
+            return False
+        dow = _local_dow(close, ck.TZ_NEWYORK)
+        return 1 <= dow <= 5
+
+    def prepare(self, x: BarCtx) -> None:
+        n = x.n
+        x.dc_of = [-1] * n
+        x.dc_rsi = [NA] * n
+        x.dc_trend = [NA] * n
+        x.dc_exit = [NA] * n
+        x.dc_usual = [NA] * n
+        x.dc_opens = [False] * n
+        x.dc_why = [DIP_HISTORY] * n
+        bar: list[int] = []
+        for k in range(n):
+            if self.wants(x.t[k]):
+                x.dc_of[k] = len(bar)
+                bar.append(k)
+        up = down = 0.0
+        in_ = False
+        stop = 0.0
+        for j, k in enumerate(bar):
+            c = x.c[k]
+            if j >= 1:
+                change = c - x.c[bar[j - 1]]
+                u = max(change, 0.0)
+                f = max(-change, 0.0)
+                if j == 1:
+                    up, down = u, f
+                else:
+                    up += (u - up) / DIP_RSI_DAYS
+                    down += (f - down) / DIP_RSI_DAYS
+                if down > 0:
+                    x.dc_rsi[k] = 100.0 - 100.0 / (1.0 + up / down)
+                else:
+                    x.dc_rsi[k] = 100.0 if up > 0 else NA
+            if j >= DIP_TREND_DAYS - 1:
+                x.dc_trend[k] = self.mean(x, bar, j, DIP_TREND_DAYS)
+            if j >= DIP_EXIT_DAYS - 1:
+                x.dc_exit[k] = self.mean(x, bar, j, DIP_EXIT_DAYS)
+            if j >= DIP_STOP_DAYS:
+                total = 0.0
+                for b in range(j - DIP_STOP_DAYS + 1, j + 1):
+                    total += abs(x.c[bar[b]] - x.c[bar[b - 1]])
+                x.dc_usual[k] = total / DIP_STOP_DAYS
+            if j < DIP_TREND_DAYS:
+                continue
+            if not in_:
+                dip = not is_na(x.dc_rsi[k]) and x.dc_rsi[k] < DIP_RSI_BELOW
+                if dip and c > x.dc_trend[k]:
+                    in_ = True
+                    stop = c - DIP_STOP_MULT * x.dc_usual[k]
+                    x.dc_opens[k] = True
+                    x.dc_why[k] = DIP_OPENS
+                else:
+                    x.dc_why[k] = DIP_BELOW_TREND if dip else DIP_NO_DIP
+                continue
+            low = x.l[k]
+            for b in range(bar[j - 1] + 1, k + 1):
+                low = min(low, x.l[b])
+            if low <= stop or c > x.dc_exit[k]:
+                in_ = False
+                x.dc_why[k] = DIP_EXITS
+            else:
+                x.dc_why[k] = DIP_HOLDING
+
+    @staticmethod
+    def mean(x: BarCtx, bar: list[int], j: int, count: int) -> float:
+        total = 0.0
+        for b in range(j - count + 1, j + 1):
+            total += x.c[bar[b]]
+        return total / count
+
+    def evaluate(self, x: BarCtx, i: int, tick: Tick, spec: Spec) -> Decision:
+        if i < 0 or i >= x.n or not self.wants(x.t[i]) or x.dc_of[i] < 0:
+            return none("outside session: not the 16:00 close")
+        why = x.dc_why[i]
+        if why == DIP_HISTORY:
+            return none("not enough history: fewer than 200 daily closes")
+        if why == DIP_NO_DIP:
+            return none("no dip: RSI(2) not available" if is_na(x.dc_rsi[i]) else f"no dip: RSI(2) {x.dc_rsi[i]:.1f}")
+        if why == DIP_BELOW_TREND:
+            close, trend = nk_num(x.c[i], spec.digits), nk_num(x.dc_trend[i], spec.digits)
+            return none(f"against the trend: close {close} not above its 200-day average {trend}")
+        if why == DIP_HOLDING:
+            return none("the rule is in a position")
+        if why == DIP_EXITS:
+            return none("the rule leaves its position at this close")
+        entry = tick.ask
+        sl = x.c[i] - DIP_STOP_MULT * x.dc_usual[i]
+        risk = entry - sl
+        if not risk > 0:
+            return none("price beyond the stop")
+        tp = entry + DIP_TARGET_R * risk
+        d = Decision(
+            True, "", BUY, nk_round(entry, spec.digits), nk_round(sl, spec.digits), nk_round(tp, spec.digits), 0
+        )
+        d.reason = f"index dip buy: RSI(2) {x.dc_rsi[i]:.1f}, close above its 200-day average " + nk_num(
+            x.dc_trend[i], spec.digits
+        )
+        ok, bad = levels_valid(BUY, d.entry, d.sl, d.tp)
+        if not ok:
+            return none("price beyond levels: " + bad)
+        if d.sl >= tick.bid:
+            return none("SL inside the spread")
+        return d
+
+    def exit_now(self, x: BarCtx, i: int, side: int) -> bool:
+        if side != BUY or i < 0 or i >= x.n or x.dc_of[i] < 0 or is_na(x.dc_exit[i]):
+            return False
+        return x.c[i] > x.dc_exit[i]

@@ -15,6 +15,7 @@ class CBarCtx
 public:
    int               n;
    int               tf_s;          // bar length in seconds
+   double            point;         // the symbol's point (E7 prices a recorded spread with it); 0 = unknown
    datetime          t[];           // UTC open time
    double            o[];
    double            h[];
@@ -42,8 +43,29 @@ public:
    double            vp_poc2[];
    int               vp_pid[];
    int               vp_seg[];
+   //--- E7, the noise area (PRD 16 B55): each bar's New York session (-1 outside 09:30-16:00) and minute in it; at
+   //    each look bar the rule's bands, VWAP and price, what the rule does there, and the session's 16:00 in UTC
+   int               ns_of[];
+   int               ns_min[];
+   datetime          ns_close_utc[];   // per session
+   double            na_upper[];
+   double            na_lower[];
+   double            na_vwap[];        // NK_NA with no volume yet
+   double            na_price[];
+   int               na_side[];        // +1 / -1: the rule opens a buy / a sell at this look; 0: it does not
+   int               na_why[];         // NK_NA_* below
+   int               na_since[];       // the look minute the rule's position began (with NK_NA_HOLDING)
+   //--- E8, the index dip (PRD 16 B55): each bar that is a day's close (its index among the closes, -1 for the
+   //    others); at each such bar the rule's numbers and what it does there
+   int               dc_of[];
+   double            dc_rsi[];
+   double            dc_trend[];
+   double            dc_exit[];
+   double            dc_usual[];
+   bool              dc_opens[];       // the rule buys at this close
+   int               dc_why[];         // NK_DIP_* (IndexDip.mqh)
 
-                     CBarCtx(void) { n = 0; tf_s = 300; }
+                     CBarCtx(void) { n = 0; tf_s = 300; point = 0.0; }
 
    void              Resize(const int count)
      {
@@ -129,6 +151,7 @@ bool NkLoadClosedBars(const string symbol, const ENUM_TIMEFRAMES tf, const int c
    if(keep > count)
       first = keep - count;
    x.tf_s = tf_s;
+   x.point = SymbolInfoDouble(symbol, SYMBOL_POINT);
    x.Resize(keep - first);
    for(int k = first; k < keep; k++)
      {
@@ -152,6 +175,7 @@ bool NkLoadBarsRange(const string symbol, const ENUM_TIMEFRAMES tf, const dateti
    ArraySetAsSeries(r, false);
    ResetLastError();
    x.tf_s = PeriodSeconds(tf);
+   x.point = SymbolInfoDouble(symbol, SYMBOL_POINT);
    if(to_server <= from_server)
      {
       x.Resize(0);

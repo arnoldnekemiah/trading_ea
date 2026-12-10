@@ -106,6 +106,16 @@ def forward_inside_range(
     return low <= float(forward_r.mean()) <= high, low, high
 
 
+FORWARD_Z = 1.645  # the 5% and 95% points of the normal distribution
+
+
+def forward_range_normal(avg_r: float, sd_r: float, n: int, z: float = FORWARD_Z) -> tuple[float, float]:
+    """The range the panel uses for `forward_inside_range` (PRD 16 B54 (4)), from a pair's tested average R and its
+    standard deviation alone: avg_r -/+ z * sd_r / sqrt(n). The MQL5 twin is NkForwardRange (PanelView.mqh)."""
+    half = z * sd_r / math.sqrt(n) if n > 0 else 0.0
+    return avg_r - half, avg_r + half
+
+
 def gate(
     walk_forward: pd.DataFrame, holdout: pd.DataFrame | None = None, forward: pd.DataFrame | None = None
 ) -> list[GateRow]:

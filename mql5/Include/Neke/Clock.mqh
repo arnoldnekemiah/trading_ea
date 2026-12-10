@@ -135,15 +135,35 @@ bool NkInWindow(const int minute_of_day, const int start_min, const int end_min)
 //+------------------------------------------------------------------+
 //| The broker clock                                                 |
 //+------------------------------------------------------------------+
+//--- PRD 16 B56: a server offset in seconds, rounded to 30 minutes
+int NkRoundOffset(const long diff_s)
+  {
+   return((int)(MathRound((double)diff_s / 1800.0) * 1800.0));
+  }
+
+//--- PRD 16 B56: is the newest quote time the server's clock of now? Yes when it moved on since the last call and
+//    that call was at most 5 seconds ago on the computer's clock: the quote then arrived within those seconds
+bool NkQuoteFresh(const datetime quote, const datetime last_quote, const long since_last_call_ms)
+  {
+   return(last_quote > 0 && quote > last_quote && since_last_call_ms >= 0 && since_last_call_ms <= 5000);
+  }
+
+//+------------------------------------------------------------------+
 class CNkClock
   {
 private:
    bool              m_fixed;        // true: the offset is given (tester, scripts); false: read from the terminal
    int               m_base_s;       // server time minus UTC in seconds, without daylight saving
    ENUM_NK_DST       m_rule;         // the server's daylight-saving rule (fixed mode)
-   int               m_live_s;       // the offset read from the terminal (live mode)
+   int               m_live_s;       // the offset in use (live mode)
    datetime          m_read_at;      // when it was last read (server time)
    bool              m_known;
+   //--- B56: the offset from the quotes' own times, and the terminal's estimate beside it
+   int               m_quote_s;
+   bool              m_quote_known;
+   int               m_terminal_s;
+   datetime          m_last_quote;   // the newest quote time at the last call
+   ulong             m_last_call_ms; // GetTickCount64 of the last call
 
 public:
                      CNkClock(void)
@@ -154,6 +174,11 @@ public:
       m_live_s = 0;
       m_read_at = 0;
       m_known = false;
+      m_quote_s = 0;
+      m_quote_known = false;
+      m_terminal_s = 0;
+      m_last_quote = 0;
+      m_last_call_ms = 0;
      }
 
    //--- tester and scripts: the offset is an input (EA-FR-1)
@@ -165,30 +190,54 @@ public:
       m_known = true;
      }
 
-   //--- live: TimeTradeServer() - TimeGMT(), rounded to 30 minutes
+   //--- live: TimeTradeServer() - TimeGMT(), rounded to 30 minutes, until a fresh quote gives the server's own
+   //    clock (B56)
    void              SetLive(void)
      {
       m_fixed = false;
       m_known = false;
+      m_quote_known = false;
+      m_last_quote = 0;
+      m_last_call_ms = 0;
       Refresh(true);
      }
 
-   //--- re-read the live offset when a minute has passed (EA-FR-1)
+   //--- called every second (EA-FR-1, B56). A fresh quote's time minus TimeGMT() is the offset at once; the
+   //    terminal's estimate TimeTradeServer() - TimeGMT() is read every minute and used only until the first fresh
+   //    quote (on 2026-12-09 it ran an hour ahead of the server's quote times)
    void              Refresh(const bool force = false)
      {
       if(m_fixed)
          return;
       datetime srv = TimeTradeServer();
       datetime gmt = TimeGMT();
+      datetime quote = TimeCurrent();
+      ulong ms = GetTickCount64();
       if(srv <= 0 || gmt <= 0)
          return;
+      bool fresh = NkQuoteFresh(quote, m_last_quote, (m_last_call_ms > 0) ? (long)(ms - m_last_call_ms) : -1);
+      m_last_quote = quote;
+      m_last_call_ms = ms;
+      if(fresh)
+        {
+         m_quote_s = NkRoundOffset((long)quote - (long)gmt);
+         m_quote_known = true;
+         m_live_s = m_quote_s;
+        }
       if(!force && m_known && MathAbs((long)srv - (long)m_read_at) < 60)
          return;
-      long diff = (long)srv - (long)gmt;
-      m_live_s = (int)(MathRound((double)diff / 1800.0) * 1800.0);
+      m_terminal_s = NkRoundOffset((long)srv - (long)gmt);
+      if(!m_quote_known)
+         m_live_s = m_terminal_s;
       m_read_at = srv;
       m_known = true;
      }
+
+   //--- B56: the live offset is the quotes' (true), or still the terminal's estimate (false). Always true in the
+   //    tester and scripts, whose offset is an input
+   bool              Confirmed(void) const { return(m_fixed || m_quote_known); }
+   //--- B56: the terminal's own estimate, to say when it differs from the quotes'
+   int               TerminalOffset(void) const { return(m_fixed ? OffsetNow() : m_terminal_s); }
 
    //--- seconds the server is ahead of UTC at a UTC instant
    int               OffsetAtUtc(const datetime utc) const
@@ -223,11 +272,17 @@ public:
    //--- now, UTC, on the server's clock (the simulated time in the Strategy Tester)
    datetime          NowUtc(void) const
      {
+      //--- B56: live, the computer's UTC. TimeTradeServer() is the terminal's estimate, found an hour off on
+      //    2026-12-09; minus the offset from the quotes it would be an hour off too
+      if(!m_fixed)
+         return(TimeGMT());
       return(ServerToUtc(TimeTradeServer()));
      }
 
    datetime          NowServer(void) const
      {
+      if(!m_fixed)
+         return(TimeGMT() + m_live_s);              // B56: the server's clock from the computer's UTC
       return(TimeTradeServer());
      }
 
@@ -303,6 +358,125 @@ datetime NkExitTime(const datetime close_utc, const int max_hold_minutes, const 
          out = roll - 5 * 60;
      }
    return(out);
+  }
+
+//+------------------------------------------------------------------+
+//| The US stock market's calendar (PRD 16 B55), by the exchange's   |
+//| rules. A day is a New York date at 00:00, as a datetime. On most |
+//| of these days the index CFDs trade until 13:00 New York only.    |
+//| Closures that no rule foresees (a national day of mourning) are  |
+//| not in it.                                                       |
+//+------------------------------------------------------------------+
+datetime NkDate(const int year, const int month, const int day)
+  {
+   MqlDateTime d;
+   d.year = year;
+   d.mon = month;
+   d.day = day;
+   d.hour = 0;
+   d.min = 0;
+   d.sec = 0;
+   d.day_of_week = 0;
+   d.day_of_year = 0;
+   return(StructToTime(d));
+  }
+
+int NkDayOfWeek(const datetime t)
+  {
+   MqlDateTime d;
+   TimeToStruct(t, d);
+   return(d.day_of_week);                   // 0 = Sunday
+  }
+
+//--- 00:00 of the n-th `dow` (0 = Sunday) of a month (n = 1..5), or of the last one (n = -1)
+datetime NkNthWeekday(const int year, const int month, const int dow, const int n)
+  {
+   datetime first = NkDate(year, month, 1);
+   datetime day = first + ((dow - NkDayOfWeek(first) + 7) % 7) * NK_DAY_S;
+   if(n > 0)
+      return(day + (n - 1) * 7 * NK_DAY_S);
+   while(true)
+     {
+      datetime next = day + 7 * NK_DAY_S;
+      MqlDateTime x;
+      TimeToStruct(next, x);
+      if(x.mon != month)
+         break;
+      day = next;
+     }
+   return(day);
+  }
+
+//--- a holiday on a fixed date, as the exchange keeps it: on a Saturday the Friday before, on a Sunday the Monday after
+datetime NkObserved(const datetime day)
+  {
+   int dow = NkDayOfWeek(day);
+   if(dow == 6)
+      return(day - NK_DAY_S);
+   if(dow == 0)
+      return(day + NK_DAY_S);
+   return(day);
+  }
+
+//--- Easter Sunday (the Gregorian computus)
+datetime NkEaster(const int year)
+  {
+   int a = year % 19;
+   int b = year / 100;
+   int c = year % 100;
+   int d = b / 4;
+   int e = b % 4;
+   int f = (b + 8) / 25;
+   int g = (b - f + 1) / 3;
+   int h = (19 * a + b - d - g + 15) % 30;
+   int i = c / 4;
+   int k = c % 4;
+   int l = (32 + 2 * e + 2 * i - h - k) % 7;
+   int m = (a + 11 * h + 22 * l) / 451;
+   int month = (h + l - 7 * m + 114) / 31;
+   int day = ((h + l - 7 * m + 114) % 31) + 1;
+   return(NkDate(year, month, day));
+  }
+
+//--- the exchange is closed. New Year's Day on a Saturday is not kept on the Friday before (that Friday ends the
+//    year before); Juneteenth from 2022
+bool NkUsMarketHoliday(const datetime day)
+  {
+   int y = NkYearOf(day);
+   datetime new_year = NkDate(y, 1, 1);
+   if(NkDayOfWeek(new_year) != 6 && day == NkObserved(new_year))
+      return(true);
+   if(day == NkNthWeekday(y, 1, 1, 3) || day == NkNthWeekday(y, 2, 1, 3))     // Martin Luther King, Presidents
+      return(true);
+   if(day == NkEaster(y) - 2 * NK_DAY_S)                                        // Good Friday
+      return(true);
+   if(day == NkNthWeekday(y, 5, 1, -1))                                         // Memorial Day
+      return(true);
+   if(y >= 2022 && day == NkObserved(NkDate(y, 6, 19)))                         // Juneteenth
+      return(true);
+   if(day == NkObserved(NkDate(y, 7, 4)) || day == NkNthWeekday(y, 9, 1, 1))  // Independence, Labor Day
+      return(true);
+   if(day == NkNthWeekday(y, 11, 4, 4) || day == NkObserved(NkDate(y, 12, 25)))  // Thanksgiving, Christmas
+      return(true);
+   return(false);
+  }
+
+//--- the exchange closes at 13:00: the day after Thanksgiving, and July 3 and December 24 from Monday to Thursday
+bool NkUsMarketEarlyClose(const datetime day)
+  {
+   int y = NkYearOf(day);
+   int dow = NkDayOfWeek(day);
+   if(day == NkNthWeekday(y, 11, 4, 4) + NK_DAY_S)
+      return(true);
+   if((day == NkDate(y, 7, 3) || day == NkDate(y, 12, 24)) && dow >= 1 && dow <= 4)
+      return(true);
+   return(false);
+  }
+
+//--- a New York date on which the session does not run its full 09:30 to 16:00
+bool NkUsShortSession(const datetime day)
+  {
+   return(NkUsMarketHoliday(day) || NkUsMarketEarlyClose(day));
   }
 
 #endif // NEKE_CLOCK_MQH

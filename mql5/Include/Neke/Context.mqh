@@ -37,6 +37,10 @@ struct NkPair
    datetime          breach_since;    // UTC; 0 = the spread is under the cap
    bool              spread_paused;
    datetime          paused_since;
+   //--- B54 (2): its last signal that reached the size: the risk % set and the risk % its size carried (0 = none
+   //    yet; not saved). For the panel only
+   double            risk_set_pct;
+   double            risk_size_pct;
   };
 
 class CNkContext
@@ -55,6 +59,7 @@ public:
    int               catch_up_seconds;   // a bar that closed longer ago than this is not acted on
    bool              resume_mode;        // EA-FR-7
    int               report_days;
+   datetime          forward_since;      // B54 (4): ForwardTestSince, UTC; 0 = off. For the panel only
    //--- helpers
    CNkClock          clock;
    CNkNews           news;
@@ -105,6 +110,7 @@ public:
       catch_up_seconds = 120;
       resume_mode = true;
       report_days = 30;
+      forward_since = 0;
       engine_count = 0;
       pair_count = 0;
       mode = NK_MODE_OFF;
@@ -199,6 +205,8 @@ public:
       pairs[pair_count].breach_since = 0;
       pairs[pair_count].spread_paused = false;
       pairs[pair_count].paused_since = 0;
+      pairs[pair_count].risk_set_pct = 0.0;
+      pairs[pair_count].risk_size_pct = 0.0;
       return(pair_count++);
      }
 

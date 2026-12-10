@@ -83,6 +83,7 @@ void OnStart()
             spec.vol_max = 100.0;
             spec.vol_step = 0.01;
             spec.crypto = NkIsCryptoBase(bases[s]);
+            spec.index = NkIsIndexBase(bases[s]);
             spec.ok = true;
            }
          else

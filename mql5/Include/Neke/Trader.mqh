@@ -362,20 +362,25 @@ public:
          int tf_s = PeriodSeconds(engine.tf);
          datetime bar_utc = m_ctx.clock.ServerToUtc(last);
          NkDecision d;
-         if(!m_ctx.pairs[i].switch_on)
+         //--- B55: an engine with rule exits is asked about its open trades also while its pair is switched off
+         bool exits = (engine.HasRuleExits() && OpenTradesOf(i) > 0);
+         bool entries = m_ctx.pairs[i].switch_on;
+         if(!entries && !exits)
             continue;
          if(quote_now - (last + tf_s) > m_ctx.catch_up_seconds)
            {
             //--- the terminal was closed or the EA was just attached: an old bar is never acted on. Measured on
             //    the quote clock, so a quiet market or a wrong computer clock does not make a bar look old
             NkDecisionNone(d, "bar closed while the EA was not running: not evaluated");
-            Remember(i, bar_utc, d);
+            if(entries)
+               Remember(i, bar_utc, d);
             continue;
            }
          if(!engine.Wants(bar_utc))
            {
             NkDecisionNone(d, engine.kind == NK_ENGINE_ORDER_BLOCK ? "outside session" : "outside entry window");
-            Remember(i, bar_utc, d);
+            if(entries)
+               Remember(i, bar_utc, d);
             continue;
            }
          CBarCtx x;
@@ -409,6 +414,10 @@ public:
             continue;
            }
          engine.Prepare(x);
+         if(exits)
+            RuleExits(i, engine, x, now);       // B55: before any entry on this bar
+         if(!entries)
+            continue;
          engine.Evaluate(x, x.n - 1, tick, m_ctx.pairs[i].spec, d);
          if(d.has_signal)
            {
@@ -424,6 +433,59 @@ public:
          if(d.has_signal)
             HandleSignal(d.signal);
         }
+     }
+
+   //--- the open trades (real or paper) of a pair
+   int               OpenTradesOf(const int pair) const
+     {
+      int count = 0;
+      for(int k = 0; k < m_ctx.trade_count; k++)
+         if(m_ctx.trades[k].engine == m_ctx.pairs[pair].engine && m_ctx.trades[k].base == m_ctx.pairs[pair].base)
+            count++;
+      return(count);
+     }
+
+   //--- PRD 16 B55: an engine whose rule closes its own trades is asked, on its newest closed bar, about each open
+   //    trade of the pair that opened before that bar closed. A real one is closed at the market with the label
+   //    "rule" (asked again until it is gone: ManageLive); a paper one at the quote. Adopted trades are left to
+   //    their stop, target and time exit
+   void              RuleExits(const int pair, const CNkEngine *engine, const CBarCtx &x, const datetime now)
+     {
+      if(x.n == 0)
+         return;
+      datetime bar_close = x.t[x.n - 1] + x.tf_s;
+      for(int k = m_ctx.trade_count - 1; k >= 0; k--)
+        {
+         if(m_ctx.trades[k].engine != m_ctx.pairs[pair].engine || m_ctx.trades[k].base != m_ctx.pairs[pair].base
+            || m_ctx.trades[k].adopted || StringLen(m_ctx.trades[k].pending_close) > 0
+            || m_ctx.trades[k].open_time >= bar_close)
+            continue;
+         string why;
+         if(!engine.ExitNow(x, x.n - 1, m_ctx.trades[k].side, m_ctx.trades[k].open_time, why))
+            continue;
+         string text = (m_ctx.trades[k].paper ? "paper trade " : "position ") + IntegerToString((long)m_ctx.trades[k].ticket)
+                       + " rule exit: " + why;
+         Note(pair, text);
+         m_ctx.notify.Log(m_ctx.EngineLabel(m_ctx.trades[k].engine) + " " + m_ctx.trades[k].base + ": " + text);
+         if(m_ctx.trades[k].paper)
+           {
+            NkTick tick;
+            if(NkGetTick(m_ctx.pairs[pair].spec.name, m_ctx.clock, tick))
+               ClosePaper(k, "rule", (m_ctx.trades[k].side == NK_BUY ? tick.bid : tick.ask), now);
+           }
+         else
+            TryClose(k, "rule", now);
+        }
+     }
+
+   //--- B54 (2): what the size of a pair's signal carried against the risk set for it, for the panel. A decision
+   //    that stopped before the size leaves the numbers of the one before
+   void              NoteRisk(const int pair, const NkEntry &e)
+     {
+      if(pair < 0 || pair >= m_ctx.pair_count || !(e.set_pct > 0))
+         return;
+      m_ctx.pairs[pair].risk_set_pct = e.set_pct;
+      m_ctx.pairs[pair].risk_size_pct = e.size_pct;
      }
 
    //--- the last decision of a pair, for the panel and the journal (EA-FR-14)
@@ -462,6 +524,7 @@ public:
         }
       NkEntry e;
       Entry::Decide(m_ctx, signal, e);
+      NoteRisk(signal.pair, e);
       if(!e.ok)
         {
          string text = "signal " + signal.id + " blocked (" + e.stage + "): " + e.reason;
@@ -511,6 +574,7 @@ public:
         }
       NkEntry e;
       Entry::Decide(m_ctx, signal, e);
+      NoteRisk(signal.pair, e);
       if(!e.ok)
         {
          string text = "approved signal " + signal.id + " not sent (" + e.stage + "): " + e.reason;
@@ -1090,6 +1154,12 @@ public:
             TryClose(i, "time", now);
             continue;
            }
+         //--- B55: a rule exit that was decided is asked again until the position is gone
+         if(m_ctx.trades[i].pending_close == "rule")
+           {
+            TryClose(i, "rule", now);
+            continue;
+           }
          //--- then the broker-side stop and target (principle 1)
          if(!(held_sl > 0) || !(held_tp > 0))
            {
@@ -1263,6 +1333,8 @@ public:
             seen[k] = true;
             if(m_ctx.trades[k].engine < 0 || m_ctx.trades[k].engine >= m_ctx.engine_count)
                continue;
+            if(m_ctx.engines[m_ctx.trades[k].engine].HasRuleExits())
+               continue;                           // B55: E7 and E8 trades are no group's: their rules exit them
             if(StringLen(m_ctx.trades[k].pending_close) > 0)
                closing = true;                     // on its way out (a time exit, a group exit): not counted again
             NkGroupLeg leg;

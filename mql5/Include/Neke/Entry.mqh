@@ -60,6 +60,8 @@ public:
       e.volume = 0.0;
       e.risk_pct = 0.0;
       e.risk_amount = 0.0;
+      e.set_pct = 0.0;
+      e.size_pct = 0.0;
       e.live = signal;
       e.tick.bid = 0.0;
       e.tick.ask = 0.0;
@@ -157,6 +159,8 @@ public:
          //--- a loss limit switches real trading off; paper trading has nothing to protect
          Refuse(e, "risk", risk.reason, (risk.verdict == NK_FORCE_OFF && !paper));
          e.risk_pct = risk.risk_pct;
+         e.set_pct = risk.set_pct;         // B54: for the panel's warning, also when the size was refused
+         e.size_pct = risk.size_pct;
          return;
         }
       //--- 6. size
@@ -171,6 +175,8 @@ public:
       e.volume = risk.volume;
       e.risk_pct = risk.risk_pct;
       e.risk_amount = risk.risk_amount;
+      e.set_pct = risk.set_pct;
+      e.size_pct = risk.size_pct;
      }
   };
 

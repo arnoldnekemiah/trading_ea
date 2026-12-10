@@ -21,6 +21,12 @@ bool NkIsCryptoBase(const string base)
    return(false);
   }
 
+//--- PRD 16 B55: a US index CFD, by our name. The forex weekend rule does not apply to it, and it holds no currency
+bool NkIsIndexBase(const string base)
+  {
+   return(base == "USTEC" || base == "US500" || base == "US30");
+  }
+
 //--- the one crypto pair the EA trades is BTCUSD (owner decision 2026-11-18, PRD section 16 B28); "" when the
 //    symbol may be traded, else why not
 string NkCryptoRefused(const string base)
@@ -113,6 +119,7 @@ bool NkReadSpec(const string symbol, const string base, NkSpec &spec)
    spec.base = base;
    spec.ok = false;
    spec.crypto = NkIsCryptoBase(base);
+   spec.index = NkIsIndexBase(base);
    spec.max_spread_points = 0.0;
    spec.deviation_points = 10;
    if(StringLen(symbol) == 0 || !SymbolInfoInteger(symbol, SYMBOL_EXIST))

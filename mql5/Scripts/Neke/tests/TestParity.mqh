@@ -33,6 +33,16 @@ string NkReasonKind(const string reason)
    return(s);
   }
 
+//--- where a fixture file is: the terminal's MQL5/Files (0) or the common Files folder (FILE_COMMON)
+int NkOpenFixtureFlags(const string name)
+  {
+   int flags = 0;
+   int h = NkOpenFixture(name, flags);
+   if(h != INVALID_HANDLE)
+      FileClose(h);
+   return(flags);
+  }
+
 int NkOpenFixture(const string name, int &flags)
   {
    flags = 0;
@@ -45,7 +55,9 @@ int NkOpenFixture(const string name, int &flags)
    return(h);
   }
 
-void NkParityOne(CNkTestKit &t, CNkEngine *engine, const string base)
+//--- `min_rows`, `min_months`: what the fixture must cover (E7 and E8 are checked on the bars they look at only)
+void NkParityOne(CNkTestKit &t, CNkEngine *engine, const string base, const int min_rows = 20000,
+                 const double min_months = 12.0)
   {
    string tf_name = NkTfName(engine.tf);
    string bars_file = base + "-" + tf_name + "-bars.csv";
@@ -77,10 +89,12 @@ void NkParityOne(CNkTestKit &t, CNkEngine *engine, const string base)
    spec.tick_size = spec.point;
    spec.tick_value = 1.0;
    spec.crypto = NkIsCryptoBase(base);
+   spec.index = NkIsIndexBase(base);
    spec.vol_min = 0.01;
    spec.vol_max = 200.0;
    spec.vol_step = 0.01;
    spec.ok = true;
+   x.point = spec.point;
    engine.Prepare(x);
    int h = NkOpenFixture(expected_file, flags);
    if(h == INVALID_HANDLE)
@@ -167,10 +181,69 @@ void NkParityOne(CNkTestKit &t, CNkEngine *engine, const string base)
    string summary = StringFormat("%d bars over %.1f months, %d signals, differences: signal %d, levels %d, reason %d, "
                                  "missing bars %d", rows, months, signals, signal_diffs, price_diffs, reason_diffs, missing);
    Print("Neke tests: parity ", who, ": ", summary);
-   t.Check(rows > 20000 && months >= 12.0, who + ": at least 12 months of bars", summary);
+   t.Check(rows > min_rows && months >= min_months, who + StringFormat(": at least %.0f months of bars", min_months),
+           summary);
    t.Check(signals > 3, who + ": the period holds signals", summary);
    t.Check(signal_diffs == 0 && price_diffs == 0 && reason_diffs == 0 && missing == 0,
            who + ": identical decisions on every bar", summary);
+  }
+
+//--- PRD 16 B55: an engine's rule exits against the mirror's, bar for bar: would a buy, and a sell, be out here
+void NkParityExits(CNkTestKit &t, CNkEngine *engine, const string base)
+  {
+   string who = engine.name + " " + base + " exits";
+   int flags = 0;
+   CBarCtx x;
+   if(!NkLoadBarsCsv(NK_PARITY_DIR + base + "-" + NkTfName(engine.tf) + "-bars.csv", (NkOpenFixtureFlags(
+                        base + "-" + NkTfName(engine.tf) + "-bars.csv")), PeriodSeconds(engine.tf), x))
+     {
+      t.Check(false, who + ": bars", "could not read the bars");
+      return;
+     }
+   int digits = 0;
+   double point = 0.0;
+   NkRecordedSpec(base, digits, point);
+   x.point = point;
+   engine.Prepare(x);
+   int h = NkOpenFixture(engine.name + "-" + base + "-exits.csv", flags);
+   if(h == INVALID_HANDLE)
+     {
+      t.Check(false, who + ": expected exits", engine.name + "-" + base + "-exits.csv not found");
+      return;
+     }
+   int rows = 0, buys = 0, sells = 0, diffs = 0, missing = 0;
+   string why;
+   while(!FileIsEnding(h))
+     {
+      string cols[];
+      if(StringSplit(FileReadString(h), ',', cols) != 3)
+         continue;
+      datetime when = (datetime)StringToInteger(cols[0]);
+      if(when <= 0)
+         continue;
+      rows++;
+      int i = x.LowerBound(when);
+      if(i >= x.n || x.t[i] != when)
+        {
+         missing++;
+         continue;
+        }
+      bool buy = engine.ExitNow(x, i, NK_BUY, 0, why);
+      bool sell = engine.ExitNow(x, i, NK_SELL, 0, why);
+      buys += buy ? 1 : 0;
+      sells += sell ? 1 : 0;
+      if(buy != (cols[1] == "1") || sell != (cols[2] == "1"))
+        {
+         diffs++;
+         if(diffs <= 5)
+            t.Check(false, who + " at " + cols[0], StringFormat("mirror %s/%s, EA %d/%d", cols[1], cols[2], buy, sell));
+        }
+     }
+   FileClose(h);
+   string summary = StringFormat("%d bars, buy exits %d, sell exits %d, differences %d, missing bars %d", rows, buys,
+                                 sells, diffs, missing);
+   Print("Neke tests: parity ", who, ": ", summary);
+   t.Check(rows > 1000 && buys > 100 && diffs == 0 && missing == 0, who + ": identical on every bar", summary);
   }
 
 void NkTestParity(CNkTestKit &t)
@@ -202,6 +275,17 @@ void NkTestParity(CNkTestKit &t)
    NkParityOne(t, scalper, "XAUUSD");
    NkParityOne(t, scalper, "BTCUSD");   // BTCUSD's bars include weekends: the weekday rule is checked here
    delete scalper;
+   //--- E7 and E8, on the broker's own index bars: against the Python mirror's decisions and rule exits (B55)
+   CNkNoiseArea *noise = NkMakeE7();
+   NkParityOne(t, noise, "USTEC", 1000, 4.0);
+   NkParityExits(t, noise, "USTEC");
+   delete noise;
+   CNkIndexDip *dip = NkMakeE8();
+   NkParityOne(t, dip, "USTEC", 1000, 60.0);
+   NkParityExits(t, dip, "USTEC");
+   NkParityOne(t, dip, "US500", 1000, 60.0);
+   NkParityExits(t, dip, "US500");
+   delete dip;
    t.End();
   }
 

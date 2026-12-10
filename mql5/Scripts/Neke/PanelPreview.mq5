@@ -1,6 +1,7 @@
 //+------------------------------------------------------------------+
 //| PanelPreview.mq5: the panel drawn from views written by hand,    |
-//| and a screenshot of each (PRD 16 B43). For checking the layout   |
+//| and a screenshot of each (PRD 16 B43, B54). For checking the     |
+//| layout                                                           |
 //| without an EA on a chart: it reads no account state and calls no |
 //| trading function. Run in the lab terminal:                       |
 //|   scripts/lab_terminal.sh script PanelPreview                    |
@@ -137,6 +138,104 @@ void Blocked(NkPanelView &v, const bool clicked)
      }
   }
 
+//--- B54: the engine's name of a code, for its tested record
+string EngineNameOf(const string code)
+  {
+   if(code == "E1L")
+      return("range_breakout_london");
+   if(code == "E1U")
+      return("range_breakout_us");
+   if(code == "E2")
+      return("order_block");
+   if(code == "E3")
+      return("supply_demand");
+   if(code == "E5")
+      return("volume_profile");
+   if(code == "E6")
+      return("overlap_scalper");
+   if(code == "E7")
+      return("noise_area");
+   if(code == "E8")
+      return("index_dip");
+   return("");
+  }
+
+void Result(NkPanelView &v, const int i, const int trades, const double r, const double net, const double size_pct = 0.0)
+  {
+   v.cells[i].live_trades = trades;
+   v.cells[i].live_r = r;
+   v.cells[i].live_net = net;
+   if(size_pct > 0)
+     {
+      v.cells[i].risk_set_pct = 0.5;
+      v.cells[i].risk_size_pct = size_pct;
+     }
+  }
+
+//--- B54: the owner's demo of about 140 USD in the third week of a forward test, every engine on. Gold and BTCUSD
+//    trades at the smallest lot carry several times the 0.5% set
+void Owner(NkPanelView &v, const bool results)
+  {
+   Quiet(v);
+   v.equity = 131.62;
+   v.day_pct = -3.1;
+   v.day_limit = 20;
+   v.drawdown_pct = 44.5;
+   v.status = "Mode: Auto. Waiting for a signal.";
+   v.account = "Demo account 12345678 | news: calendar";
+   v.forward_since = D'2026.12.10';
+   v.now = D'2026.12.24 14:00';
+   v.show_results = results;
+   for(int i = 0; i < v.pair_count; i++)
+     {
+      NkPairTested rec;
+      v.cells[i].tested = NkPairRecordFor(EngineNameOf(v.cells[i].code), v.cells[i].base, rec);
+      v.cells[i].tested_trades = rec.trades;
+      v.cells[i].tested_pf = rec.pf;
+      v.cells[i].tested_avg_r = rec.avg_r;
+      v.cells[i].tested_sd_r = rec.sd_r;
+      v.cells[i].tested_verdict = rec.verdict;
+     }
+   Result(v, 0, 3, 1.2, 4.10, 7.8);       // E1L XAUUSD
+   Result(v, 1, 1, -1.0, -0.66);          // E1L EURUSD
+   Result(v, 5, 6, -2.3, -9.80, 8.4);     // E1U XAUUSD
+   Result(v, 6, 2, 0.7, 1.95, 3.4);       // E1U BTCUSD
+   Result(v, 7, 2, 0.5, 1.40, 7.8);       // E2 XAUUSD
+   Result(v, 11, 1, 2.0, 1.31);           // E3 XAUUSD
+   Result(v, 16, 9, -3.1, -14.20, 7.8);   // E6 XAUUSD
+   Result(v, 17, 7, -2.0, -5.10, 3.4);    // E6 BTCUSD
+   v.cells[17].paper_trades = 4;
+   v.cells[17].paper_r = 0.6;
+   v.rows[0] = "No open EA trades.";
+   v.warn0 = NkRiskWarning(v);
+  }
+
+//--- B55: the same with E7 and E8 on the two indices: 21 pairs, 8 engines. On about 140 USD their smallest lots
+//    carry a fifth to a quarter of the account at a usual stop
+void Indices(NkPanelView &v, const bool results)
+  {
+   Owner(v, results);
+   Cell(v, "E7", "USTEC", "E7 Noise area", "inside the noise area (25841.2 to 26112.9, VWAP 25990.1)");
+   Cell(v, "E8", "USTEC", "E8 Index dip", "no dip: RSI(2) 61.4");
+   Cell(v, "E8", "US500", "E8 Index dip", "the rule is in a position", true, 0, 1);
+   for(int i = 18; i < v.pair_count; i++)
+     {
+      NkPairTested rec;
+      v.cells[i].tested = NkPairRecordFor(EngineNameOf(v.cells[i].code), v.cells[i].base, rec);
+      v.cells[i].tested_trades = rec.trades;
+      v.cells[i].tested_pf = rec.pf;
+      v.cells[i].tested_avg_r = rec.avg_r;
+      v.cells[i].tested_sd_r = rec.sd_r;
+      v.cells[i].tested_verdict = rec.verdict;
+     }
+   Result(v, 18, 2, 1.1, 0.0, 18.4);      // E7 USTEC: the smallest lot carried 18% of 140 USD
+   Result(v, 20, 1, 0.9, 0.0, 12.9);      // E8 US500
+   v.cells[18].live_net = 3.80;
+   v.cells[20].live_net = 2.40;
+   v.status = "Mode: Auto. Waiting for a signal.";
+   v.warn0 = NkRiskWarning(v);
+  }
+
 string Shot(const NkPanelView &v, const string name, const int selected, const int scale)
   {
    CNkPanel *panel = new CNkPanel;
@@ -211,6 +310,14 @@ void OnStart()
    out += Shot(v, "blocked", -1, 0) + "\r\n";
    Blocked(v, false);
    out += Shot(v, "wrapped", -1, 0) + "\r\n";
+   Owner(v, true);
+   out += Shot(v, "results", -1, 0) + "\r\n";
+   Owner(v, false);
+   out += Shot(v, "results-box", 5, 0) + "\r\n";
+   Indices(v, false);
+   out += Shot(v, "indices", 18, 0) + "\r\n";
+   Indices(v, true);
+   out += Shot(v, "indices-results", 20, 0) + "\r\n";
    out += Sweep(v) + "\r\n";
    int h = FileOpen("NekePreview\\result.txt", FILE_WRITE | FILE_TXT | FILE_ANSI);
    if(h != INVALID_HANDLE)

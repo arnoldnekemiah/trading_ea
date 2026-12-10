@@ -32,6 +32,7 @@ class Spec:
     vol_step: float = 0.01
     max_spread_points: float = 0.0
     crypto: bool = False
+    index: bool = False  # a US index CFD (PRD 16 B55): the weekend rule does not apply
 
 
 @dataclass
@@ -78,6 +79,9 @@ class Size:
     volume: float = 0.0
     risk_amount: float = 0.0
     loss_per_lot: float = 0.0
+    # B54: what the size loses at the stop; under the smallest lot, what that lot would lose (also when it is
+    # refused); 0 when unknown
+    carried: float = 0.0
     reason: str = ""
 
 
@@ -126,6 +130,7 @@ def size_position(
         vol = spec.vol_max
     if vol < spec.vol_min - 1e-12:
         min_risk = spec.vol_min * lpl
+        out.carried = min_risk
         if min_lot_max_risk_pct > 0 and equity > 0 and min_risk <= equity * min_lot_max_risk_pct / 100.0:
             out.volume = spec.vol_min
             out.risk_amount = min_risk
@@ -142,6 +147,7 @@ def size_position(
         return out
     out.volume = vol
     out.risk_amount = risk_amount
+    out.carried = vol * lpl
     return out
 
 
@@ -436,7 +442,20 @@ def news_blackout(
     return ""
 
 
-def check_entry(
+@dataclass
+class RiskDecision:
+    """NkRiskDecision. `set_pct` and `size_pct` (B54) are for the panel only: the risk % set for the trade and the
+    risk % its size carries (Size.carried over the equity); both 0 when the check stopped before the size."""
+
+    verdict: str
+    reason: str
+    volume: float
+    risk_pct: float
+    set_pct: float = 0.0
+    size_pct: float = 0.0
+
+
+def check_entry_full(
     base: str,
     side: int,
     entry: float,
@@ -451,19 +470,19 @@ def check_entry(
     now_utc: int,
     events: list[tuple[int, str]] | None,
     loss_per_lot: float,
-) -> tuple[str, str, float, float]:
-    """NkCheckEntry, in the PRD's order (EA-FR-19). Returns (verdict, reason, volume, risk_pct)."""
+) -> RiskDecision:
+    """NkCheckEntry, in the PRD's order (EA-FR-19), with the two numbers of B54."""
     breach = account_breach(s, c)
     if breach:
-        return FORCE_OFF, breach, 0.0, 0.0
+        return RiskDecision(FORCE_OFF, breach, 0.0, 0.0)
     if s.open_total >= c.max_open_total:
-        return BLOCK, f"open trades {s.open_total} >= max {c.max_open_total}", 0.0, 0.0
+        return RiskDecision(BLOCK, f"open trades {s.open_total} >= max {c.max_open_total}", 0.0, 0.0)
     if s.open_on_symbol >= c.max_open_per_symbol:
-        return BLOCK, f"open trades on {base} >= max {c.max_open_per_symbol}", 0.0, 0.0
+        return RiskDecision(BLOCK, f"open trades on {base} >= max {c.max_open_per_symbol}", 0.0, 0.0)
     # B40: the non-goal "no averaging down". A position is added only to a group that is not in loss
     if c.no_add_to_losing_group and s.group_open > 0 and s.group_net < 0:
         name = "buy" if side > 0 else "sell"
-        return (
+        return RiskDecision(
             BLOCK,
             f"the {s.group_open} open {name} {base} trade(s) are in loss together ({s.group_net:.2f}): "
             "no adding to a losing group",
@@ -471,16 +490,23 @@ def check_entry(
             0.0,
         )
     if s.trades_today >= c.max_trades_per_symbol_per_day:
-        return BLOCK, f"already traded {base} today", 0.0, 0.0
+        return RiskDecision(BLOCK, f"already traded {base} today", 0.0, 0.0)
     if expires > 0 and now_utc >= expires:
-        return BLOCK, "window already closed", 0.0, 0.0
+        return RiskDecision(BLOCK, "window already closed", 0.0, 0.0)
     spread = normalize((ask - bid) / spec.point, 1) if spec.point > 0 else 0.0
     if not spec.max_spread_points > 0:
-        return BLOCK, f"max spread for {base} not set", 0.0, 0.0
+        return RiskDecision(BLOCK, f"max spread for {base} not set", 0.0, 0.0)
     if spread > spec.max_spread_points:
-        return BLOCK, f"spread {nk_num(spread, 1)} pts > max {nk_num(spec.max_spread_points, 1)}", 0.0, 0.0
-    if c.weekend_rule and not spec.crypto and ck.weekend_blocked(now_utc, c.friday_cutoff_min, c.sunday_open_min):
-        return BLOCK, "forex weekend rule", 0.0, 0.0
+        return RiskDecision(
+            BLOCK, f"spread {nk_num(spread, 1)} pts > max {nk_num(spec.max_spread_points, 1)}", 0.0, 0.0
+        )
+    if (
+        c.weekend_rule
+        and not spec.crypto
+        and not spec.index
+        and ck.weekend_blocked(now_utc, c.friday_cutoff_min, c.sunday_open_min)
+    ):
+        return RiskDecision(BLOCK, "forex weekend rule", 0.0, 0.0)
     if (
         spec.crypto
         and c.crypto_block_over_rollover
@@ -488,25 +514,39 @@ def check_entry(
         and c.rollover_utc_min >= 0
         and crosses_rollover(now_utc, expires, c.rollover_utc_min)
     ):
-        return BLOCK, "crypto trade would be held over rollover (swap)", 0.0, 0.0
+        return RiskDecision(BLOCK, "crypto trade would be held over rollover (swap)", 0.0, 0.0)
     if c.news_enabled and events is not None:
         event = news_blackout(events, base, now_utc, c.news_minutes_before, c.news_minutes_after)
         if event:
-            return BLOCK, "news blackout: " + event, 0.0, 0.0
+            return RiskDecision(BLOCK, "news blackout: " + event, 0.0, 0.0)
     exposure = exposure_block(base, side, s, c.max_same_currency_direction)
     if exposure:
-        return BLOCK, exposure, 0.0, 0.0
+        return RiskDecision(BLOCK, exposure, 0.0, 0.0)
     risk_pct = effective_risk_pct(base_risk_pct(c, base), s.drawdown_pct, atr_ratio, c)
     size = size_position(s.equity, risk_pct, entry, sl, spec, loss_per_lot, c.min_lot_max_risk_pct)
+    size_pct = size.carried / s.equity * 100.0 if s.equity > 0 else 0.0
     if not size.volume > 0:
-        return BLOCK, size.reason or "zero size", 0.0, risk_pct
+        return RiskDecision(BLOCK, size.reason or "zero size", 0.0, risk_pct, risk_pct, size_pct)
     if c.max_open_risk_pct > 0 and s.equity > 0:
         total = s.open_risk_pct + size.risk_amount / s.equity * 100.0
         if total > c.max_open_risk_pct:
-            return BLOCK, f"open risk would be {total:.2f}% of equity > max", 0.0, 0.0
+            return RiskDecision(BLOCK, f"open risk would be {total:.2f}% of equity > max", 0.0, 0.0, risk_pct, size_pct)
     ahead = loss_limit_block(s, c, size.risk_amount / s.equity * 100.0 if s.equity > 0 else risk_pct)
     if ahead:
-        return BLOCK, ahead, 0.0, 0.0
+        return RiskDecision(BLOCK, ahead, 0.0, 0.0, risk_pct, size_pct)
     if size.reason:
-        return ALLOW, size.reason, size.volume, (size.risk_amount / s.equity * 100.0 if s.equity > 0 else risk_pct)
-    return ALLOW, "", size.volume, risk_pct
+        return RiskDecision(
+            ALLOW,
+            size.reason,
+            size.volume,
+            (size.risk_amount / s.equity * 100.0 if s.equity > 0 else risk_pct),
+            risk_pct,
+            size_pct,
+        )
+    return RiskDecision(ALLOW, "", size.volume, risk_pct, risk_pct, size_pct)
+
+
+def check_entry(*args, **kwargs) -> tuple[str, str, float, float]:
+    """check_entry_full as the reference's cases read it: (verdict, reason, volume, risk_pct)."""
+    d = check_entry_full(*args, **kwargs)
+    return d.verdict, d.reason, d.volume, d.risk_pct

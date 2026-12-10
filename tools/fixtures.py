@@ -2,6 +2,7 @@
 
     python -m tools.fixtures reference   # needs the old bot: recompute every expected value from the reference
     python -m tools.fixtures mql5        # from the committed fixtures: the MQL5 case files and the parity CSVs
+    python -m tools.fixtures index       # needs the broker's index bars (tools/research/store.py): E7 and E8
 
 `reference` writes tests/fixtures/*.json and tests/fixtures/parity/*.csv.gz (committed, so CI needs neither the
 old bot nor MetaTrader). `mql5` turns them into mql5/Scripts/Neke/cases/*.mqh (committed: the test scripts
@@ -1070,6 +1071,107 @@ def _e6_expected(symbol: str) -> None:
     print(f"parity fixture overlap_scalper {symbol} (from the mirror): {len(frame)} bars, {n} signals")
 
 
+# ----------------------------------------------------------------------------- E7 and E8 (PRD 16 B55)
+
+INDEX_M1_FROM = "2026-07-01"  # E7's one-minute bars: the 14 full sessions before its first decision, and more
+INDEX_E7_DECIDE_FROM = (2026, 8, 1)
+INDEX_SOURCES = {"USTEC": "USTECm", "US500": "US500m"}  # our name: the broker's, in the research store
+INDEX_CASES = [("noise_area", "USTEC", "M1"), ("index_dip", "USTEC", "H1"), ("index_dip", "US500", "H1")]
+INDEX_COLUMNS = ["time_utc", "signal", "side", "entry", "sl", "tp", "expires_utc", "reason"]
+
+
+def _hourly(bars):
+    """One-minute bars -> H1 bars as the server builds them (tests/test_index_engines.py hourly)."""
+    agg = bars.resample("1h", label="left", closed="left").agg(
+        {"open": "first", "high": "max", "low": "min", "close": "last", "spread": "last", "tick_volume": "sum"}
+    )
+    return agg.dropna(subset=["open"])
+
+
+def index_bars() -> None:
+    """The recorded index bars E7 and E8 are checked on, from the broker's own history (the research store):
+    USTEC's one-minute bars from INDEX_M1_FROM, and USTEC's and US500's H1 bars over everything the store has."""
+    from tools.research import store
+
+    out = FIXTURES / "parity"
+    for base, symbol in INDEX_SOURCES.items():
+        bars, _ = store.load(symbol)
+        frames = {"H1": _hourly(bars)}
+        if base == "USTEC":
+            frames["M1"] = bars[bars.index >= INDEX_M1_FROM]
+        for tf, b in frames.items():
+            frame = b[["open", "high", "low", "close", "spread", "tick_volume"]].copy()
+            frame.insert(0, "time_utc", store.seconds(b.index))
+            frame["spread"] = frame["spread"].astype(int)
+            frame["tick_volume"] = frame["tick_volume"].astype("int64")
+            with gzip.open(out / f"{base}-{tf}-bars.csv.gz", "wt", newline="") as f:
+                frame.to_csv(f, index=False, float_format="%.2f")
+            print(f"parity bars {base} {tf}: {len(frame)} bars")
+
+
+def index_decisions(engine_name: str, base: str, bars):
+    """What the mirror of E7 or E8 decides at each bar it looks at, and whether a buy and a sell would be out there
+    by its rule. Returns (decisions, exits)."""
+    import pandas as pd
+
+    from tools.mirror import engines as me
+    from tools.mirror import indicators as ind
+    from tools.pairs import SPECS
+
+    digits, point = SPECS[base]
+    engine = me.NoiseArea() if engine_name == "noise_area" else me.IndexDip()
+    x = ind.BarCtx(
+        engine.tf_s,
+        bars["time_utc"].astype(int).tolist(),
+        bars["open"].tolist(),
+        bars["high"].tolist(),
+        bars["low"].tolist(),
+        bars["close"].tolist(),
+        bars["spread"].astype(int).tolist(),
+    )
+    x.v = bars["tick_volume"].astype(float).tolist()
+    x.point = point
+    engine.prepare(x)
+    spec = me.Spec(base, base, digits, point)
+    decide_from = int(datetime(*INDEX_E7_DECIDE_FROM, tzinfo=UTC).timestamp()) if engine_name == "noise_area" else 0
+    rows, exits = [], []
+    for i in range(x.n):
+        if x.t[i] < decide_from or not engine.wants(x.t[i]):
+            continue
+        d = engine.evaluate(x, i, me.bar_tick(x, i, spec), spec)
+        if d.has_signal:
+            rows.append((x.t[i], 1, me.side_name(d.side), d.entry, d.sl, d.tp, d.expires, d.reason))
+        else:
+            rows.append((x.t[i], 0, "", float("nan"), float("nan"), float("nan"), 0, d.reason))
+        exits.append((x.t[i], int(engine.exit_now(x, i, me.BUY)), int(engine.exit_now(x, i, me.SELL))))
+    return (
+        pd.DataFrame(rows, columns=INDEX_COLUMNS),
+        pd.DataFrame(exits, columns=["time_utc", "exit_buy", "exit_sell"]),
+    )
+
+
+def index_expected() -> None:
+    """E7 and E8 have no reference in trading_bot: their expected decisions on the recorded bars come from the
+    Python mirror, which is checked against the research code that judged the rules (tests/test_index_engines.py)."""
+    import pandas as pd
+
+    from tools.pairs import SPECS
+
+    out = FIXTURES / "parity"
+    for engine_name, base, tf in INDEX_CASES:
+        with gzip.open(out / f"{base}-{tf}-bars.csv.gz", "rt") as f:
+            bars = pd.read_csv(f)
+        decisions, exits = index_decisions(engine_name, base, bars)
+        digits = SPECS[base][0]
+        with gzip.open(out / f"{engine_name}-{base}-expected.csv.gz", "wt", newline="") as f:
+            decisions.to_csv(f, index=False, float_format=f"%.{digits}f")
+        with gzip.open(out / f"{engine_name}-{base}-exits.csv.gz", "wt", newline="") as f:
+            exits.to_csv(f, index=False)
+        n = int(decisions["signal"].sum())
+        print(f"parity fixture {engine_name} {base} (from the mirror): {len(decisions)} bars, {n} signals, "
+              f"{int(exits['exit_buy'].sum())} buy and {int(exits['exit_sell'].sum())} sell exits")  # fmt: skip
+
+
 def write_mql5_files() -> None:
     """Plain CSV copies of the recorded bars and expected decisions, where MQL5 scripts can read them."""
     src = FIXTURES / "parity"
@@ -1100,7 +1202,12 @@ def main(argv: list[str]) -> int:
         write_mql5_files()
     elif what == "mql5":
         e6_expected()
+        index_expected()
         write_mql5_cases()
+        write_mql5_files()
+    elif what == "index":
+        index_bars()
+        index_expected()
         write_mql5_files()
     else:
         print(__doc__)

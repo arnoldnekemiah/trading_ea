@@ -59,6 +59,8 @@ SPECS = {
     "GBPUSD": (5, 0.00001),
     "USDJPY": (3, 0.001),
     "BTCUSD": (2, 0.01),
+    "USTEC": (2, 0.01),  # PRD 16 B55: the index CFDs of E7 and E8 (Exness: USTECm, US500m)
+    "US500": (2, 0.01),
 }
 
 

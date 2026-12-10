@@ -170,6 +170,7 @@ void NkTestRisk(CNkTestKit &t)
       spec.vol_max = NK_CHECK_CASES[i][40];
       spec.vol_step = NK_CHECK_CASES[i][41];
       spec.crypto = (NK_CHECK_CASES[i][45] != 0);
+      spec.index = false;                   // the reference has no index CFD (PRD 16 B55)
       NkAccountState s;
       NkAccountStateClear(s);
       s.equity = NK_CHECK_CASES[i][9];
@@ -284,6 +285,7 @@ void NkTestRisk(CNkTestKit &t)
    g_spec.vol_step = 0.01;
    g_spec.max_spread_points = 300.0;
    g_spec.crypto = false;
+   g_spec.index = false;
    NkRiskConfig gc;
    NkRiskDefaults(gc);
    t.Check(!gc.no_add_to_losing_group && !gc.group_exits && gc.max_open_per_symbol == 1,
@@ -455,6 +457,7 @@ void NkTestRisk(CNkTestKit &t)
    e_spec.vol_step = 0.01;
    e_spec.max_spread_points = 15.0;
    e_spec.crypto = false;
+   e_spec.index = false;
    datetime r_now = (datetime)1763400000;
    NkRiskConfig rc;
    NkRiskDefaults(rc);
@@ -636,6 +639,44 @@ void NkTestRisk(CNkTestKit &t)
    t.EqualS(NkRiskSymbolUnknown(vc, r_bases, 0), "EURUSD", "with no engine switched on, any name is unknown");
    NkParseRiskBySymbol("", vc);
    t.EqualS(NkRiskSymbolUnknown(vc, r_bases, 0), "", "no list: nothing to check");
+   //--- B54 (2): the risk set for a trade and the risk its size carries, for the panel only
+   //    (tests/test_risk_warning.py, same numbers). Gold buy 2000, stop 1995: 500 USD a lot, the smallest lot 5 USD
+   NkRiskConfig wc;
+   NkRiskDefaults(wc);
+   wc.max_open_total = 6;
+   wc.max_open_per_symbol = 6;
+   wc.max_trades_per_symbol_per_day = 6;
+   wc.news_enabled = false;
+   NkAccountState ws;
+   NkAccountStateClear(ws);
+   ws.equity = 10000.0;
+   NkRiskDecision wd;
+   NkCheckEntry(g_signal, g_spec, g_tick, wc, ws, (datetime)1763400000, NULL, 500.0, wd);
+   t.Check(wd.verdict == NK_ALLOW && MathAbs(wd.volume - 0.10) < 1e-9, "an ordinary size: 0.10 lots");
+   t.Near(wd.set_pct, 0.5, 1e-9, "... set 0.5%");
+   t.Near(wd.size_pct, 0.5, 1e-9, "... and the size carries 0.5% (0.10 x 500 = 50 USD of 10,000)");
+   ws.equity = 9990.0;
+   NkCheckEntry(g_signal, g_spec, g_tick, wc, ws, (datetime)1763400000, NULL, 500.0, wd);
+   t.Near(wd.volume, 0.09, 1e-9, "49.95 USD is 0.0999 lots: rounded down to 0.09");
+   t.Near(wd.size_pct, 45.0 / 9990.0 * 100.0, 1e-9, "... which carries 45 USD, less than was set");
+   ws.equity = 100.0;
+   NkCheckEntry(g_signal, g_spec, g_tick, wc, ws, (datetime)1763400000, NULL, 500.0, wd);
+   t.EqualL((long)wd.verdict, (long)NK_BLOCK, "100 USD, no smallest-lot rule: refused");
+   t.Near(wd.set_pct, 0.5, 1e-9, "... set 0.5%");
+   t.Near(wd.size_pct, 5.0, 1e-9, "... and the smallest lot would have carried 5%: refused, and still shown");
+   wc.min_lot_max_risk_pct = 10.0;
+   NkCheckEntry(g_signal, g_spec, g_tick, wc, ws, (datetime)1763400000, NULL, 500.0, wd);
+   t.Check(wd.verdict == NK_ALLOW && MathAbs(wd.volume - 0.01) < 1e-9, "with MinLotMaxRiskPct 10: the smallest lot");
+   t.Near(wd.size_pct, 5.0, 1e-9, "... carrying 5%, ten times the 0.5% set");
+   ws.equity = 10000.0;
+   ws.open_risk_pct = 1.8;
+   wc.max_open_risk_pct = 2.0;
+   NkCheckEntry(g_signal, g_spec, g_tick, wc, ws, (datetime)1763400000, NULL, 500.0, wd);
+   t.EqualL((long)wd.verdict, (long)NK_BLOCK, "refused after the size, by the open-risk cap");
+   t.Check(MathAbs(wd.set_pct - 0.5) < 1e-9 && MathAbs(wd.size_pct - 0.5) < 1e-9, "... both numbers are kept");
+   ws.open_total = 6;
+   NkCheckEntry(g_signal, g_spec, g_tick, wc, ws, (datetime)1763400000, NULL, 500.0, wd);
+   t.Check(wd.set_pct == 0.0 && wd.size_pct == 0.0, "refused before the size: both 0");
    t.End();
   }
 

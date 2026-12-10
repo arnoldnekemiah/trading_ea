@@ -879,3 +879,134 @@ worst:
 
 Nothing. The rule as specified would have turned the three 5 to 9.5 USD stop-outs of 30 November and 1 December
 into many 1 to 2 USD ones that add up to more.
+
+## Eleventh search: published rules on stock indices and daily bars (2026-12-09, PRD 16 B53)
+
+Owner's request, 2026-12-09: "This EA is not yet profitable, probably built poorly. Research algorithms we can use
+to make it profitable." The research, its sources and what the results mean for the account are in
+`docs/profitability-research.md`. This is the search itself.
+
+**Answer: two of five published rules stand, both on stock indices, and neither fits a 140 USD account.** The dip
+rule passes on the Nasdaq 100 and is not refuted on the S&P 500. The noise-area rule is not refuted on USTEC and
+fails on US500. The last half hour fails. The 200-day rule holds as a brake. The Bitcoin ensemble does not hold.
+
+It differs from the ten searches before it in three things: every candidate is a published rule at its published
+settings (no grid, nothing chosen on our data); the markets are stock indices and daily bars, where the research
+found evidence; and the bar is stricter, because by now 1,184 settings had been tried.
+
+### The candidates and the bar (fixed before any run)
+
+| | Rule | Published | Data |
+|---|---|---|---|
+| K1A | The last half hour: at 15:30 New York the price against the close before; out at 16:00; stop 0.5% | 2018 | The broker's M1 bars of US500m and USTECm, 1,344 sessions from 2021-07-19 (the server has no one-minute bars before); DE30m reported |
+| K1B | The noise area: looked at every half hour; beyond the band of the 14-day usual move and beyond the VWAP; out at the close; stop at the opposite band | May 2024 | The same |
+| K2 | The dip in an uptrend: 2-day RSI under 10 above the 200-day average; out above the 5-day average | 2008 | Public daily closes: Nasdaq 100 from 1986, S&P 500 from 2016; Nasdaq Composite and the broker's bars reported |
+| K3 | Long only above the 200-day average | 2007 | The same closes, BTCUSDT from 2017, gold from the broker's H1 bars |
+| K4 | The Bitcoin breakout ensemble: nine lookbacks of 5 to 360 days, sized to 25% volatility | April 2025 | BTCUSDT daily closes |
+
+- *Passes*: t of the average trade at least 3 on all the data; above zero after publication, at costs 1.5 times
+  higher and with the broker's overnight charge. *Not refuted*: above zero on all of those, t under 3. *Fails*:
+  anything else. K3 and K4 *hold* when, with the charge, they made money after publication and fell less than
+  the asset, on all the data and after publication.
+- Costs: K1 at the bid and ask of each bar's recorded spread, and 1.5 and 2 times wider. K2 and K3 0.02% a round
+  trip on public closes; Bitcoin 0.10% of each change. The overnight charge is the broker's own long swap as the
+  terminal gives it: 7.6% a year on US500m, 8.0% on USTECm, 4.5% on gold; 8% assumed for Bitcoin.
+- `python -m tools.research.index_intraday` and `python -m tools.research.daily_rules`, each doing its own
+  arithmetic on bars (not the old bot's backtester); `out/research/eleventh/k1.md` and `daily.md`.
+
+### K1, intraday momentum (average trade in 0.01% of the price, after the spread)
+
+| Rule | Index | Trades | Average trade | t | After publication | Spread 1.5 times wider | Before any spread | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| K1A | US500 | 1,343 | -2.91 | -4.76 | the same | -4.16 | -0.49 (t -0.79) | fails |
+| K1A | USTEC | 1,343 | -2.65 | -3.70 | the same | -3.77 | -0.51 (t -0.70) | fails |
+| K1B | US500 | 1,214 | +0.45 | 0.36 | +0.14 (567 trades) | -0.83 | +2.95 (t 2.33) | fails |
+| K1B | USTEC | 1,150 | +3.80 | 2.01 | +4.22 (533 trades, t 1.39) | +2.67 | +6.07 (t 3.21) | **not refuted** |
+| K1A | DE30 (reported) | 1,376 | -2.15 | -4.61 | the same | -3.52 | +0.65 (t 1.38) | |
+| K1B | DE30 (reported) | 1,493 | -1.87 | -1.73 | +0.75 (709 trades) | -3.36 | +1.09 (t 1.01) | |
+
+K1B on USTEC: 216 trades a year, 40% won, profit factor 1.21, the trades sum to +43.7% of the position's value in
+5.4 years, deepest fall 8.7%, Sharpe ratio 0.91 (0.94 after publication); +3.95, +4.44, +3.62, +4.58 and +4.42 in 2022 to 2026 (-1.03 in the five months of
+2021); +1.53 at twice the spread; +3.66 with the EA's Friday 20:00 UTC rule; the band alone, without the VWAP,
++3.76. A usual stop is 1.88% of the price away. Looked at after the run, and not part of the verdict: with every
+entry and every exit at a look filled one minute late, +2.85 (t 1.54); the same on US500, +0.04.
+
+### K2, the dip in an uptrend
+
+| Index | Data | Trades | A year | Won | Average trade | t | After publication (2009 on) | With the overnight charge | With a stop | Verdict |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Nasdaq 100 | 1986 to 2026 | 331 | 8.4 | 71% | +0.55% | 3.78 | 159 trades, +0.55%, t 4.01 | +0.44% (t 2.94) | 348 trades, +0.31% (t 2.27) | **passes** |
+| S&P 500 | 2016 to 2026 | 80 | 8.9 | 72% | +0.42% | 2.49 | all of it | +0.31% (t 1.79) | 86 trades, +0.28% (t 1.49) | **not refuted** |
+| Nasdaq Composite (reported) | 1971 to 2026 | 416 | 7.6 | 66% | +0.10% | 0.78 | 150 trades, +0.67%, t 4.87 | -0.03% | +0.09% | |
+| USTECm, the broker's bars (reported) | 2021-07 to 2026-12 | 42 | 11.3 | 71% | +0.83% | 3.75 | all of it | +0.72% | 43 trades, +0.46% (t 1.69) | |
+| US500m, the broker's bars (reported) | 2021-07 to 2026-12 | 43 | 11.5 | 77% | +0.67% | 3.66 | all of it | +0.57% | 45 trades, +0.50% (t 2.34) | |
+
+Worst trade: -29.3% (October 1987), -8.0% since 2009. The stop (3 times the 20-day average absolute daily change
+under the entry, 2.7% on the Nasdaq 100 on average) was hit 74 times in 348 trades. Before 2009 the rule lost on
+the Nasdaq Composite: 266 trades, -0.22% a trade.
+
+### K3 and K4, an asset held with a brake (growth a year; deepest fall)
+
+| Rule | Asset | From | The rule | With the overnight charge | Holding | After publication, with the charge / holding | Verdict |
+|---|---|---|---|---|---|---|---|
+| K3 | Nasdaq 100 | 1986-10 | +11.0%; 61% | +4.5%; 68% | +14.0%; 83% | +4.0%, fall 26% / +14.4%, fall 50% | holds |
+| K3 | S&P 500 | 2017-09 | +7.7%; 20% | +1.3%; 28% | +12.2%; 34% | the same | holds |
+| K3 | Nasdaq Composite (reported) | 1971-11 | +11.0%; 48% | +4.8%; 56% | +10.4%; 78% | +4.0%, fall 26% / +12.3%, fall 52% | holds |
+| K3 | Bitcoin | 2018-03 | +24.2%; 64% | +19.1%; 65% | +17.6%; 77% | the same | holds |
+| K3 | Gold, the broker's bars | 2019-04 | +12.8%; 28% | +9.0%; 32% | +14.9%; 35% | the same | holds |
+| K4 | Bitcoin | 2018-08 | +15.3%; 19% | +13.6%; 21% | +27.6%; 77% | -2.9% a year, fall 16% / -28.1% a year, fall 65% | does not hold |
+
+### What it shows
+
+- **The last half hour has decayed.** Before any spread it made -0.5 on both US indices in 2021 to 2026.
+- **The noise area finds something before costs on both US indices** (t 2.3 and 3.2), and the spread decides what
+  is left: nothing on US500, +3.8 on USTEC. A t of 2.0 is not proof: with six results carrying a t there is about
+  one chance in eight that the best of six worthless rules shows as much.
+- **The dip rule made the same +0.55% a trade on the Nasdaq 100 before its publication and after it.** With the
+  stop an EA order must carry it keeps +0.31% (t 2.27).
+- **The 200-day rule halves the falls and is not an edge.** On an index CFD the overnight charge takes more than
+  half of what it makes; on Bitcoin and gold it keeps most.
+- **K4 lost 5% in the 20 months after its publication while Bitcoin lost 43%.** The bar asks for money made after
+  publication, so it does not hold. It is one more try of the family that the ninth search's T tried.
+- **The account.** At the smallest lot a usual stop is 25 USD (K1B on USTEC), 37 USD (K2 on USTEC) and 18 USD
+  (K2 on US500): 13 to 26% of 140 USD. A trade risks 1% on about 2,500, 3,600 and 1,800 USD. With a stop on every
+  trade and 1% risked, the two rules together earn about 5% a year on the tested record.
+- **What MetaTrader records as a bar's spread is one number at every hour of the day** (40 points on US500 since
+  September 2026): the broker's quoted figure, not what each order paid. That is why the wider rows are read.
+
+### A fault found on the way
+
+The first export of US500 wrote every time an hour early: the lab terminal read the server as UTC+1 while it was
+starting (UTC+0 ten minutes later, for USTEC). The first K1 run therefore tested 08:30 to 15:00 New York, and it
+showed: every K1A trade of 2021 and 2022 lost exactly the spread. Those numbers are void. The export now takes the
+offset as an input and records it, `tools/research/store.py` refuses a file with another offset than the
+server's, and the study stops when the bars' daily pause is not at 17:00 New York. No rule, setting, cost or
+verdict was changed after any result was seen. The owner's own MetaTrader read UTC+0.0 on each of its last 14
+starts.
+
+### The independent review
+
+A reviewer who was not told the results wrote the five rules again from the PRD row and got identical trades,
+altered every bar after a decision without moving an earlier trade, and found no look-ahead and no error in a
+cost or a sign. Five small faults in what is reported beside the verdicts were found and put right before the
+numbers above were written: the deepest fall did not count a loss on the first day; the Sharpe ratio and the
+days' t left out the sessions without a trade (K1B on USTEC: 0.91, not 1.19); 174 session bars of 2023 carry a
+recorded spread of zero, now read as missing (it touched one K1A trade on each US index); the clock check read
+the year's pause and not each season's; a session without its first bar would have counted in no average (there
+is none in this data). No verdict changed. What stays as it was, by the PRD row: a stop is filled at its own
+price also when the price gaps through it, which flatters the "with a stop" rows of K2 on the broker's bars.
+
+### What is built, and what it is not
+
+Nothing in the EA: 0.13.0 stays. Built: the two study tools, the store for the lab's exports and the public
+closes, and their 38 tests. K1B on USTEC and K2 on USTEC and US500 may be built as experimental engines, off by
+default and in no preset (PRD B53): that is stage C, on the owner's word, after PRD decisions on the index
+symbols and their session clock, on holding over nights and weekends, on the stop and the target each order
+carries, and on room on the panel.
+
+**Built the same day on the owner's word (0.14.0, PRD 16 B55):** K1B as engine E7 on USTEC and K2 as engine E8 on
+USTEC and US500, experimental and off. Their Python mirrors take the trades of this search's own code (E7 all 793
+entries from 2023-02-15, E8 all 43 and 45); in the Strategy Tester on 2026-06-01 to 2026-12-08 every EA trade is one
+of this search's, and the four E7 signals it did not take were refused by the EA's rule against adding to a losing
+position. Their target, three times the stop distance, would have been reached by 2 of K1B's 1,150 trades and by none
+of K2's. Their record from now on: `python -m tools.tester.indexrecord forward`, once a week.

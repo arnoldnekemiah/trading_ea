@@ -8,6 +8,11 @@
 //| with its whole last reason, today's count and its switch; open   |
 //| EA trades with R so far and pending approvals with Yes / No and  |
 //| a countdown; warnings; Close all and Report.                     |
+//| B54: a button shows each pair's own result in the grid instead  |
+//| of its state; the box also shows the pair's live result, its     |
+//| tested record and verdict, and what its last size risked; a pair |
+//| whose size carried more than twice the set risk is in red, and   |
+//| the red line names it; a line tracks the forward test.           |
 //| Switching to Auto and closing all positions ask for a second     |
 //| click. Switching to Off or Watch never asks.                     |
 //| Not created in non-visual Strategy Tester runs (EA-NFR-4).       |
@@ -22,6 +27,7 @@
 #include <Controls\Label.mqh>
 #include <Controls\Panel.mqh>
 #include "PanelView.mqh"
+#include "PairRecord.mqh"
 #include "Context.mqh"
 #include "Trader.mqh"
 
@@ -34,7 +40,7 @@
 #define NK_PANEL_SYMBOL     64             // width of the grid's symbol column
 #define NK_PANEL_CELL       56             // a cell and the gap after it
 #define NK_PANEL_GRID       410            // where the selected pair's box starts
-#define NK_PANEL_BOX_ROWS   6              // the box's lines; the grid block is at least this tall
+#define NK_PANEL_BOX_ROWS   9              // the box's lines; the grid block is at least this tall (B54: 6 + 3)
 #define NK_PANEL_CHROME_W   10             // the dialog's own borders: MetaTrader does not scale them
 #define NK_PANEL_CHROME_H   34             // ... and its caption
 //--- every line is cut to NK_PANEL_CHARS (PanelView.mqh), with "...", or made to fit
@@ -112,7 +118,14 @@ private:
    CButton           m_switch;
    CLabel            m_box_state;
    CLabel            m_box_reason[NK_PANEL_BOX_LINES];
+   CLabel            m_box_live;         // B54: its live result, its tested record, what its size risked
+   CLabel            m_box_tested;
+   CLabel            m_box_risk;
    CLabel            m_box_bar;
+   CLabel            m_forward;          // B54 (4): only when ForwardTestSince is set
+   bool              m_has_forward;
+   CButton           m_results;          // B54 (1): the grid shows results / state
+   bool              m_show_results;
    CLabel            m_line[NK_PANEL_ROWS];      // an open trade, or a note
    CLabel            m_appr_lbl[NK_PANEL_ROWS];  // a signal that waits for Yes / No
    CButton           m_yes[NK_PANEL_ROWS];
@@ -357,7 +370,22 @@ private:
          v.cells[i].open = open;
          v.cells[i].reason = m_ctx.pairs[i].last_reason;
          v.cells[i].bar = m_ctx.pairs[i].last_reason_bar;
+         //--- B54 (2), (3)
+         v.cells[i].risk_set_pct = m_ctx.pairs[i].risk_set_pct;
+         v.cells[i].risk_size_pct = m_ctx.pairs[i].risk_size_pct;
+         NkPairTested rec;
+         v.cells[i].tested = NkPairRecordFor(m_ctx.EngineName(engine), m_ctx.pairs[i].base, rec);
+         v.cells[i].tested_trades = rec.trades;
+         v.cells[i].tested_pf = rec.pf;
+         v.cells[i].tested_avg_r = rec.avg_r;
+         v.cells[i].tested_sd_r = rec.sd_r;
+         v.cells[i].tested_verdict = rec.verdict;
         }
+      //--- B54 (1): each pair's closed trades in the period, totalled as the Report totals them
+      v.show_results = m_show_results;
+      v.forward_since = m_ctx.forward_since;
+      v.now = now;
+      PairResults(v);
       //--- approvals first, then the open EA trades, in the rows they share
       int row = 0;
       int approvals = MathMin(m_ctx.approval_count, m_ctx.trade_count > 0 ? NK_PANEL_ROWS - 1 : NK_PANEL_ROWS);
@@ -418,9 +446,51 @@ private:
       //--- first of all, in every mode: MetaTrader lets no order through, and what to do about it
       if(v.blocked != NK_TRADING_OK)
          w0 = NkBlockedLine(v.blocked) + (StringLen(w0) > 0 ? " | " + w0 : "");
+      //--- B54 (2): last, so that nothing that stops trading is pushed off the line by it
+      string risky = NkRiskWarning(v);
+      if(StringLen(risky) > 0)
+         w0 += (StringLen(w0) > 0 ? " | " : "") + risky;
       v.warn0_answer = NkWarnLines(w0, w1, v.warn0, v.warn1);
       v.account = StringFormat("%s account %I64d | news: %s", (m_ctx.demo ? "Demo" : "Real"), m_ctx.login,
                                m_ctx.news.Source());
+     }
+
+   //--- B54 (1): the ledger's rows of each pair, from ForwardTestSince when it is set. A row is a pair's when its
+   //    engine's name and its symbol are the pair's (as the daily count reads them, Context.mqh)
+   void              PairResults(NkPanelView &v)
+     {
+      NkReportRow live[NK_PANEL_PAIRS];
+      NkReportRow paper[NK_PANEL_PAIRS];
+      string names[NK_PANEL_PAIRS];
+      for(int i = 0; i < v.pair_count; i++)
+        {
+         NkReportRowClear(live[i], "");
+         NkReportRowClear(paper[i], "");
+         names[i] = m_ctx.EngineName(m_ctx.pairs[i].engine);
+        }
+      for(int k = 0; k < m_ctx.ledger_count; k++)
+        {
+         if(m_ctx.ledger[k].close_time < m_ctx.forward_since)
+            continue;
+         for(int i = 0; i < v.pair_count; i++)
+           {
+            if(m_ctx.ledger[k].base != m_ctx.pairs[i].base || m_ctx.ledger[k].engine_name != names[i])
+               continue;
+            if(m_ctx.ledger[k].paper)
+               NkReportRowAdd(paper[i], m_ctx.ledger[k]);
+            else
+               NkReportRowAdd(live[i], m_ctx.ledger[k]);
+            break;
+           }
+        }
+      for(int i = 0; i < v.pair_count; i++)
+        {
+         v.cells[i].live_trades = live[i].trades;
+         v.cells[i].live_r = live[i].sum_r;
+         v.cells[i].live_net = live[i].net;
+         v.cells[i].paper_trades = paper[i].trades;
+         v.cells[i].paper_r = paper[i].sum_r;
+        }
      }
 
    //--- texts and colours only -----------------------------------------------
@@ -461,17 +531,33 @@ private:
       for(int i = 0; i < shown; i++)
         {
          int state = NkPairCell(v.cells[i]);
-         m_cell[i].Text(NkCellText(v.cells[i], state));
-         m_cell[i].ColorBackground(NkCellColor(state));
-         m_cell[i].Color(NkCellTextColor(state));
-         m_cell[i].ColorBorder(i == m_shown ? NK_COL_SELECTED : NK_COL_BUTTON_EDGE);
+         bool risky = NkCellRiskTooHigh(v.cells[i]);          // B54 (2): written in red, in both views
+         if(v.show_results)
+           {
+            m_cell[i].Text(NkResultText(v.cells[i]));
+            m_cell[i].ColorBackground(NkResultColor(v.cells[i]));
+            m_cell[i].Color(risky ? NK_COL_LOSS : NK_COL_TEXT);
+           }
+         else
+           {
+            m_cell[i].Text(NkCellText(v.cells[i], state));
+            m_cell[i].ColorBackground(NkCellColor(state));
+            m_cell[i].Color(risky ? NK_COL_LOSS : NkCellTextColor(state));
+           }
+         m_cell[i].ColorBorder(i == m_shown ? NK_COL_SELECTED : (risky ? NK_COL_LOSS : NK_COL_BUTTON_EDGE));
         }
+      m_results.Text(v.show_results ? "Show state" : "Show results");
+      if(m_has_forward)
+         m_forward.Text(Cut(NkForwardLine(v)));
       string lines[NK_PANEL_BOX_LINES];
       if(m_shown < 0)
         {
          m_box_title.Text("No engine is enabled");
          m_box_state.Text("Enable one in the EA's inputs.");
          NkWrap("", NK_PANEL_CHARS_BOX, lines, NK_PANEL_BOX_LINES);
+         m_box_live.Text(" ");
+         m_box_tested.Text(" ");
+         m_box_risk.Text(" ");
          m_box_bar.Text(" ");
          m_switch.Hide();
         }
@@ -488,6 +574,13 @@ private:
          if(decided)
             foot += " | bar " + TimeToString(v.cells[m_shown].bar, TIME_MINUTES) + " UTC";
          m_box_bar.Text(Cut(foot, NK_PANEL_CHARS_BOX));
+         //--- B54
+         m_box_live.Text(Cut(NkLiveLine(v.cells[m_shown], v.currency), NK_PANEL_CHARS_BOX));
+         m_box_live.Color(v.cells[m_shown].live_trades > 0 ? (v.cells[m_shown].live_r < 0 ? NK_COL_LOSS : NK_COL_GAIN)
+                          : NK_COL_MUTED);
+         m_box_tested.Text(Cut(NkTestedLine(v.cells[m_shown]), NK_PANEL_CHARS_BOX));
+         m_box_risk.Text(Cut(NkRiskLine(v.cells[m_shown]), NK_PANEL_CHARS_BOX));
+         m_box_risk.Color(NkCellRiskTooHigh(v.cells[m_shown]) ? NK_COL_LOSS : NK_COL_MUTED);
          //--- the button names what a click does ("ON" read as a state to some and as an action to others)
          m_switch.Text(v.cells[m_shown].on ? "Switch off" : "Switch on");
          m_switch.ColorBackground(v.cells[m_shown].on ? NK_COL_BUTTON : C'0x8F,0xD9,0x8F');
@@ -591,7 +684,9 @@ private:
       int button = S(NK_PANEL_BUTTON);
       int tile = S(NK_PANEL_TILE);
       //--- the height first: the dialog is created at its full size
-      m_height = m_margin + button + S(6) + tile + S(6) + m_row + S(2) + block_rows * m_row + S(4)
+      m_has_forward = (m_view.forward_since > 0);
+      m_height = m_margin + button + S(6) + tile + S(6) + m_row + S(2) + (m_has_forward ? m_row : 0)
+                 + block_rows * m_row + S(4)
                  + NK_PANEL_ROWS * m_row + S(2) + 2 * m_row + S(2) + button + m_margin + S(8) + NK_PANEL_CHROME_H;
       if(!Create(0, "NekePanel", 0, x, y, x + m_width, y + m_height))
          return(false);
@@ -633,7 +728,14 @@ private:
       top += tile + S(6);
       if(!MakeLabel(m_status, "Status", left, top, inner))
          return(false);
-      top += m_row + S(2);
+      top += m_row;
+      if(m_has_forward)
+        {
+         if(!MakeLabel(m_forward, "Forward", left, top, inner, 8, NK_COL_MUTED))
+            return(false);
+         top += m_row;
+        }
+      top += S(2);
       //--- the grid: engines across, symbols down
       int gx = left + S(NK_PANEL_SYMBOL);
       int pitch = S(NK_PANEL_CELL);
@@ -672,6 +774,13 @@ private:
       for(int i = 0; i < NK_PANEL_BOX_LINES; i++)
          if(!MakeLabel(m_box_reason[i], "BoxReason" + IntegerToString(i), tx, top + S(3) + (i + 2) * m_row, text_w))
             return(false);
+      int after = top + S(3) + (NK_PANEL_BOX_LINES + 2) * m_row;
+      if(!MakeLabel(m_box_live, "BoxLive", tx, after, text_w, 8, NK_COL_MUTED))
+         return(false);
+      if(!MakeLabel(m_box_tested, "BoxTested", tx, after + m_row, text_w, 8, NK_COL_MUTED))
+         return(false);
+      if(!MakeLabel(m_box_risk, "BoxRisk", tx, after + 2 * m_row, text_w, 8, NK_COL_MUTED))
+         return(false);
       if(!MakeLabel(m_box_bar, "BoxBar", tx, top + S(1) + (NK_PANEL_BOX_ROWS - 1) * m_row, text_w, 7, NK_COL_MUTED))
          return(false);
       top += block_rows * m_row + S(4);
@@ -701,6 +810,8 @@ private:
          return(false);
       if(!MakeButton(m_report, "Report", "Report", left + S(96), top, S(90), button))
          return(false);
+      if(!MakeButton(m_results, "Results", "Show results", left + S(192), top, S(110), button))
+         return(false);
       m_created = true;
       Draw(m_view);
       return(true);
@@ -722,6 +833,8 @@ public:
       m_selected = -1;
       m_shown = -1;
       m_track_w = 0;
+      m_has_forward = false;
+      m_show_results = false;
       m_scale = 1.0;
       m_width = NK_PANEL_WIDTH;
       m_height = 0;
@@ -792,6 +905,7 @@ public:
       m_trader = NULL;
       m_view = view;
       m_selected = selected;
+      m_show_results = view.show_results;
       if(BuildControls(x, y, scale_pct))
          return(true);
       m_created = false;
@@ -861,6 +975,12 @@ public:
          if(lparam == m_report.Id())
            {
             ClickReport();
+            Refresh();
+            return(true);
+           }
+         if(lparam == m_results.Id())
+           {
+            m_show_results = !m_show_results;      // B54 (1): display only
             Refresh();
             return(true);
            }

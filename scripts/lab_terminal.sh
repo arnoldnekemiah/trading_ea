@@ -109,7 +109,7 @@ setup() {
   # our files
   cp "$ROOT"/build/ex5/NeketraderEA*.ex5 "$LAB/MQL5/Experts/Neke/"
   for f in "$ROOT"/build/ex5/Test_*.ex5 "$ROOT/build/ex5/ExportBars.ex5" "$ROOT/build/ex5/DecisionDump.ex5" \
-    "$ROOT/build/ex5/PanelPreview.ex5"; do
+    "$ROOT/build/ex5/PanelPreview.ex5" "$ROOT/build/ex5/ClockCheck.ex5"; do
     [ -f "$f" ] && cp "$f" "$LAB/MQL5/Scripts/Neke/"
   done
   cp "$ROOT"/mql5/Presets/Neke/*.set "$LAB/MQL5/Presets/Neke/"

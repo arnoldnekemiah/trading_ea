@@ -50,6 +50,16 @@ public:
      {
       NkDecisionNone(d, "engine not implemented");
      }
+   //--- PRD 16 B55: an engine whose rule closes its own trades on a closed bar of its timeframe (E7, E8). The EA
+   //    asks it for every open trade of the pair, real or paper, on each new closed bar it evaluates, before it
+   //    looks for an entry. The other engines have none
+   virtual bool      HasRuleExits(void) const { return(false); }
+   //--- ... the answer for one trade of its own on closed bar i: true = out now, and `why` says why
+   virtual bool      ExitNow(const CBarCtx &x, const int i, const int side, const datetime open_utc, string &why) const
+     {
+      why = "";
+      return(false);
+     }
    //--- "" when the settings are consistent, else a message that names the input (EA-FR-48)
    virtual string    Validate(void) const { return(""); }
    //--- the settings as JSON with the reference project's parameter names (DecisionDump, parity)

@@ -91,10 +91,11 @@ def test_time_goes_through_the_clock():
         "Include/Neke/Orders.mqh",
         "Experts/Neke/NeketraderEA.mq5",
         "Scripts/Neke/ExportBars.mq5",
+        "Scripts/Neke/ClockCheck.mq5",  # read-only: it prints the terminal's clocks side by side (PRD 16 B56)
     }
     assert users_of(r"\b(TimeCurrent|TimeTradeServer|TimeGMT|TimeLocal)\s*\(") <= allowed
-    # the quote clock, used only to judge when a bar is closed
-    assert users_of(r"\bTimeCurrent\s*\(") == {"Include/Neke/Clock.mqh"}
+    # the quote clock: when a bar is closed, and the server's offset from a fresh quote (B56); and the script
+    assert users_of(r"\bTimeCurrent\s*\(") == {"Include/Neke/Clock.mqh", "Scripts/Neke/ClockCheck.mq5"}
 
 
 def test_first_attach_starts_in_off():
@@ -240,8 +241,8 @@ def test_a_bar_is_closed_by_the_quote_clock_and_every_pair_has_a_panel_row():
     assert "clock.NowServer()" not in bars and bars.count("clock.QuoteServer()") == 2
     types = code(MQL / "Include" / "Neke" / "Types.mqh")
     panel = code(MQL / "Include" / "Neke" / "Panel.mqh")
-    # 18 since E6 joined the EA (PRD 16 B35, B36): the owner's 15 pairs and E6 on two symbols
-    assert re.search(r"#define NK_MAX_PAIRS\s+18\b", types)
+    # 18 since E6 joined the EA (PRD 16 B35, B36); 24 since E7 and E8 (B55): the owner's 18 and the three index pairs
+    assert re.search(r"#define NK_MAX_PAIRS\s+24\b", types)
     assert re.search(r"#define NK_PANEL_PAIRS\s+NK_MAX_PAIRS", panel)
     assert "CButton           m_cell[NK_PANEL_PAIRS];" in panel  # a cell for every pair (PRD 16 B43)
     assert "virtual void      OnClickButtonClose" in panel  # the dialog's X must not remove the EA
@@ -264,7 +265,8 @@ def test_crypto_other_than_btcusd_is_refused_at_start_and_before_every_order():
     decide = entry[entry.index("static void       Decide") :]
     assert decide.index("NkCryptoRefused(signal.base)") < decide.index("NkCheckEntry(")
     risk = code(MQL / "Include" / "Neke" / "Risk.mqh")
-    assert "!spec.crypto && NkWeekendBlocked" in risk  # crypto trades on weekends, as in trading_bot
+    # crypto trades on weekends, as in trading_bot; a US index CFD is not held back by the forex rule (PRD 16 B55)
+    assert "!spec.crypto && !spec.index && NkWeekendBlocked" in risk
 
 
 def test_every_pair_runs_its_own_engine_instance():

@@ -144,6 +144,103 @@ void NkTestPanel(CNkTestKit &t)
    t.Near(NkLimitShare(1.0, 0.0), 0.0, 1e-12, "no limit: an empty bar");
    t.Check(NkLimitColor(0.49) != NkLimitColor(0.5) && NkLimitColor(0.79) != NkLimitColor(0.8),
            "the bar changes colour at half and at four fifths of the limit");
+   //--- B54 (2): a size that carries more than twice the set risk
+   t.Check(NkRiskTooHigh(0.5, 1.01) && !NkRiskTooHigh(0.5, 1.0), "more than twice: exactly twice is not");
+   t.Check(!NkRiskTooHigh(0.0, 9.0), "no risk set yet: nothing to say");
+   NkPanelViewClear(v);
+   v.pair_count = 5;
+   string bases[5] = {"XAUUSD", "XAUUSD", "EURUSD", "BTCUSD", "USDJPY"};
+   double sizes[5] = {9.1, 9.4, 0.48, 1.2, 1.0};
+   for(int i = 0; i < 5; i++)
+     {
+      NkPanelCellClear(v.cells[i]);
+      v.cells[i].base = bases[i];
+      v.cells[i].risk_set_pct = 0.5;
+      v.cells[i].risk_size_pct = sizes[i];
+     }
+   t.EqualS(NkRiskWarning(v), "Risk set 0.5%; smallest lot: XAUUSD 9.4%, BTCUSD 1.2%",
+            "each symbol once, with the most any of its pairs carried, the worst first");
+   t.Check(StringLen(NkRiskWarning(v)) <= NK_PANEL_CHARS, "... and it fits the red line");
+   v.cells[3].risk_size_pct = 12.0;
+   v.cells[0].risk_set_pct = 0.25;
+   t.EqualS(NkRiskWarning(v), "Risk set 0.5%; smallest lot: BTCUSD 12.0%, XAUUSD 9.4%", "the worst first");
+   v.cells[3].risk_size_pct = 1.2;
+   v.cells[1].risk_set_pct = 0.25;
+   t.EqualS(NkRiskWarning(v), "Smallest lot: XAUUSD 9.4% (set 0.25%), BTCUSD 1.2% (set 0.5%)",
+            "a symbol's own risk % (RiskPerTradeBySymbol) is named with it");
+   v.cells[0].risk_set_pct = 0.5;
+   v.cells[1].risk_set_pct = 0.5;
+   v.cells[0].risk_size_pct = 0.5;
+   v.cells[1].risk_size_pct = 0.5;
+   v.cells[3].risk_size_pct = 0.0;
+   t.EqualS(NkRiskWarning(v), "", "no size above twice the set risk: no warning");
+   t.EqualS(NkRiskLine(v.cells[2]), "risk: set 0.50%, size 0.48%", "the box's risk line");
+   v.cells[2].risk_size_pct = 9.1;
+   t.EqualS(NkRiskLine(v.cells[2]), "risk: set 0.50%, size 9.10% (too high)", "... marked when it is too high");
+   c.risk_set_pct = 0.5;
+   c.risk_size_pct = 18.4;
+   t.Check(StringLen(NkRiskLine(c)) <= 42, "... and it fits the box (42 characters)");
+   NkPanelCellClear(c);
+   t.EqualS(NkRiskLine(c), "risk: no signal sized yet", "... and before the pair's first signal");
+   //--- B54 (1): results
+   t.EqualS(NkResultText(c), "-", "no closed trade: a dash");
+   t.Check(NkResultColor(c) == C'0xEC,0xEC,0xEC', "... in grey");
+   c.live_trades = 12;
+   c.live_r = 1.44;
+   c.live_net = -3.2;
+   t.EqualS(NkResultText(c), "+1.4R", "the total R");
+   t.Check(NkResultColor(c) == C'0xBF,0xE8,0xC4', "... green above zero");
+   c.live_r = -0.06;
+   t.EqualS(NkResultText(c), "-0.1R", "a loss");
+   t.Check(NkResultColor(c) == C'0xF5,0xB7,0xA6', "... red below zero");
+   c.live_r = 1.44;
+   c.paper_trades = 5;
+   c.paper_r = -0.8;
+   t.EqualS(NkLiveLine(c, "USD"), "live: 12 trades, +1.4R, -3.20 USD | paper 5, -0.8R", "the box's result line");
+   c.live_trades = 0;
+   c.paper_trades = 0;
+   t.EqualS(NkLiveLine(c, "USD"), "live: no closed trade", "... with none");
+   //--- B54 (3): the tested record
+   t.EqualS(NkTestedLine(c), "not tested", "a pair with no record");
+   c.tested = true;
+   c.tested_trades = 1150;
+   c.tested_pf = 1.144;
+   c.tested_verdict = "not refuted";
+   t.EqualS(NkTestedLine(c), "tested 1150: PF 1.14, not refuted", "a record and its verdict");
+   //--- B54 (4): the forward range (tests/test_pair_record.py, same numbers): tested 0.1R a trade, sd 1.2
+   double low = 0.0, high = 0.0;
+   NkForwardRange(0.1, 1.2, 16, low, high);
+   t.Near(low, -0.3935, 1e-9, "16 trades: 0.1 - 1.645 x 1.2 / 4");
+   t.Near(high, 0.5935, 1e-9, "... and 0.1 + 1.645 x 1.2 / 4");
+   NkPanelViewClear(v);
+   v.pair_count = 3;
+   for(int i = 0; i < 3; i++)
+     {
+      NkPanelCellClear(v.cells[i]);
+      v.cells[i].tested = (i < 2);
+      v.cells[i].tested_avg_r = 0.1;
+      v.cells[i].tested_sd_r = 1.2;
+     }
+   v.cells[0].live_trades = 16;
+   v.cells[0].live_r = 8.0;                     // 0.5R a trade: inside
+   v.cells[1].live_trades = 16;
+   v.cells[1].live_r = 10.0;                    // 0.625R a trade: above
+   v.cells[2].live_trades = 2;                  // no record: counted in the trades, not in the pairs
+   t.Check(NkForwardInside(v.cells[0]) && !NkForwardInside(v.cells[1]) && !NkForwardInside(v.cells[2]),
+           "inside, outside, and not tested");
+   t.EqualS(NkForwardLine(v), "", "ForwardTestSince not set: no line");
+   v.forward_since = D'2026.12.10';
+   v.now = D'2026.12.09 12:00';
+   t.EqualS(NkForwardLine(v), "Forward test starts 2026.12.10", "before its first day");
+   v.now = D'2026.12.18 12:00';
+   t.EqualS(NkForwardLine(v), "Forward test, week 2 of 8: 34 trades, 1 of 2 pairs in range", "day 8: week 2");
+   t.Check(StringLen(NkForwardLine(v)) <= NK_PANEL_CHARS, "... the line fits");
+   v.now = D'2027.02.11 00:00';
+   t.EqualS(NkForwardLine(v), "Forward test, 9 weeks: 34 trades, 1 of 2 pairs in range", "after eight weeks: weeks only");
+   for(int i = 0; i < 3; i++)
+      v.cells[i].live_trades = 0;
+   v.now = D'2026.12.10 09:00';
+   t.EqualS(NkForwardLine(v), "Forward test, week 1 of 8: no trade yet", "no trade yet");
    t.End();
   }
 

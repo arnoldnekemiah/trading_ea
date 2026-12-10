@@ -63,12 +63,13 @@ to the trade server". The EA starts by itself once MetaTrader is connected.
 | **Off / Watch / Approve / Auto** | The mode. The EA starts in **Off**. Beside the buttons: the account (demo or real) and where the news comes from |
 | **Equity**, **Today**, **Drawdown** | Equity, the EA's own result today and its drawdown. Under the two results a bar shows how much of your limit is used: green, amber from half, red from four fifths |
 | Mode line | The mode and, in Approve and Auto, why no trade is being taken, or "Waiting for a signal" |
-| The grid | One cell for each engine on each symbol: symbols down, engines across (E1L, E1U, E2, E3, E5, E6, as in the Inputs tab) |
-| The box beside the grid | The cell you clicked: its engine and symbol, its switch (**Switch off** / **Switch on**), trades today, and its last decision in full |
+| Forward-test line | Only when you set **ForwardTestSince** (group General): the week of your forward test, its trades, and how many engine-symbol pairs have an average result inside the range their tests give for that many trades |
+| The grid | One cell for each engine on each symbol: symbols down, engines across (E1L, E1U, E2, E3, E5, E6, E7, E8, as in the Inputs tab). **Show results** switches the cells to each pair's own result |
+| The box beside the grid | The cell you clicked: its engine and symbol, its switch (**Switch off** / **Switch on**), trades today, its last decision in full, its own result, its tested record and what its last trade size risked |
 | Trades and Yes / No | A signal waiting for your answer in Approve mode, with a countdown; then each open EA trade with its stop, target and result so far in R |
-| Red line | Warnings: why the EA switched itself off, a paused spread, no news data, a licence problem |
+| Red line | Warnings: why the EA switched itself off, a paused spread, no news data, a licence problem, a symbol whose smallest lot risks more than twice your risk setting |
 | Grey line | The answer to your last click, or the open groups of positions |
-| **Close all**, **Report** | Close every position the EA opened; write a summary of results |
+| **Close all**, **Report**, **Show results** | Close every position the EA opened; write a summary of results; switch the grid between each pair's state and its result |
 
 What a cell says:
 
@@ -87,6 +88,27 @@ To switch one engine off on one symbol, click its cell, then **Switch off** in t
 shows the one with the most to say: an open trade first, then a blocked signal, then today's trades.
 
 R is a trade's result divided by the amount it risked. +2R means it made twice what it risked.
+
+**Show results** puts each pair's own result in its cell: the total R of its closed trades on this account (from
+**ForwardTestSince** when you set it), green above zero, red below, "-" with none. **Show state** brings the words back.
+The box of the pair you clicked shows, under its last decision:
+
+| Line | Example | Meaning |
+|---|---|---|
+| live | `live: 12 trades, +1.4R, -3.20 USD \| paper 5, -0.8R` | Its closed trades, and its paper trades of Watch mode |
+| tested | `tested 324: PF 1.09, failed the gate` | What it did in our tests, and the verdict. "not tested": we have no test of it |
+| risk | `risk: set 0.50%, size 9.10% (too high)` | Its last signal: the risk you set, and what the trade size really risked |
+
+**When a trade risks more than you set.** On a small account the smallest lot a broker allows can risk much more
+than your **RiskPerTradePct**: 0.01 lots of gold with a usual stop is several percent of 140 USD. When a pair's last
+signal needed a size that risks more than twice your setting, its cell is written in red and the red line names the
+symbol, the worst first, for example `Risk set 0.5%; smallest lot: XAUUSD 9.4%, BTCUSD 3.4%`. Whether such a trade is
+taken at all is your **MinLotMaxRiskPct** (section 6): the warning only shows it.
+
+**A forward test.** Set **ForwardTestSince** to the day you start (for example `2026.12.10`). The panel then counts
+results from that day and shows `Forward test, week 2 of 8: 14 trades, 5 of 7 pairs in range`. "In range" means the
+pair's average result is where its tests say it should be for that many trades. Eight weeks show whether the EA
+trades as it did in the tests. They cannot show that it makes money: that takes years of results.
 
 ### The four modes
 
@@ -124,11 +146,18 @@ R is a trade's result divided by the amount it risked. +2R means it made twice w
 | E3 Supply/demand | The first return to a fresh supply or demand zone | XAUUSD, EURUSD, GBPUSD, USDJPY |
 | E5 Volume profile | Breakouts and reversals around the previous session's value area | USDJPY |
 | E6 Scalper | A quick trade after a dip to the 20-bar average in a short trend, on 5-minute candles: target as far as the stop, out within 60 minutes, at most 4 a day a symbol. It lost in our tests, more at every hour than in the London-New York overlap (input **Hours**) | XAUUSD, BTCUSD |
+| E7 Noise area | US stock index only. Every half hour from 10:00 to 15:30 New York time: buys when the index is above its usual range for that time of day and above the day's average price, sells below both; out when that is no longer so, at its stop, or at 16:00. A published rule (2024) that our test did not refute on USTEC | USTEC |
+| E8 Index dip | US stock index only, on daily closes at 16:00 New York: buys after two down days in an uptrend (2-day RSI under 10, above the 200-day average); out at the first close above the 5-day average, or at its stop. Held overnight and over weekends. A published rule (2008) that passed our test on the Nasdaq 100 | USTEC, US500 |
 
 - Each symbol runs with its own built-in settings (input **PairSettings**: Built-in). Set it to Inputs to use the
   inputs of that engine for every symbol instead.
 - All engines are switched off and experimental. Enable one, and remove symbols from its **Symbols** list that you
   do not want it to trade, or switch a pair off on the panel.
+- **E7 and E8** need much more money than the others: at the broker's smallest lot a usual stop is about 18 to 37 USD,
+  so a trade risks 1% only from about 1,800 to 3,600 USD. On a smaller account every trade risks far more than your
+  setting, and the panel says so in red. They do not trade on US market holidays or early closes, and the news
+  blackout does not apply to them (as in their tests). An E8 trade is held overnight and over weekends; your broker
+  may charge for that (swap). Neither has passed our full validation: both are experimental and off.
 - **Crypto:** BTCUSD is the only crypto pair the EA trades. Another crypto symbol in a list stops the EA from starting.
   BTCUSD trades on weekends too, and the EA does not open a BTCUSD trade that would still be open at the daily
   rollover (21:00 UTC by default, input **RolloverUtc**), where swap is charged.
@@ -329,6 +358,8 @@ Then check these in order:
    | E3 Supply/demand, E5 Volume profile | 07:00-17:00 | 10:00-20:00 |
    | E6 Scalper, Hours Always (default) | any time the market is open (BTCUSD at weekends too) | any time |
    | E6 Scalper, Hours Overlap | 13:00-15:45 London time, Monday to Friday | about 16:00-18:45 (one hour earlier in summer) |
+   | E7 Noise area | 10:00-15:30 New York time, every half hour, Monday to Friday, not on US market holidays | about 18:00-23:30 (one hour earlier in summer) |
+   | E8 Index dip | 16:00 New York time, once a day, Monday to Friday | about 00:00 (one hour earlier in summer) |
 
    An EA attached in the evening has nothing to do until the next morning. Many days pass with no signal at all.
 3. **The engines.** Every preset arrives with all engines off. Set **Enable** to `true` for at least one
@@ -375,6 +406,7 @@ changes the results: the tests in `validation.md` let every trade run to its sto
 | "symbol XAUUSD ... was not found at this broker" | Set **SymbolMap** to your broker's name, e.g. `XAUUSD=GOLD` |
 | "SymbolMap names symbols this broker does not have; using XAUUSD -> ..." | The preset was written for another account type. The EA found your broker's symbol by itself and trades it; check that the name shown is the one you want, then correct **SymbolMap** to remove the message |
 | "another Neketrader EA is already running on this account" | Remove the EA from the other chart |
+| "server time is UTC+0.0 by the quotes' own times; the terminal's server time says UTC+1.0" (Experts tab) | Nothing to do: MetaTrader's estimate of the broker's clock is off, and the EA uses the times of the broker's own quotes instead. If the first number is not your broker's server time (Exness: UTC+0), check that your computer's clock and time zone are right |
 | "XAUUSD has no spread cap" | Load the preset, or set **MaxSpreadPoints**, e.g. `XAUUSD=300` |
 | "did not start: input RiskPerTradeBySymbol: ..." | The text could not be read, a number is above one of your loss limits or MaxOpenRiskPct, or a name is not a symbol that a switched-on engine trades. Write it as `EURUSD=1` or `EURUSD=1,XAUUSD=0.25`, with the names of the Symbols lists; or empty it |
 | "Cannot trade yet: click "Algo Trading" in the toolbar" (red line on the panel) | Click the Algo Trading button in the toolbar so that it is on |

@@ -34,9 +34,9 @@ added as a second directory; Appendix A of the PRD maps rules to files.
 - MQL5 cannot be run from here: scripts and the Strategy Tester need a logged-in terminal. Never copy the owner's
   saved accounts into another terminal to get one. The owner runs `Test_All` (see `docs/verification.md`).
 - The mirror rule: `tools/mirror/` and `tools/licence/rsa_ref.py` repeat the pure MQL5 code statement for
-  statement (clock, indicators, engines E1-E3, risk, manage, licence signature). A change to one of those `.mqh`
-  files is made in its mirror in the same commit; the mirror's tests against the reference must pass. E5 (volume
-  profile) has no mirror: it is verified in MetaTrader (Test_Parity, DecisionDump + tools.parity.compare).
+  statement (clock, indicators, engines E1-E3 and E6-E8, risk, manage, licence signature). A change to one of those
+  `.mqh` files is made in its mirror in the same commit; the mirror's tests against the reference must pass. E5
+  (volume profile) has no mirror: it is verified in MetaTrader (Test_Parity, DecisionDump + tools.parity.compare).
 - Engine E6, the scalper (PRD 7.2 E6, 16 B34-B37): part of the one EA since B36 (there is no owner build), off by
   default, failed the gate. E6 has a mirror (`OverlapScalper`) but no reference: the mirror is checked against the
   research class `tools/research/strategies.py` `OverlapScalp`, in both `Hours` modes (Always, the default; Overlap).
@@ -53,6 +53,21 @@ added as a second directory; Appendix A of the PRD maps rules to files.
 - The panel: `Panel.mqh` draws an `NkPanelView` (`PanelView.mqh`, pure, suite `panel` in Test_All). Its layout is
   checked on pictures: `scripts/lab_terminal.sh script PanelPreview` -> `build/lab/MQL5/Files/NekePreview/*.png`.
   Clicks cannot be tested from here; the owner checks them on a chart.
+- Engines E7 (noise area, USTEC) and E8 (index dip, USTEC and US500), PRD 16 B55: off by default, in no preset
+  switched on. Their mirrors (`NoiseArea`, `IndexDip` in `tools/mirror/engines.py`) are checked against the research
+  code that judged the rules in B53 (`index_intraday.noise_area`, `daily_rules.dip_trades`;
+  `tests/test_index_engines.py`, which needs the research store for the long checks). Their parity fixtures:
+  `python -m tools.fixtures index` (needs the store). They close their own trades (`ExitNow`, label `rule`). The US
+  market calendar (`NkUsShortSession`, Clock.mqh and its mirror) has no reference: checked against the exchange's
+  lists and the broker's own short sessions (`tests/test_us_calendar.py`). Their forward record is a weekly lab run,
+  `python -m tools.tester.indexrecord forward`; `... check` holds the EA's tester trades against the research's.
+- The panel's tested records (B54): `python -m tools.pairrecord table` (from local results) writes
+  `tests/fixtures/pair_record.json` and its R values; `python -m tools.pairrecord mql5` writes `PairRecord.mqh`.
+  Never edit `PairRecord.mqh`.
+- The live server offset (B56): from a fresh quote's own time (`TimeCurrent() - TimeGMT()`), not from
+  `TimeTradeServer()`, which ran an hour ahead on 2026-12-09; live `NowUtc()` is `TimeGMT()`. No reference: hand-worked
+  cases in `TestClock.mqh` and `tests/test_clock_live.py`. To look at the terminal's clocks:
+  `scripts/lab_terminal.sh script ClockCheck` -> `build/lab/MQL5/Files/NekeClock/result.txt` (read-only).
 - Crypto: BTCUSD only (PRD section 16 B28). Per-pair settings: `tools/pairs.py` -> `PairSettings.mqh` (B29).
 - Fixtures: `python -m tools.fixtures reference` (needs the old bot) recomputes expected values;
   `python -m tools.fixtures mql5` regenerates `mql5/Scripts/Neke/cases/*.mqh` from them. Never edit a case file.
@@ -72,4 +87,15 @@ added as a second directory; Appendix A of the PRD maps rules to files.
   (PRD principle 2; what a lot does to an account: `python -m tools.tester.lots`, `docs/eurusd-lots.md`).
 - A tester run's leverage is 1:100 unless a study passes `leverage=` (`hours.execute`); what the tester really
   used is read from its log (`e2e.leverage_of`), and a run at another leverage than asked for is a problem (B52).
+- Rules proposed from 2026-12-09 on (B53): a published rule at its published settings, written into the PRD
+  before any run, judged by the bar of PRD 9.3 (t of 3 on all the data, above zero after publication, at costs
+  1.5 times higher and with the overnight charge). The eleventh search's tools: `python -m tools.research.public`
+  (public daily closes; research only), `python -m tools.research.index_intraday` and
+  `python -m tools.research.daily_rules` -> `out/research/eleventh/`; the answer: `docs/profitability-research.md`.
+- Bars for research come from the lab: `python -m tools.research.store --sets`, then one symbol a call
+  (`LAB_TIMEOUT=3600 scripts/lab_terminal.sh script ExportBars export-us500.set`), then
+  `python -m tools.research.store US500m ...` -> `out/research/data/`. An export's times are used only when the
+  server's UTC offset was given as an input and is the one in `store.SERVER_OFFSET_S`: on 2026-12-09 the lab read
+  the offset wrong as it started and wrote every bar an hour early. The server keeps one-minute index bars from
+  July 2021 only.
 - What was verified and what was not: `docs/verification.md`. Build decisions: PRD section 16.

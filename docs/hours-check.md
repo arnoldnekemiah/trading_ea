@@ -129,3 +129,47 @@ The test was run once and isn't a forecast. It does show how fast this preset ca
 - Spreads: OHLC M1 uses one recorded spread per minute, not every tick. The 1.5x spread stress covers part of that.
 - Real-tick runs: none were done, because no new hours passed the holdout.
 - Real fills, slippage, and MetaTrader's live news calendar.
+
+## E1U on BTCUSD (owner's request, 2026-12-10)
+
+The panel calls E1U on BTCUSD "not tested": the records above are of gold only. The owner asked for its test after
+it made +7.4R in 8 trades on the demo (2026-11-19 to 2026-12-09). Those trades are after every period below.
+
+**What was known before this test.** E1U's BTCUSD settings are the old bot's lab's choice (`tools/pairs.py`,
+`lab:scalp_btc`), and that lab marked them "FAILED out of sample" (`../trading_bot/config/lab/scalp_btc.json`,
+2026-11-07): walk-forward 777 trades, profit factor 0.85, -60.5R, t -2.13; holdout 2025-10-16 to 2026-10-16 548
+trades, profit factor 1.02, +6.5R. That was the old bot's backtester. This test runs the EA's own code.
+
+**How (fixed before the first run).** `python -m tools.tester.pairtest run E1U BTCUSD`: E1U alone, BTCUSD alone,
+the built-in pair settings the live EA uses (`PairSettings.mqh`), the broker's history (OHLC M1), 10,000 USD at 0.5%
+a trade, loss limits opened up, the choosing period and the holdout of the gold record (2023-01-02 to 2025-10-15,
+2025-10-16 to 2026-11-01). Twice: with the counts the panel's other records were made with (one trade a day, one
+open), and with the standard preset's own (6 a day, 6 open, open risk up to 2%), as the owner runs it.
+
+**The bar.** The pair is called tested-and-passing only if, with the record's counts, the choosing period meets the
+gate's numbers (at least 50 trades, profit factor at least 1.3, t at least 1.64, above zero with the spread 1.5
+times wider, drawdown at most 15%) and the holdout makes money. Because this pair was picked after a good live run
+and after 1,184 earlier tries (PRD 16 B53), a t under 3 is reported as not enough evidence of an edge either way.
+Whatever the result, it is to become the pair's tested record (`tools.pairrecord`).
+
+**Result (2026-12-10): failed the gate.** All four runs finished with no problem (`out/pairtest/e1u-btcusd/`,
+`report.md`).
+
+| Counts | Period | Trades | Won | Profit factor | Avg R | Total R | t | R, spread x1.5 | Drawdown |
+|---|---|---|---|---|---|---|---|---|---|
+| record | 2023-01-02 to 2025-10-15 | 953 | 42% | 1.00 | +0.004 | +4.0 | 0.12 | -34.0 | 20.9% |
+| record | 2025-10-16 to 2026-11-01 | 364 | 41% | 0.94 | -0.030 | -10.9 | -0.52 | -17.5 | 11.7% |
+| b40 | 2023-01-02 to 2025-10-15 | 1662 | 42% | 0.94 | -0.024 | -39.2 | -0.90 | -105.3 | 32.8% |
+| b40 | 2025-10-16 to 2026-11-01 | 703 | 44% | 1.12 | +0.051 | +36.2 | 1.21 | +23.3 | 10.8% |
+
+- **The verdict:** with the record's counts the choosing period misses every number of the bar: profit factor 1.00,
+  t 0.12, -34.0R with the spread 1.5 times wider, a 20.9% drawdown. The holdout lost too (-10.9R). With the
+  owner's counts it is -3.0R over 2,365 trades: no edge, either way. This agrees with the old bot's lab.
+- **By year (record's counts):** +25.4R in 2023, -9.0R in 2024, -24.7R in 2025, +1.4R in 2026 to 1 November.
+- **The live run:** in the tested trades (record's counts, 1,317 trades, average R -0.005, standard deviation 1.08),
+  8 trades in a row made +7.4R or more in 0.9% of the stretches, and 8 drawn at random in 1.1% of draws. The pair
+  was the best of about a dozen the owner runs, so a stretch like that somewhere among them is to be expected.
+- **Weekends, seen after the run (not part of the bar):** Monday to Friday +25.4R in 962 trades (t 0.76), Saturday
+  and Sunday -32.4R in 355 (t -1.60). Neither is evidence; a weekend rule would need its own test, fixed first.
+- **The panel's record:** to be added with the next build (`tools.pairrecord`, source `out/pairtest`); the
+  installed 0.15.0 shows "not tested".

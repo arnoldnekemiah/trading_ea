@@ -16,6 +16,8 @@
 #include "Engines\Zones.mqh"
 #include "Engines\VolumeProfile.mqh"
 #include "Engines\OverlapScalper.mqh"
+#include "Engines\NoiseArea.mqh"
+#include "Engines\IndexDip.mqh"
 #include "PairSettings.mqh"
 
 //--- E1, London-open preset ------------------------------------------------
@@ -258,6 +260,18 @@ input double          E6_PartialFraction    = 0.5;              // E6 PartialFra
 input int             E6_StaleAfterBars     = 0;                // E6 StaleAfterBars (0 = off)
 input double          E6_StaleMinR          = 0.3;              // E6 StaleMinR
 input double          E6_MinStepR           = 0.0;              // E6 MinStepR (0 = any)
+
+//--- E7 and E8 (PRD 16 B55): published rules on US index CFDs at their published settings, so they have no setting
+//    to change. Experimental, off by default: neither has passed the validation gate (PRD 9.3)
+input group "Engine E7: noise area on US indices (EXPERIMENTAL: not refuted, PRD 16 B53)"
+input bool            E7_Enable             = false;            // E7 Enable: trade this engine
+input string          E7_Symbols            = "USTEC";          // E7 Symbols (tested on USTEC: the Nasdaq 100)
+input long            E7_Magic              = 270107;           // E7 Magic
+
+input group "Engine E8: index dip in an uptrend (EXPERIMENTAL: PRD 16 B53)"
+input bool            E8_Enable             = false;            // E8 Enable: trade this engine
+input string          E8_Symbols            = "USTEC,US500";    // E8 Symbols (held over nights and weekends)
+input long            E8_Magic              = 270108;           // E8 Magic
 
 //+------------------------------------------------------------------+
 void NkSetManagement(NkManagement &m, const double breakeven_at_r, const double trail_atr_mult,
@@ -511,7 +525,27 @@ CNkOverlapScalper *NkMakeE6(void)
    return(e);
   }
 
-//--- a fresh engine of a slot ("E1L", "E1U", "E2", "E3", "E5", "E6") from the inputs; NULL for an
+CNkNoiseArea *NkMakeE7(void)
+  {
+   CNkNoiseArea *e = new CNkNoiseArea();
+   e.name = "noise_area";
+   e.label = "E7 Noise area";
+   e.code = "E7";
+   e.magic = E7_Magic;
+   return(e);
+  }
+
+CNkIndexDip *NkMakeE8(void)
+  {
+   CNkIndexDip *e = new CNkIndexDip();
+   e.name = "index_dip";
+   e.label = "E8 Index dip";
+   e.code = "E8";
+   e.magic = E8_Magic;
+   return(e);
+  }
+
+//--- a fresh engine of a slot ("E1L", "E1U", "E2", "E3", "E5", "E6", "E7", "E8") from the inputs; NULL for an
 //    unknown slot
 CNkEngine *NkMakeSlot(const string code)
   {
@@ -527,6 +561,10 @@ CNkEngine *NkMakeSlot(const string code)
       return(NkMakeE5());
    if(code == "E6")
       return(NkMakeE6());
+   if(code == "E7")
+      return(NkMakeE7());
+   if(code == "E8")
+      return(NkMakeE8());
    return(NULL);
   }
 
@@ -542,7 +580,7 @@ ENUM_NK_PAIR_SETTINGS NkPairSettingsMode(const string code)
       return(E3_PairSettings);
    if(code == "E5")
       return(E5_PairSettings);
-   return(NK_PAIRS_INPUTS);                 // an engine with no built-in pair settings (E6)
+   return(NK_PAIRS_INPUTS);                 // an engine with no built-in pair settings (E6, E7, E8)
   }
 
 bool NkPairSettingsE1(CNkRangeBreakout *e, const string code, const string base)
@@ -576,22 +614,26 @@ CNkEngine *NkMakePairEngine(const string code, const string base, bool &builtin)
 //    `symbols[k]` is the Symbols input of engines[k]. The caller owns the objects.
 int NkBuildEngines(const bool only_enabled, CNkEngine *&engines[], string &symbols[])
   {
-   const int slots = 6;
-   string codes[6] = {"E1L", "E1U", "E2", "E3", "E5", "E6"};
-   bool enabled[6];
+   const int slots = 8;
+   string codes[8] = {"E1L", "E1U", "E2", "E3", "E5", "E6", "E7", "E8"};
+   bool enabled[8];
    enabled[0] = E1L_Enable;
    enabled[1] = E1U_Enable;
    enabled[2] = E2_Enable;
    enabled[3] = E3_Enable;
    enabled[4] = E5_Enable;
    enabled[5] = E6_Enable;
-   string lists[6];
+   enabled[6] = E7_Enable;
+   enabled[7] = E8_Enable;
+   string lists[8];
    lists[0] = E1L_Symbols;
    lists[1] = E1U_Symbols;
    lists[2] = E2_Symbols;
    lists[3] = E3_Symbols;
    lists[4] = E5_Symbols;
    lists[5] = E6_Symbols;
+   lists[6] = E7_Symbols;
+   lists[7] = E8_Symbols;
    int n = 0;
    ArrayResize(engines, slots);
    ArrayResize(symbols, slots);

@@ -621,6 +621,18 @@ bool NkRecordedSpec(const string base, int &digits, double &point)
       point = 0.01;
       return(true);
      }
+   if(base == "USTEC")
+     {
+      digits = 2;
+      point = 0.01;
+      return(true);
+     }
+   if(base == "US500")
+     {
+      digits = 2;
+      point = 0.01;
+      return(true);
+     }
    return(false);
   }
 

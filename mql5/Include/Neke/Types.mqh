@@ -5,11 +5,11 @@
 #ifndef NEKE_TYPES_MQH
 #define NEKE_TYPES_MQH
 
-#define NK_VERSION        "0.13.0"
+#define NK_VERSION        "0.15.0"
 #define NK_PRODUCT        "Neketrader EA"
 #define NK_DIR            "Neke\\"
 #define NK_NA             EMPTY_VALUE     // "not available" for indicator values (the reference's NaN)
-#define NK_MAX_PAIRS      18     // what the panel can show with a switch each (EA-FR-10; 18 since PRD 16 B35, B36)
+#define NK_MAX_PAIRS      24     // what the panel can show with a switch each (EA-FR-10; 18 since PRD 16 B35, B36; 24 since B55)
 #define NK_STATE_VERSION  1
 
 //--- modes (EA-FR-6)
@@ -54,7 +54,9 @@ enum ENUM_NK_ENGINE_KIND
    NK_ENGINE_ORDER_BLOCK    = 2,
    NK_ENGINE_SUPPLY_DEMAND  = 3,
    NK_ENGINE_VOLUME_PROFILE = 5,
-   NK_ENGINE_SCALPER        = 6    // E6, the overlap scalper (PRD 16 B34-B36)
+   NK_ENGINE_SCALPER        = 6,   // E6, the overlap scalper (PRD 16 B34-B36)
+   NK_ENGINE_NOISE_AREA     = 7,   // E7, the noise area on US indices (PRD 16 B55)
+   NK_ENGINE_INDEX_DIP      = 8    // E8, the index dip (PRD 16 B55)
   };
 
 //--- E6: which entry rule the overlap scalper runs
@@ -148,6 +150,7 @@ struct NkSpec
    double            max_spread_points; // the customer's cap; 0 = not set (entries refused)
    int               deviation_points;
    bool              crypto;     // trades every day: the forex weekend rule does not apply
+   bool              index;      // a US index CFD (PRD 16 B55): its week ends at 17:00 New York; the weekend rule does not apply
    bool              ok;
   };
 
@@ -202,6 +205,8 @@ struct NkEntry
    double            volume;
    double            risk_pct;   // % of equity really at risk
    double            risk_amount;
+   double            set_pct;    // B54: the risk % set for it, and the risk % its size carries (panel only)
+   double            size_pct;
    NkTick            tick;       // the quote the decision was made on
   };
 

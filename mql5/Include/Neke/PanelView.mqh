@@ -1,6 +1,7 @@
 //+------------------------------------------------------------------+
 //| PanelView.mqh: what the panel shows, as plain data, and the pure |
-//| rules that turn it into words and colours (EA-FR-44, PRD 16 B43).|
+//| rules that turn it into words and colours (EA-FR-44, PRD 16 B43, |
+//| B54).                                                            |
 //| Panel.mqh fills an NkPanelView from the EA's state and draws it; |
 //| the preview script fills one by hand. Nothing here reads the     |
 //| market or the account, and no decision reads anything from here. |
@@ -12,6 +13,9 @@
 
 #define NK_PANEL_ROWS       3              // rows shared by the approvals (first) and the open trades
 #define NK_PANEL_BOX_LINES  3              // lines of the selected pair's reason
+#define NK_FORWARD_WEEKS    8              // B54: the forward test of PRD 9.3
+#define NK_FORWARD_Z        1.645          // ... its range: 5% to 95% (tools.reports.gate.forward_inside_range)
+#define NK_RISK_WARN_TIMES  2.0            // B54: a size that carries more than this times the set risk is shown
 //--- MetaTrader draws at most 63 characters of a chart label and drops the rest without a sign (seen on the
 //    owner's terminal, 2026-11-19), so every line is cut to this, with "...", or made to fit
 #define NK_PANEL_CHARS      63
@@ -39,6 +43,22 @@ struct NkPanelCell
    int               open;            // its open trades
    string            reason;          // its last decision (EA-FR-14); "" = none yet
    datetime          bar;             // UTC open of the bar that decision was made on
+   //--- B54 (1): its closed trades in the period (from ForwardTestSince, else all), by NkReportRowAdd
+   int               live_trades;
+   double            live_r;
+   double            live_net;
+   int               paper_trades;
+   double            paper_r;
+   //--- B54 (2): its last signal that reached the size: the risk % set, and the risk % the size carried (0 = none)
+   double            risk_set_pct;
+   double            risk_size_pct;
+   //--- B54 (3): its tested record (PairRecord.mqh); tested = false: never tested
+   bool              tested;
+   int               tested_trades;
+   double            tested_pf;
+   double            tested_avg_r;
+   double            tested_sd_r;
+   string            tested_verdict;
   };
 
 struct NkPanelView
@@ -64,7 +84,36 @@ struct NkPanelView
    bool              warn0_answer;    // ... or the first half of a long answer to the last click (not red)
    string            warn1;           // the answer to the last click, or the open groups
    string            account;         // the account and the news source
+   bool              show_results;    // B54 (1): the grid shows each pair's result, not its state
+   datetime          forward_since;   // B54 (4): ForwardTestSince, UTC; 0 = off
+   datetime          now;             // UTC
   };
+
+void NkPanelCellClear(NkPanelCell &c)
+  {
+   c.code = "";
+   c.base = "";
+   c.label = "";
+   c.on = false;
+   c.spread_paused = false;
+   c.today = 0;
+   c.open = 0;
+   c.reason = "";
+   c.bar = 0;
+   c.live_trades = 0;
+   c.live_r = 0.0;
+   c.live_net = 0.0;
+   c.paper_trades = 0;
+   c.paper_r = 0.0;
+   c.risk_set_pct = 0.0;
+   c.risk_size_pct = 0.0;
+   c.tested = false;
+   c.tested_trades = 0;
+   c.tested_pf = 0.0;
+   c.tested_avg_r = 0.0;
+   c.tested_sd_r = 0.0;
+   c.tested_verdict = "";
+  }
 
 void NkPanelViewClear(NkPanelView &v)
   {
@@ -81,6 +130,8 @@ void NkPanelViewClear(NkPanelView &v)
    v.week_pct = 0.0;
    v.week_limit = 0.0;
    v.pair_count = 0;
+   for(int i = 0; i < NK_MAX_PAIRS; i++)
+      NkPanelCellClear(v.cells[i]);
    for(int i = 0; i < NK_PANEL_ROWS; i++)
      {
       v.rows[i] = "";
@@ -91,6 +142,9 @@ void NkPanelViewClear(NkPanelView &v)
    v.warn0_answer = false;
    v.warn1 = "";
    v.account = "";
+   v.show_results = false;
+   v.forward_since = 0;
+   v.now = 0;
   }
 
 //--- a line cut to `chars` with "..." (MetaTrader draws at most 63 characters of a chart label)
@@ -304,6 +358,181 @@ int NkWrap(const string text, const int chars, string &lines[], const int max_li
          rest = StringSubstr(rest, 1);
      }
    return(n);
+  }
+
+//+------------------------------------------------------------------+
+//| PRD 16 B54                                                       |
+//+------------------------------------------------------------------+
+//--- (2) a size that carries more than twice the risk that was set (only the smallest lot can: an ordinary size is
+//    rounded down)
+bool NkRiskTooHigh(const double set_pct, const double size_pct)
+  {
+   return(set_pct > 0 && size_pct > NK_RISK_WARN_TIMES * set_pct);
+  }
+
+bool NkCellRiskTooHigh(const NkPanelCell &c)
+  {
+   return(NkRiskTooHigh(c.risk_set_pct, c.risk_size_pct));
+  }
+
+//--- the red line's part about it: each symbol once, with the most any of its pairs carried, the worst first, after
+//    the set risk when it is one for all (a line too long for the panel is cut: the worst stay). "" when none.
+//    "Risk set 0.5%; smallest lot: XAUUSD 9.4%, BTCUSD 1.2%"
+//    "Smallest lot: XAUUSD 9.4% (set 0.25%), BTCUSD 1.2% (set 0.5%)"
+string NkRiskWarning(const NkPanelView &v)
+  {
+   string bases[];
+   double sizes[];
+   double sets[];
+   int n = 0;
+   for(int i = 0; i < v.pair_count && i < NK_MAX_PAIRS; i++)
+     {
+      if(!NkCellRiskTooHigh(v.cells[i]))
+         continue;
+      int at = -1;
+      for(int k = 0; k < n; k++)
+         if(bases[k] == v.cells[i].base)
+            at = k;
+      if(at < 0)
+        {
+         ArrayResize(bases, n + 1);
+         ArrayResize(sizes, n + 1);
+         ArrayResize(sets, n + 1);
+         at = n++;
+         bases[at] = v.cells[i].base;
+         sizes[at] = 0.0;
+        }
+      if(v.cells[i].risk_size_pct > sizes[at])
+        {
+         sizes[at] = v.cells[i].risk_size_pct;
+         sets[at] = v.cells[i].risk_set_pct;
+        }
+     }
+   if(n == 0)
+      return("");
+   for(int a = 1; a < n; a++)                         // the worst first
+      for(int b = a; b > 0 && sizes[b] > sizes[b - 1]; b--)
+        {
+         string tb = bases[b];
+         bases[b] = bases[b - 1];
+         bases[b - 1] = tb;
+         double ts = sizes[b];
+         sizes[b] = sizes[b - 1];
+         sizes[b - 1] = ts;
+         double tt = sets[b];
+         sets[b] = sets[b - 1];
+         sets[b - 1] = tt;
+        }
+   bool one_set = true;
+   for(int k = 1; k < n; k++)
+      if(MathAbs(sets[k] - sets[0]) > 1e-9)
+         one_set = false;
+   string text = one_set ? "Risk set " + NkNum(sets[0], 2) + "%; smallest lot: " : "Smallest lot: ";
+   for(int k = 0; k < n; k++)
+     {
+      text += (k > 0 ? ", " : "") + bases[k] + StringFormat(" %.1f%%", sizes[k]);
+      if(!one_set)
+         text += " (set " + NkNum(sets[k], 2) + "%)";
+     }
+   return(text);
+  }
+
+//--- (1) a cell in the results view: its total R, "-" with no closed live trade
+string NkResultText(const NkPanelCell &c)
+  {
+   if(c.live_trades <= 0)
+      return("-");
+   return(StringFormat("%+.1fR", c.live_r));
+  }
+
+color NkResultColor(const NkPanelCell &c)
+  {
+   if(c.live_trades <= 0)
+      return(C'0xEC,0xEC,0xEC');
+   if(c.live_r > 0)
+      return(C'0xBF,0xE8,0xC4');
+   if(c.live_r < 0)
+      return(C'0xF5,0xB7,0xA6');
+   return(C'0xEC,0xEC,0xEC');
+  }
+
+//--- the box's lines. "live: 12 trades, +1.4R, -3.20 USD | paper 5, -0.8R"
+string NkLiveLine(const NkPanelCell &c, const string currency)
+  {
+   string text;
+   if(c.live_trades > 0)
+      text = StringFormat("live: %d trade%s, %+.1fR, %+.2f %s", c.live_trades, (c.live_trades == 1 ? "" : "s"),
+                          c.live_r, c.live_net, currency);
+   else
+      text = "live: no closed trade";
+   if(c.paper_trades > 0)
+      text += StringFormat(" | paper %d, %+.1fR", c.paper_trades, c.paper_r);
+   return(text);
+  }
+
+//--- "tested 1150: PF 1.14, not refuted"; "not tested"
+string NkTestedLine(const NkPanelCell &c)
+  {
+   if(!c.tested)
+      return("not tested");
+   return(StringFormat("tested %d: PF %.2f, %s", c.tested_trades, c.tested_pf, c.tested_verdict));
+  }
+
+//--- "risk: set 0.50%, size 18.40% (too high)": at most 42 characters, the box's width
+string NkRiskLine(const NkPanelCell &c)
+  {
+   if(!(c.risk_set_pct > 0))
+      return("risk: no signal sized yet");
+   return(StringFormat("risk: set %.2f%%, size %.2f%%%s", c.risk_set_pct, c.risk_size_pct,
+                       (NkCellRiskTooHigh(c) ? " (too high)" : "")));
+  }
+
+//--- (4) the range the average R of n forward trades should lie in: the tested average plus or minus z times the
+//    tested standard deviation over the square root of n (the normal form of gate.forward_inside_range)
+void NkForwardRange(const double avg_r, const double sd_r, const int n, double &low, double &high)
+  {
+   double half = (n > 0) ? NK_FORWARD_Z * sd_r / MathSqrt((double)n) : 0.0;
+   low = avg_r - half;
+   high = avg_r + half;
+  }
+
+//--- a pair with a record and live trades in the period: is their average inside that range
+bool NkForwardInside(const NkPanelCell &c)
+  {
+   if(!c.tested || c.live_trades <= 0)
+      return(false);
+   double low, high;
+   NkForwardRange(c.tested_avg_r, c.tested_sd_r, c.live_trades, low, high);
+   double avg = c.live_r / c.live_trades;
+   return(avg >= low && avg <= high);
+  }
+
+//--- "Forward test, week 2 of 8: 14 trades, 5 of 7 pairs in range"; "" when ForwardTestSince is not set
+string NkForwardLine(const NkPanelView &v)
+  {
+   if(v.forward_since <= 0)
+      return("");
+   if(v.now < v.forward_since)
+      return("Forward test starts " + TimeToString(v.forward_since, TIME_DATE));
+   int days = (int)((v.now - v.forward_since) / 86400);
+   int trades = 0, counted = 0, inside = 0;
+   for(int i = 0; i < v.pair_count && i < NK_MAX_PAIRS; i++)
+     {
+      trades += v.cells[i].live_trades;
+      if(!v.cells[i].tested || v.cells[i].live_trades <= 0)
+         continue;
+      counted++;
+      if(NkForwardInside(v.cells[i]))
+         inside++;
+     }
+   string text = (days < 7 * NK_FORWARD_WEEKS) ? StringFormat("Forward test, week %d of %d: ", days / 7 + 1, NK_FORWARD_WEEKS)
+                 : StringFormat("Forward test, %d weeks: ", days / 7);
+   if(trades == 0)
+      return(text + "no trade yet");
+   text += StringFormat("%d trade%s", trades, (trades == 1 ? "" : "s"));
+   if(counted > 0)
+      text += StringFormat(", %d of %d pairs in range", inside, counted);
+   return(text);
   }
 
 //--- how much of a limit is used, 0 to 1. `used_pct` is a loss or a drawdown in % (a gain uses nothing)

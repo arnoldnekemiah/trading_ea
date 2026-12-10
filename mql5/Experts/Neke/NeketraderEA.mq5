@@ -47,6 +47,7 @@ input int                 InpPanelScalePct          = 0;             // PanelSca
 input bool                InpPushNotifications      = true;          // PushNotifications: to the MT5 phone app
 input bool                InpTerminalAlerts         = true;          // TerminalAlerts: pop-up alerts in the terminal
 input int                 InpReportDays             = 30;            // ReportDays: the period of the Report button (0 = everything)
+input string              InpForwardTestSince       = "";            // ForwardTestSince: the forward test's first day, YYYY.MM.DD: the panel counts from it (empty = off)
 
 //--- Risk --------------------------------------------------------------------
 input group "Risk"
@@ -122,11 +123,38 @@ string     g_start_note = "";
 string     g_symbol_note = "";      // B38: symbols found by search although SymbolMap names another
 string     g_why_logged = "";       // B38: the last "not trading: ..." line written to the Experts log
 int        g_panel_tries = 0;        // panel builds that failed in a row
+int        g_offset_said = INT_MAX;  // B56: the server offset the Experts log last named, and the terminal's beside it
+int        g_terminal_said = INT_MAX;
 uint       g_panel_try_at = 0;       // GetTickCount of the last one
 
 //+------------------------------------------------------------------+
 //| A refusal on start: on the chart and in the Experts log (EA-FR-5)|
 //+------------------------------------------------------------------+
+//--- "UTC+0.0", "UTC-5.0" from an offset in seconds
+string OffsetText(const int offset_s)
+  {
+   return("UTC" + (offset_s >= 0 ? "+" : "") + DoubleToString(offset_s / 3600.0, 1));
+  }
+
+//--- PRD 16 B56: the server offset in use is the quotes' own once a quote confirms it. Said in the Experts log then,
+//    with the terminal's estimate when the two differ, and again whenever either changes
+void SayServerClock(void)
+  {
+   if(g_ctx.tester || !g_ctx.clock.Confirmed())
+      return;
+   int use = g_ctx.clock.OffsetNow();
+   int terminal = g_ctx.clock.TerminalOffset();
+   if(use == g_offset_said && terminal == g_terminal_said)
+      return;
+   g_offset_said = use;
+   g_terminal_said = terminal;
+   if(use == terminal)
+      Print(NK_PRODUCT, ": server time is ", OffsetText(use), ", confirmed by the quotes");
+   else
+      Print(NK_PRODUCT, ": server time is ", OffsetText(use), " by the quotes' own times; the terminal's server time "
+            "says ", OffsetText(terminal), ". The EA uses the quotes (PRD 16 B56)");
+  }
+
 int Refuse(const string message)
   {
    string text = NK_PRODUCT + " did not start: " + message;
@@ -283,6 +311,19 @@ string ReadRiskInputs(void)
       if(t <= 0)
          return("DrawdownPeakSince must be a date like 2026.11.17");
       g_ctx.risk.drawdown_peak_since = t;
+     }
+   //--- PRD 16 B54 (4): for the panel only; no decision reads it
+   g_ctx.forward_since = 0;
+   string forward = InpForwardTestSince;
+   StringTrimLeft(forward);
+   StringTrimRight(forward);
+   if(StringLen(forward) > 0)
+     {
+      StringReplace(forward, "-", ".");
+      datetime t = StringToTime(forward);
+      if(t <= 0)
+         return("ForwardTestSince must be a date like 2026.12.10");
+      g_ctx.forward_since = t;
      }
    return("");
   }
@@ -665,8 +706,11 @@ int Start(void)
    g_dev_mismatches = 0;
    Print(NK_PRODUCT, " ", NK_VERSION, " started: mode ", NkModeName(g_ctx.mode), ", ", g_ctx.pair_count,
          " engine-symbol pair(s), account ", g_ctx.login, (g_ctx.demo ? " (demo)" : " (real)"),
-         ", server time is UTC", (g_ctx.clock.OffsetNow() >= 0 ? "+" : ""), DoubleToString(g_ctx.clock.OffsetNow() / 3600.0, 1),
+         ", server time is ", OffsetText(g_ctx.clock.OffsetNow()),
+         (g_ctx.clock.Confirmed() ? "" : " (the terminal's estimate, until a quote confirms it)"),
          ", leverage 1:", AccountInfoInteger(ACCOUNT_LEVERAGE));
+   g_offset_said = INT_MAX;
+   g_terminal_said = INT_MAX;
    if(g_ctx.risk.risk_symbols > 0)   // PRD 16 B51: the panel has no line for it, so the log says it at every start
       Print(NK_PRODUCT, ": risk per trade: ", RiskBySymbolText(), "; every other symbol ",
             NkNum(g_ctx.risk.risk_per_trade_pct), "%");
@@ -752,6 +796,7 @@ void OnTimer()
    if(!g_ready)
       return;
    g_ctx.clock.Refresh();
+   SayServerClock();
    datetime now = g_ctx.clock.NowUtc();
    //--- Strategy Tester: the tester fires the timer every simulated second, ticks or not. Nothing can change
    //    between quotes, so the loop runs on a new tick of the chart's symbol, and at least every 10 simulated
@@ -815,7 +860,9 @@ void OnTimer()
       if(g_ctx.pairs[i].retry || g_ctx.pairs[i].last_bar == 0)
          retry = true;
    datetime minute = now - (now % 60);
-   if(retry || minute != g_minute_seen || (now % 60) < 5)
+   //--- B56: no bar is read before a quote has confirmed the server's offset (a bar closes only with a quote, so on
+   //    an open market that is a second)
+   if(g_ctx.clock.Confirmed() && (retry || minute != g_minute_seen || (now % 60) < 5))
      {
       g_minute_seen = minute;
       g_trader.RunEngines(now);

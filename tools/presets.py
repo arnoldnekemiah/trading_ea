@@ -32,8 +32,12 @@ BROKERS = {
     # and its spread caps (config/risk.yaml; gold's from the lab of 2026-10-19). Every engine stays off; enabling
     # one trades the symbols in its list, each with its own built-in settings (PRD section 16 B28-B29).
     "exness-standard": {
-        "InpSymbolMap": "XAUUSD=XAUUSDm,EURUSD=EURUSDm,GBPUSD=GBPUSDm,USDJPY=USDJPYm,BTCUSD=BTCUSDm",
-        "InpMaxSpreadPoints": "XAUUSD=300,EURUSD=15,GBPUSD=18,USDJPY=17,BTCUSD=7704",
+        # PRD 16 B55: the two US indices of E7 and E8 (both engines off), capped at about 2.5 times the spread the
+        # broker's bars record in the cash session at the engines' decisions (median from 2025-06 on: USTECm 192
+        # points, highest 360; US500m 64, highest 129)
+        "InpSymbolMap": "XAUUSD=XAUUSDm,EURUSD=EURUSDm,GBPUSD=GBPUSDm,USDJPY=USDJPYm,BTCUSD=BTCUSDm,USTEC=USTECm,"
+        "US500=US500m",
+        "InpMaxSpreadPoints": "XAUUSD=300,EURUSD=15,GBPUSD=18,USDJPY=17,BTCUSD=7704,USTEC=500,US500=160",
         "E1L_Symbols": "XAUUSD,EURUSD,GBPUSD,USDJPY",
         "E1U_Symbols": "XAUUSD,BTCUSD",
         "E2_Symbols": "XAUUSD,EURUSD,GBPUSD,USDJPY",
@@ -116,7 +120,7 @@ TESTER_ONLY = (
 # to build/ (never committed, never shipped): a shipped preset keeps every engine off until it passes the gate.
 TESTER_ENGINES = {"e1u": "E1U_Enable", "e1l": "E1L_Enable", "e2": "E2_Enable"}
 
-ENGINES = ("E1L", "E1U", "E2", "E3", "E5", "E6")
+ENGINES = ("E1L", "E1U", "E2", "E3", "E5", "E6", "E7", "E8")  # every engine; the owner's own presets turn them all on
 
 # Shipped variants of a broker preset (PRD 16 B33): other risk and count settings, every engine still OFF (a shipped
 # preset never switches one on; the packager refuses it too). The customer switches on the engines they choose.
@@ -159,7 +163,8 @@ PURPOSE = {
 # build/ only, never committed, never shipped: none of the engines has passed the gate.
 PERSONAL = {
     # the low-balance preset with every engine on its shipped symbol list (E1U on XAUUSD is trading_bot's gold
-    # scalper): what the owner runs on the demo since 2026-11-19
+    # scalper): what the owner runs on the demo since 2026-11-19; E7 and E8 on too since 2026-12-09 (owner's word:
+    # "all engines true by default up to E8")
     "exness-low-balance": ("exness-low-balance", {f"{e}_Enable": "true" for e in ENGINES}),
 }
 

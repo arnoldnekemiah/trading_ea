@@ -12,6 +12,7 @@
 #define NEKE_JOURNAL_MQH
 
 #include "Types.mqh"
+#include "PairRecord.mqh"
 
 #define NK_DECISIONS_HEADER "time_utc,engine,symbol,bar_utc,signal,reason,side,entry,sl,tp,expires_utc"
 #define NK_ORDERS_HEADER    "time_utc,signal_id,action,symbol,side,volume,price,sl,tp,magic,attempt,filling,retcode,retcode_name,comment,ticket,deal,fill_price,latency_ms"
@@ -282,7 +283,16 @@ void NkReportRowAdd(NkReportRow &r, const NkClosed &c)
       r.loss_r += -c.r;
   }
 
-string NkReportRowHtml(const NkReportRow &r, const bool paper)
+//--- B54 (3): a pair's tested record in the Report's words
+string NkTestedText(const string engine, const string base)
+  {
+   NkPairTested rec;
+   if(!NkPairRecordFor(engine, base, rec))
+      return("not tested");
+   return(StringFormat("%d trades, %+.2fR a trade, PF %.2f: %s", rec.trades, rec.avg_r, rec.pf, rec.verdict));
+  }
+
+string NkReportRowHtml(const NkReportRow &r, const bool paper, const string tested = "")
   {
    string pf = "n/a";
    if(paper)
@@ -297,7 +307,7 @@ string NkReportRowHtml(const NkReportRow &r, const bool paper)
    string avg_r = (r.trades > 0) ? StringFormat("%+.2f", r.sum_r / r.trades) : "n/a";
    return("<tr><td>" + r.name + "</td><td>" + IntegerToString(r.trades) + "</td><td>" + win_rate + "</td><td>" + pf
           + "</td><td>" + avg_r + "</td><td>" + StringFormat("%+.1f", r.sum_r) + "</td><td>"
-          + (paper ? "" : StringFormat("%+.2f", r.net)) + "</td></tr>\r\n");
+          + (paper ? "" : StringFormat("%+.2f", r.net)) + "</td><td>" + tested + "</td></tr>\r\n");
   }
 
 //--- the HTML section of one kind of trade (live or paper) for the ledger rows closed at or after `from_utc`
@@ -306,6 +316,7 @@ string NkReportSection(const NkClosed &ledger[], const int count, const bool pap
    NkReportRow all;
    NkReportRowClear(all, "All");
    NkReportRow rows[];
+   string tested[];
    int n_rows = 0;
    double idx = 1.0, peak = 1.0, max_dd = 0.0;       // live: compounded % of the equity each trade was sized on
    double cum_r = 0.0, peak_r = 0.0, max_dd_r = 0.0; // paper: cumulative R
@@ -323,7 +334,9 @@ string NkReportSection(const NkClosed &ledger[], const int count, const bool pap
       if(at < 0)
         {
          ArrayResize(rows, n_rows + 1);
+         ArrayResize(tested, n_rows + 1);
          NkReportRowClear(rows[n_rows], key);
+         tested[n_rows] = NkTestedText(engine, ledger[i].base);
          at = n_rows++;
         }
       NkReportRowAdd(rows[at], ledger[i]);
@@ -341,10 +354,10 @@ string NkReportSection(const NkClosed &ledger[], const int count, const bool pap
       return(s + "<p>No closed trades in this period.</p>\r\n");
    s += "<p>Maximum drawdown: " + (paper ? StringFormat("%.1f R", max_dd_r) : StringFormat("%.2f%%", max_dd)) + "</p>\r\n";
    s += "<table><tr><th>Engine / pair</th><th>Trades</th><th>Win rate</th><th>Profit factor</th><th>Average R</th>"
-        "<th>Total R</th><th>Net</th></tr>\r\n";
+        "<th>Total R</th><th>Net</th><th>Tested (PRD 16 B54)</th></tr>\r\n";
    s += NkReportRowHtml(all, paper);
    for(int k = 0; k < n_rows; k++)
-      s += NkReportRowHtml(rows[k], paper);
+      s += NkReportRowHtml(rows[k], paper, tested[k]);
    s += "</table>\r\n";
    return(s);
   }
@@ -373,7 +386,9 @@ string NkWriteReport(const NkClosed &ledger[], const int count, const datetime n
    html += NkReportSection(ledger, count, false, from_utc);
    html += NkReportSection(ledger, count, true, from_utc);
    html += "<p class=\"note\">R is a trade's result divided by the amount risked on it. Paper trades have no size: "
-           "their results are in R only. Past results, live or paper, do not predict future results.</p>\r\n";
+           "their results are in R only. Tested: the pair's record in the Strategy Tester or the research, with its verdict; "
+           "no engine has passed the validation gate. Past results, live, paper or tested, do not predict future "
+           "results.</p>\r\n";
    if(StringLen(diagnostics) > 0)
       html += diagnostics + "<p class=\"note\">When the EA takes no trades, send this file to the seller: the "
               "diagnostics say what it is waiting for. The file holds no password and only part of the licence key."
